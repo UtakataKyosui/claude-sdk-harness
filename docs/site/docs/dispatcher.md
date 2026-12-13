@@ -51,7 +51,7 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 
 ## Role と workflow の一致
 
-`workflows.test.ts` は、設定された role、`.github/workflows/claude-role-<role>.yml`、dispatcher の job が同じ5 role であること、各 workflow が `workflow_call` と固定の `AGENT_ROLE` を持つこと、dispatcher の job 権限が呼び出し先 workflow の権限と一致することを確認します。権限は tool から導出した必要分を満たし、`contents` は全 role で `read` です。現在の tool に repository contents を書き込むものはなく、PR 作成は `pull-requests: write`、comment と label は `issues`/`pull-requests` の write で足ります。
+`workflows.test.ts` は、設定された role、`.github/workflows/claude-role-<role>.yml`、dispatcher の job が同じ5 role であること、各 workflow が `workflow_call` と固定の `AGENT_ROLE` を持つこと、dispatcher の job 権限が呼び出し先 workflow の権限と一致することを確認します。権限は tool から導出した必要分を満たします。`contents` は `reviewer` が `read`、他の4 role が `write` です。
 
 ## Label の意味
 

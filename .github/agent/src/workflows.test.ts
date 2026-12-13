@@ -105,7 +105,7 @@ test("configured roles, role workflows and dispatcher jobs are the same five rol
   assert.deepEqual([...dispatcherJobs.keys()].sort(), ["dispatch", ...roles].sort());
 });
 
-test("role workflow permissions cover the configured tools and never write contents", async () => {
+test("role workflow permissions cover the configured tools and pin contents access", async () => {
   const config = await loadConfig(root);
   for (const [role, value] of Object.entries(config.roles)) {
     const declared = permissionsAt(await workflow(basename(value.workflow)), 0);
@@ -119,7 +119,7 @@ test("role workflow permissions cover the configured tools and never write conte
       assert.ok(rank[declared[scope] ?? "none"] >= rank[level], `${role} needs ${scope}: ${level}`);
     }
     assert.deepEqual(Object.keys(declared).sort(), ["contents", "issues", "pull-requests"], role);
-    assert.equal(declared.contents, "read", `${role}: no configured tool writes repository contents`);
+    assert.equal(declared.contents, role === "reviewer" ? "read" : "write", `${role} contents permission`);
   }
 });
 

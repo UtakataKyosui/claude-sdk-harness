@@ -29,7 +29,7 @@ Dispatcher workflow の入口は `issue_comment` のみ、role workflows は `wo
 
 ## Role、tools、権限
 
-設定済み role は `implementation`、`reviewer`、`designer`、`architect`、`maintainer` で、すべて 既定で `claude-sonnet-4-6` と `effort: "medium"` を指定します。Dispatcher の判定 job も `contents: read` のみです。全 role workflow と、それを呼ぶ dispatcher の job は `contents: read`、`issues: write`、`pull-requests: write` を宣言します。いずれの tool も repository contents を書き込まないためです。実際にモデルへ渡す tools は role config によってさらに制限されます。
+設定済み role は `implementation`、`reviewer`、`designer`、`architect`、`maintainer` で、すべて 既定で `claude-sonnet-4-6` と `effort: "medium"` を指定します。Dispatcher の判定 job は `contents: read`。Reviewer workflow は `contents: read`、`issues: write`、`pull-requests: write`、他の4 role はこれら3 permission の write を宣言します。実際にモデルへ渡す tools は role config によってさらに制限されます。
 
 全 role は eligible text file の read と repository code search、issue 作成を利用できます。`implementation` と `maintainer` は追加で既存 branch から PR を作成できます。他の role に PR 作成は許可されていません。いずれの role にも file write、branch push、commit、inline PR review comment tool はありません。そのため implementation も新しいコード変更を branch に作成して提出できず、reviewer は差分行への review comment ではなく通常の conversation comment を投稿します。
 
