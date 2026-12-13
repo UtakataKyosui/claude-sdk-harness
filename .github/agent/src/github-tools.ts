@@ -1,6 +1,6 @@
 import { tool, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import type { GitHubToolName } from "./types.js";
+import type { AnyMCPToolName, McpConfig } from "./types.js";
 
 const LABEL = "Agent Generated";
 const API_ROOT = "https://api.github.com";
@@ -13,16 +13,23 @@ const readableExtensions = new Set([
 
 export type Fetcher = typeof fetch;
 
+export function restrictMcpTools<T extends { name: AnyMCPToolName }>(
+  tools: readonly T[],
+  roleTools: readonly AnyMCPToolName[],
+  policy: McpConfig
+): T[] {
+  return tools.filter(({ name }) =>
+    roleTools.includes(name) && policy.allowed_tools.includes(name) && !policy.deny_tools?.includes(name));
+}
+
 export function createGitHubTools(
   token: string,
   repository: string,
-  enabledTools: readonly GitHubToolName[],
   fetcher: Fetcher = fetch,
   defaultBranch = "main"
 ): SdkMcpToolDefinition<any>[] {
-  const tools: SdkMcpToolDefinition<any>[] = [];
-  if (enabledTools.includes("read_file")) {
-    tools.push(tool(
+  return [
+    tool(
       "read_file",
       "Read a text source file from the configured repository's default branch.",
       { path: z.string().min(1).max(500) },
@@ -34,10 +41,8 @@ export function createGitHubTools(
           return errorResult(error);
         }
       }
-    ));
-  }
-  if (enabledTools.includes("search_code")) {
-    tools.push(tool(
+    ),
+    tool(
       "search_code",
       "Search code only in the configured repository and return matching file paths.",
       { query: z.string().min(1).max(200) },
@@ -49,10 +54,8 @@ export function createGitHubTools(
           return errorResult(error);
         }
       }
-    ));
-  }
-  if (enabledTools.includes("create_issue")) {
-    tools.push(tool(
+    ),
+    tool(
       "create_issue",
       "Create an issue in the configured repository and attach the Agent Generated label.",
       {
@@ -67,10 +70,8 @@ export function createGitHubTools(
           return errorResult(error);
         }
       }
-    ));
-  }
-  if (enabledTools.includes("create_pull_request")) {
-    tools.push(tool(
+    ),
+    tool(
       "create_pull_request",
       "Create a pull request from an existing branch in the configured repository and add the Agent Generated label.",
       {
@@ -87,9 +88,8 @@ export function createGitHubTools(
           return errorResult(error);
         }
       }
-    ));
-  }
-  return tools;
+    )
+  ];
 }
 
 export async function createIssue(

@@ -20,7 +20,7 @@ corepack pnpm --dir docs/site dev
 
 ## 状態と責任範囲
 
-設定はルートの `agent.config.ts`、ランタイムは独立パッケージ `.github/agent`、起動・役割ごとの権限は `.github/workflows` が担います。実行入口は owner-authored issue comment のみで、手動 `workflow_dispatch` はありません。現行の owner-login 完全一致条件では organization-owned repository を通常の個人コメントで起動できません。Mastra/Claude Agent SDK runner は限定された GitHub MCP tools を使い、結果を元 issue/PR の通常コメントとして投稿します。ファイル書き込み・commit・ブランチ作成や inline review comment は未提供です。AEL、Lean、degit によるテンプレート配布も将来の検討事項であり、既存連携としては扱いません。詳細と受け入れ条件は [`issues/blume-docs-and-harness-plan.yml`](issues/blume-docs-and-harness-plan.yml) を参照してください。
+設定はルートの `agent.config.ts`、ランタイムは非公開パッケージ `.github/agent`、起動・役割ごとの権限は `.github/workflows` が担います。実行入口は owner-authored issue comment のみで、手動 `workflow_dispatch` はありません。現行の owner-login 完全一致条件では organization-owned repository を通常の個人コメントで起動できません。Mastra/Claude Agent SDK runner は限定された GitHub MCP tools を使い、結果を元 issue/PR の通常コメントとして投稿します。ファイル書き込み・commit・ブランチ作成や inline review comment は未提供です。AEL、Lean、degit によるテンプレート配布も将来の検討事項であり、既存連携としては扱いません。詳細と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) とその子 Issue を参照してください。
 
 ## ドキュメント開発
 

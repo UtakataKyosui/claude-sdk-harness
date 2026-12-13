@@ -1,13 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  createGitHubTools,
   createIssue,
   createPullRequest,
   postIssueComment,
   readRepositoryFile,
+  restrictMcpTools,
   searchRepositoryCode,
   type Fetcher
 } from "./github-tools.js";
+
+test("exposes only registered tools allowed by the role and server with deny taking priority", () => {
+  const tools = restrictMcpTools(
+    createGitHubTools("unused", "owner/repo"),
+    ["read_file", "search_code", "create_issue"],
+    {
+      allowed_tools: ["read_file", "search_code", "create_pull_request"],
+      deny_tools: ["search_code"]
+    }
+  );
+  assert.deepEqual(tools.map(({ name }) => name), ["read_file"]);
+});
 
 function response(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status });

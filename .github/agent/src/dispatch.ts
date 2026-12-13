@@ -57,9 +57,9 @@ export function resolveSelections(
   config: HarnessConfig,
   stack: string,
   mcps: readonly string[]
-): { stack: HarnessConfig["stacks"][string]; mcps: HarnessConfig["mcps"][string][] } {
+): { stack: HarnessConfig["skills"][string]; mcps: HarnessConfig["mcps"][string][] } {
   validateConfig(config);
-  const selectedStack = config.stacks[stack];
+  const selectedStack = Object.hasOwn(config.skills, stack) ? config.skills[stack] : undefined;
   if (!selectedStack) throw new Error("Requested stack is not configured");
   if (!mcps.length || new Set(mcps).size !== mcps.length) {
     throw new Error("At least one unique MCP must be selected");

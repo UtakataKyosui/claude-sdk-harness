@@ -25,7 +25,8 @@ test("always loads the pinned local pstack skill", async () => {
   const root = repositoryRoot();
   const config = await loadConfig(root);
   const skill = await loadPinnedSkills(root, config, "pstack");
-  assert.match(skill, /pstack-harness@1\.0\.0/);
+  assert.match(skill, /# Minimize Reader Load/);
+  assert.match(skill, /# Prove It Works/);
 });
 
 test("redacts exact runtime secrets and known token formats", () => {

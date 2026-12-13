@@ -2,6 +2,7 @@ import { access } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createGitHubTools } from "./github-tools.js";
 import { supportedRoles, type HarnessConfig } from "./types.js";
 
 export function repositoryRoot(
@@ -44,9 +45,13 @@ function isMissingFile(error: unknown): boolean {
 }
 
 export function validateConfig(config: HarnessConfig): void {
-  if (!config || !isRecord(config.roles) || !isRecord(config.stacks) || !isRecord(config.mcps)) {
-    throw new Error("Configuration must define roles, stacks, and mcps maps");
+  if (!config || !isRecord(config.roles) || !isRecord(config.skills) || !isRecord(config.mcps)) {
+    throw new Error("Configuration must define roles, skills, and mcps maps");
   }
+
+  const githubTools = new Set(createGitHubTools("", "").map(({ name }) => name));
+  const isToolList = (tools: unknown): boolean =>
+    Array.isArray(tools) && tools.every((name) => githubTools.has(name));
 
   for (const [role, value] of Object.entries(config.roles)) {
     if (!isIdentifier(role) ||
@@ -54,8 +59,8 @@ export function validateConfig(config: HarnessConfig): void {
         !value || !isWorkflowPath(value.workflow) ||
         typeof value.model !== "string" || !value.model ||
         typeof value.instructions !== "string" || !value.instructions ||
-        !Array.isArray(value.tools) || value.tools.some((tool) =>
-          !["read_file", "search_code", "create_issue", "create_pull_request"].includes(tool))) {
+        (value.effort !== undefined && !["low", "medium", "high", "xhigh", "max"].includes(value.effort)) ||
+        !isToolList(value.tools)) {
       throw new Error(`Invalid role configuration: ${role}`);
     }
   }
@@ -64,23 +69,19 @@ export function validateConfig(config: HarnessConfig): void {
     throw new Error("All fixed agent roles must be configured");
   }
 
-  for (const [stack, value] of Object.entries(config.stacks)) {
-    if (!isIdentifier(stack) || !value || !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(value.version) ||
-        !Array.isArray(value.skills) || value.skills.length === 0 ||
-        value.skills.some((skill) => !isIdentifier(skill))) {
-      throw new Error(`Invalid stack configuration: ${stack}`);
+  for (const [profile, skills] of Object.entries(config.skills)) {
+    if (!isIdentifier(profile) || !Array.isArray(skills) || skills.some((skill) => !isIdentifier(skill))) {
+      throw new Error(`Invalid skill profile: ${profile}`);
     }
   }
 
-  if (!config.stacks.pstack || !Array.isArray(config.stacks.pstack.skills) ||
-      !config.stacks.pstack.skills.includes("pstack")) {
-    throw new Error("The required pinned pstack skill must be configured");
+  if (!Object.hasOwn(config.skills, "pstack") || !config.skills.pstack.length) {
+    throw new Error("The required pstack skill profile must be configured");
   }
 
   for (const [mcp, value] of Object.entries(config.mcps)) {
-    if (!isIdentifier(mcp) || !value || !Array.isArray(value.tools) || value.tools.length === 0 ||
-        value.tools.some((tool) =>
-          !["read_file", "search_code", "create_issue", "create_pull_request"].includes(tool))) {
+    if (mcp !== "github" || !value || !isToolList(value.allowed_tools) ||
+        (value.deny_tools !== undefined && !isToolList(value.deny_tools))) {
       throw new Error(`Invalid MCP configuration: ${mcp}`);
     }
   }

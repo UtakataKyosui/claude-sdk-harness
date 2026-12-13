@@ -1,3 +1,7 @@
+import type { Options, SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
+import type { components as Api } from "@octokit/openapi-types";
+import type { operations as Webhooks } from "@octokit/openapi-webhooks-types";
+
 export const identifierPattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const supportedRoles = [
   "implementation",
@@ -7,31 +11,25 @@ export const supportedRoles = [
   "maintainer"
 ] as const;
 
-export type GitHubToolName =
-  | "read_file"
-  | "search_code"
-  | "create_issue"
-  | "create_pull_request";
+export type AnyMCPToolName = SdkMcpToolDefinition["name"];
 
 export interface AgentRoleConfig {
   workflow: string;
   model: string;
+  effort?: Options["effort"];
   instructions: string;
-  tools: readonly GitHubToolName[];
-}
-
-export interface AgentStackConfig {
-  version: string;
-  skills: readonly string[];
+  tools: readonly AnyMCPToolName[];
 }
 
 export interface McpConfig {
-  tools: readonly GitHubToolName[];
+  allowed_tools: readonly AnyMCPToolName[];
+  deny_tools?: readonly AnyMCPToolName[];
 }
 
 export interface HarnessConfig {
   roles: Record<string, AgentRoleConfig>;
-  stacks: Record<string, AgentStackConfig>;
+  skills: Record<string, readonly string[]>;
+  hooks?: Options["hooks"];
   mcps: Record<string, McpConfig>;
 }
 
@@ -42,34 +40,27 @@ export interface IssueCommentCommand {
   instruction: string;
 }
 
-export interface GitHubRepository {
-  full_name: string;
-  name: string;
-  owner: { login: string };
-  default_branch: string;
-}
+type IssueCommentPayload = Webhooks["issue-comment/created"]["requestBody"]["content"]["application/json"];
+type WebhookRepository = IssueCommentPayload["repository"];
+type WebhookComment = IssueCommentPayload["comment"];
 
 export interface IssueCommentEvent {
   action: string;
-  repository: GitHubRepository;
-  issue: { number: number };
-  comment: { id: number; user: { login: string }; body: string };
+  repository: Pick<WebhookRepository, "full_name" | "name" | "default_branch"> & {
+    owner: Pick<WebhookRepository["owner"], "login">;
+  };
+  issue: Pick<IssueCommentPayload["issue"], "number">;
+  comment: Pick<WebhookComment, "id" | "body"> & {
+    user: Pick<NonNullable<WebhookComment["user"]>, "login">;
+  };
 }
 
-export interface WorkflowDispatchEvent {
-  repository: GitHubRepository;
-  inputs?: Record<string, string>;
-}
+export type GitHubIssue = Pick<Api["schemas"]["issue"], "number" | "title" | "html_url"> & {
+  body: NonNullable<Api["schemas"]["issue"]["body"]> | null;
+};
 
-export interface GitHubIssue {
-  number: number;
-  title: string;
-  body: string | null;
-  html_url: string;
-}
-
-export interface GitHubComment {
-  id: number;
-  body: string;
-  user: { login: string };
-}
+type ApiComment = Api["schemas"]["issue-comment"];
+export type GitHubComment = Pick<ApiComment, "id"> & {
+  body: NonNullable<ApiComment["body"]>;
+  user: Pick<NonNullable<ApiComment["user"]>, "login"> | null;
+};

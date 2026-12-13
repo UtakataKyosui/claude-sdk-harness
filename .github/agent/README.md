@@ -41,12 +41,24 @@ needed for their operations (`contents: read`, `issues: write`, and
 `.github/agent/artifacts/run-*.json` if
 they need downloadable Actions artifacts.
 
-The required `pstack` stack loads the repository-owned and version-pinned local
-skill `.github/agent/skills/pstack/SKILL.md` (`pstack-harness@1.0.0`) on every
-run. “pstack” has multiple possible external upstreams; this implementation
-does not claim compatibility with or load an unspecified external pstack. MCP
-selection is also an explicit allowlist in `agent.config.ts`; only the bundled
-GitHub MCP server is currently supported.
+The `skills` map defines named skill profiles. The runner always loads the
+`pstack` profile and adds any skills selected with `--stack`. The default
+profile contains two Markdown skills from the
+[pstack Claude Code port](https://github.com/michael-denyer/pstack-claude/tree/6ebb13ae532cc41940b4b03a1034cb2bcf981fbb/plugins/pstack/skills).
+Their [MIT license](skills/LICENSE-pstack) accompanies the vendored files.
+Use the top-level `hooks` setting for trusted repository-owned SDK callbacks.
+
+Each role can set `effort` and its own tool allowlist. The bundled roles use
+Claude Sonnet 4.6 with `medium` effort. A selected MCP server
+exposes only registered tools allowed both by the role and by that server's
+`allowed_tools`. The server's `deny_tools` takes precedence. `github` is the
+default MCP selection and the currently supported server. To generate
+TypeScript tool names from the current server definitions, run
+`pnpm --dir .github/agent --silent mcp:types` from the repository root.
+
+The [workflow dependency lockfile](../workflows/actions.lock) records the
+resolved Action commits. Run `gh actions-lock` after changing workflow
+dependencies and use `gh actions-lock --verify-local` to check coverage.
 
 The Claude Agent SDK is orchestrated through a Mastra workflow. SDK built-in
 tools, including Bash and local file access, are disabled; the model receives

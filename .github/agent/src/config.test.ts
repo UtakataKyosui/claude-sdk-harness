@@ -15,15 +15,20 @@ test("loads root config and bundled defaults for .github-only distributions", as
 
   const bundledPath = resolve(root, ".github/agent/src/default-config.ts");
   const fallback = await loadConfig("/standalone-distribution", undefined, bundledPath);
-  assert.equal(fallback.stacks.pstack.skills.includes("pstack"), true);
+  assert.equal(fallback.skills.pstack.includes("principle-prove-it-works"), true);
   validateConfig(fallback);
 });
 
 test("requires the pinned local pstack skill", () => {
   const config = {
     roles: DEFAULT_CONFIG.roles,
-    stacks: { something: { version: "1.0.0", skills: ["other"] } },
+    skills: { something: ["other"] },
     mcps: {}
   };
   assert.throws(() => validateConfig(config as never), /pstack/);
+});
+
+test("rejects names missing from the actual MCP tool definitions", () => {
+  const github = { allowed_tools: ["read_file"], deny_tools: ["unknown_tool"] };
+  assert.throws(() => validateConfig({ ...DEFAULT_CONFIG, mcps: { github } }), /Invalid MCP/);
 });

@@ -94,7 +94,7 @@ test("dispatcher writes only the resolved role to GITHUB_OUTPUT", async () => {
 
 test("resolves only configured stack and MCP selections", () => {
   const selection = resolveSelections(DEFAULT_CONFIG, "pstack", ["github"]);
-  assert.equal(selection.stack.skills.includes("pstack"), true);
+  assert.equal(selection.stack.includes("principle-prove-it-works"), true);
   assert.throws(() => resolveSelections(DEFAULT_CONFIG, "../other", ["github"]), /stack/);
   assert.throws(() => resolveSelections(DEFAULT_CONFIG, "pstack", ["unknown"]), /MCP/);
 });

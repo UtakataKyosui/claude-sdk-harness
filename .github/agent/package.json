@@ -7,6 +7,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "mcp:types": "node --import tsx src/generate-mcp-types.ts",
     "test": "tsx --test src/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -16,6 +17,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@octokit/openapi-types": "30.0.0",
+    "@octokit/openapi-webhooks-types": "12.2.0",
     "@types/node": "26.6.12",
     "tsx": "4.23.16",
     "typescript": "5.9.3"
