@@ -51,7 +51,7 @@ test("reads changed files from the triggering PR and bounds returned patches", a
   assert.equal(files[1].truncated, true);
 });
 
-test("creates the Agent Generated label if absent and includes it atomically on an issue", async () => {
+test("creates the Agent Generated label if absent and sends it in the issue create request", async () => {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const fetcher: Fetcher = async (input, init) => {
     const url = String(input);
@@ -60,7 +60,7 @@ test("creates the Agent Generated label if absent and includes it atomically on 
     if (url.endsWith("/labels") && init?.method === "POST") {
       return response(201, { name: "Agent Generated" });
     }
-    if (url.endsWith("/issues")) return response(201, { number: 11, html_url: "https://github.com/o/r/issues/11" });
+    if (url.endsWith("/issues")) return response(201, { number: 11, html_url: "https://github.com/o/r/issues/11", labels: [{ name: "Agent Generated" }] });
     throw new Error("Unexpected request");
   };
 
@@ -80,12 +80,50 @@ test("handles a concurrent label creation 422 by confirming the label exists", a
     if (calls.length === 1) return response(404, {});
     if (calls.length === 2) return response(422, {});
     if (calls.length === 3) return response(200, { name: "Agent Generated" });
-    if (url.endsWith("/issues")) return response(201, { number: 12, html_url: "https://github.com/o/r/issues/12" });
+    if (url.endsWith("/issues")) return response(201, { number: 12, html_url: "https://github.com/o/r/issues/12", labels: ["Agent Generated"] });
     throw new Error("Unexpected request");
   };
   const issue = await createIssue("unit-test-value", "owner/repo", { title: "title", body: "body" }, fetcher);
   assert.equal(issue.number, 12);
   assert.equal(calls.length, 4);
+});
+
+test("rejects an issue whose response does not confirm the label", async () => {
+  const fetcher: Fetcher = async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/labels/Agent%20Generated")) return response(200, { name: "Agent Generated" });
+    if (url.endsWith("/issues") && init?.method === "POST") {
+      return response(201, { number: 14, html_url: "https://github.com/o/r/issues/14", labels: [] });
+    }
+    throw new Error("Unexpected request");
+  };
+  await assert.rejects(
+    createIssue("unit-test-value", "owner/repo", { title: "title", body: "body" }, fetcher),
+    /label was not confirmed/
+  );
+});
+
+test("reports the label failure even when closing the unlabeled PR also fails", async () => {
+  const fetcher: Fetcher = async (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    if (url.endsWith("/labels/Agent%20Generated")) return response(200, { name: "Agent Generated" });
+    if (url.endsWith("/pulls") && method === "POST") {
+      return response(201, { number: 15, html_url: "https://github.com/o/r/pull/15" });
+    }
+    if (url.endsWith("/labels") && method === "POST") return response(403, {});
+    if (url.endsWith("/pulls/15") && method === "PATCH") return response(500, {});
+    throw new Error("Unexpected request");
+  };
+  await assert.rejects(
+    createPullRequest("unit-test-value", "owner/repo", {
+      title: "title",
+      body: "body",
+      head: "agent/issue-1",
+      base: "main"
+    }, fetcher),
+    /closure was attempted and may also have failed/
+  );
 });
 
 test("closes a newly created PR if assigning its label fails", async () => {
