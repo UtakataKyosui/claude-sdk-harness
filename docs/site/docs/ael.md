@@ -1,91 +1,126 @@
 ---
-title: ael.sh の契約案
-description: 将来の ael.sh の責任、CLI 契約案、保護すべき信頼境界、実装後のテスト計画（未実装・合意待ち）
+title: AEL による機械検査
+description: AEL（Agentic Engineering Language）で .ael/ の仕様を検査する方法、検査できる範囲と、検査しない範囲
 ---
 
-# ael.sh の契約案
+# AEL による機械検査
 
 ## 状態
 
-**未実装・合意待ち。** `ael.sh` は存在せず、リポジトリにも workflow にもスクリプト、adapter、AEL 連携はありません。このページは実装前に合意するための契約案です。現行の機能や利用できるコマンドとしては扱いません。
+このリポジトリは [AEL](https://github.com/0xff-ai/ael)（Agentic Engineering Language、サイトは ael.sh）の仕様を `.ael/` に持ち、`ael check` で検査できます。`ael.sh` は AEL のサイトのドメイン名で、このリポジトリに作る shell script ではありません。以前このページにあった「ael.sh の契約案」は誤った前提でした。
 
-この契約が合意され、実装が完了するまで、他のページから使えるコマンドとして参照しません。
+AEL は開発時の検査ツールです。runner、dispatcher、workflow のどれからも呼ばれず、実行時には連携しません。検査は手動のコマンドで、CI にも hook にも組み込んでいません（理由は「CI と hook」を参照）。
 
-## 責任
+## AEL とは
 
-`ael.sh` は、AEL（詳細は未定）を呼び出すための薄い shell 入口とします。
+AEL は KCL で書いた仕様（`.ael/`）を、コードの構文木に結び付けて検査するツールです。AEL の README によれば `ael check` は LLM を呼ばずに、境界、アンカー、検証テストの存在、ロックを仕様とコードの間で照合します。仕様はコンポーネント、禁止する依存（`forbids`）、不変条件、設計判断（rejected alternatives を含む）で構成します。
 
-- 引数と標準入力を検証し、AEL へ渡す。
-- AEL の結果を標準出力へ、診断を標準エラーへ分けて出す。
-- 結果を exit status で呼び出し元へ伝える。
+## 実行方法
 
-次は責任に含めません。
+リポジトリルートで、バージョンを固定して実行します。グローバルインストールや `ael setup`、`ael hook install` は使いません。
 
-- GitHub への書き込み（コメント投稿、label 変更、commit）。
-- owner 認証や role 権限の判断。これらは dispatcher と workflow が担います。
-- 秘密情報の取得・保存。
+```sh
+AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
+```
 
-## 呼び出し元
+- 対応は macOS と Linux です。初回は npm から取得します。
+- `AEL_NO_DAEMON=1` は worktree ごとの常駐 server を起こさず、同じプロセスで実行します。
+- 終了コードは 0 が成功、1 が検査失敗です（`--help` による）。`--strict` は警告も失敗にします。
+- 失敗時の出力は、違反した境界、関係する decision、直し方を示します。
 
-呼び出し元は未決定です。候補は runner（`.github/agent`）と、人手によるローカル実行です。agent の SDK built-in tools は空で shell を許可していないため、agent から直接呼ぶ経路は現状ありません（[実行契約](runtime.md)）。
+仕様やロックを変えたときだけ、次を使います。
 
-## CLI 契約案
+```sh
+AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 lock
+AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 reconcile
+AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
+```
 
-| 項目 | 案 |
+`reconcile` は仕様とコード上の実際の import を比較します。`contract <file>` はそのファイルの所有者、禁止 import、不変条件、編集後に走らせるテストを表示します。
+
+## `.ael/` の構成
+
+| ファイル | 役割 |
 | --- | --- |
-| 起動 | `ael.sh <subcommand> [options]`。subcommand は固定の allowlist |
-| 引数 | 値は固定の形式（識別子、数値、リポジトリ内の相対パス）だけを受け付ける。自由文は引数に載せない |
-| 標準入力 | 自由文の入力はここだけで受け、サイズ上限を設ける。UTF-8 以外と上限超過は拒否する |
-| 標準出力 | 結果のみ。機械可読な形式（JSON を想定） |
-| 標準エラー | 診断メッセージ。秘密情報と入力本文を含めない |
+| `.ael/kcl.mod` | パッケージ名と、生成物（`.gen/`、git 管理外）への依存 |
+| `.ael/system.k` | 全仕様。コンポーネント、operation、不変条件、assumption、decision、`impl.Bind` |
+| `.ael/ael.lock` | 束縛した symbol の signature とテストの識別を固定する。`ael lock` が書く |
 
-exit status の案は次のとおりです。
+### コンポーネントと依存
 
-| code | 意味 |
+| コンポーネント | 所有するファイル |
 | --- | --- |
-| 0 | 成功 |
-| 2 | 使い方の誤り、入力検証の失敗 |
-| 3 | 権限・前提条件の不足（必要な環境変数がないなど） |
-| 4 | AEL の実行失敗 |
-| 5 | タイムアウト |
+| `types` | `.github/agent/src/types.ts` |
+| `github_tools` | `src/github-tools.ts`、`src/generate-mcp-types.ts` |
+| `config` | `src/config.ts`、`src/default-config.ts`、ルートの `agent.config.ts` |
+| `protocol` | `src/protocol.ts` |
+| `dispatcher` | `src/dispatch.ts`、`.github/agent/dispatch.ts` |
+| `runner` | `src/mastra-runner.ts`、`.github/agent/mastra-runner.ts` |
+| `workflows` | `.github/workflows/*.yml`（全文ファイルの anchor のみ。所有はしない） |
 
-## 必要権限
+宣言した `uses` は現在の import と一致します（`ael reconcile` で divergence 0、absence 0）。主な禁止境界は次のとおりです。
 
-最小権限とします。案は次のとおりです。
+- `protocol` は `runner`、`github_tools`、`dispatcher` を import してはいけません。
+- `dispatcher` は `runner` と `github_tools` を直接 import してはいけません。
+- `github_tools` と `config` は、上位のコンポーネントへ向かう import を禁止します（`config.ts` が `github-tools.ts` を import するため、逆向きは循環になります）。
+- `types` はどのコンポーネントにも依存しません。
 
-- ファイルシステム: 作業ディレクトリ配下の読み取りのみ。書き込みは指定した出力先に限る。
-- ネットワーク: 既定では不要。必要になった場合は接続先を明示して合意する。
-- 環境変数: 受け取る名前を allowlist で固定し、それ以外は引き継がない。
-- GitHub token: 受け取らない。
+意図的な違反で検査が失敗することを確認済みです。`protocol.ts` に `mastra-runner.js`、`dispatch.ts` に `github-tools.js` の import を一時的に足すと、いずれも `arch/forbidden-dep` で失敗します（確認後に元へ戻しました）。
 
-## 保護する信頼境界
+### 不変条件とテストの束縛
 
-- **秘密情報:** token や API key をログ、標準出力、標準エラー、artifact に出さない。エラー時も環境変数の値を出力しない。
-- **信頼できないコメント本文:** issue/PR のコメントは信頼できない入力として扱う。引数、環境変数、shell の文字列に展開しない。標準入力か検証済みの値でのみ渡す。
-- **shell injection:** `eval` や未クォートの展開を使わない。外部コマンドは配列形式の引数で呼び、`--` で option の終端を明示する。
-- **パス:** `..` と絶対パス、リポジトリ外へ向かう symlink を拒否する。
+各不変条件は、既存のテストに `verified_by` で束縛しています。
 
-## 失敗時の挙動
+| 不変条件 | 内容 | 束縛したテスト |
+| --- | --- | --- |
+| `owner_gate` | `created` の issue comment で、作者 login が repository owner と完全一致するときだけ role を選べる | `protocol.test.ts`、`workflows.test.ts` |
+| `strict_command_grammar` | 未知・重複・値なしの option、空や重複の MCP、識別子でない値を parser が拒否する | `protocol.test.ts` |
+| `dispatch_output_is_role_only` | `GITHUB_OUTPUT` には固定 role の1行だけを書く。workflow の `run:` で式や非信頼テキストを展開しない | `protocol.test.ts`、`workflows.test.ts` |
+| `configured_selections_only` | 設定にない stack や MCP は出力なしで失敗する | `protocol.test.ts` |
+| `mcp_allowlist_matches_defined_tools` | 設定の tool 名は github MCP server の定義と一致し、role と server の両方が許可した tool だけを公開する | `config.test.ts`、`mastra-execution.test.ts`、`github-tools.test.ts` |
+| `pinned_repo_owned_skills` | skill は `.github/agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
+| `contents_permission_by_role` | `contents` は reviewer が `read`、他の4 role が `write`。3 permission だけを宣言する | `workflows.test.ts` |
+| `issue_label_confirmed` | issue の create request に label を含め、応答で確認する | `github-tools.test.ts` |
+| `pr_label_failure_reported` | PR の label 付与に失敗したら close を試み、失敗を必ず返す（atomic ではない） | `github-tools.test.ts` |
+| `run_metadata_excludes_sensitive_text` | メタデータに prompt と model 出力を含めず、既知の秘密を伏せる | `mastra-runner.test.ts` |
 
-- 検証に失敗した場合は AEL を呼ばず、exit 2 で終了する。
-- 失敗時に部分的な出力を残さない。標準出力には完全な結果だけを書く。
-- 一時ファイルは終了時に削除する（失敗時も含む）。
-- 自動の再試行はしない。再試行するかは呼び出し元が決める。
+### 設計判断
 
-## 実装後のテスト計画
+`owner_exact_match_gate`、`label_in_issue_request_pr_best_effort_close`、`pinned_repo_owned_skills_only` の3件を記録しています。`rejected_alternatives` は、[Dispatcher のページ](dispatcher.md)など既存の記述に根拠があるものだけです。`author_association` 単独と team 所属は、そこに記録された理由で却下として残しています。team 所属は未実装の設計案に基づくため、実測では確認していません。
 
-実装後に次を自動テストで確認します。
+## 検査結果
 
-1. **入力検証:** 未知の subcommand、不正な引数、`;`・`$()`・改行・`--` 始まりの値、上限超過の標準入力、パス脱出がすべて exit 2 で拒否され、AEL が呼ばれないこと。
-2. **exit status:** 上表の各 code を発生させる入力で、期待どおりの値が返ること。
-3. **ログに秘密情報を含めない:** ダミーの token を環境変数に設定して成功・失敗の両方を実行し、標準出力・標準エラー・生成物に値が含まれないこと。
-4. **injection:** コメント本文に shell のメタ文字を含めても、実行・展開されないこと。
+`2026-12-13` に `@0xff-ai/ael@0.2.0` で実行した出力です。
 
-## 合意が必要な未決事項
+```text
+$ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
+ael check: 26 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  35/35 public TypeScript symbols covered by component ownership or explicit anchors (100%)
+verified by: 31/31 anchors resolved (not executed; run your test suite)
+```
 
-- AEL の実体（呼び出す対象、入出力の形式、バージョンの固定方法）。
-- 呼び出し元（runner かローカルのみか）と、agent から呼ぶ場合の MCP 化の要否。
-- subcommand の一覧と標準出力の JSON スキーマ。
-- 標準入力のサイズ上限とタイムアウト値。
-- ネットワークと書き込み先の要否。
-- exit status の割り当て。
+## 検査しないこと
+
+- **テストの合否。** `verified_by` は、束縛したテストが存在し、変更されていないことだけを確認します。実行しません。テストは別に `pnpm --dir .github/agent test` で実行します。
+- **workflow の YAML の中身。** AEL は YAML を構文解析しません。`workflows` コンポーネントはファイル全体への anchor だけを持ち、`ael contract` は各 `.yml` を「所有者なし」と表示します。owner 条件や permission の検査は `workflows.test.ts` だけが担います。
+- **間接的な依存。** `dispatcher` から `github_tools` への `forbids` は直接の import だけを検出します。`dispatcher` は `config` を経由し、`config.validateConfig` が `createGitHubTools` を呼ぶため、間接的には到達します。この経路は検査せず、`forbids` の理由にも書いています。
+- **ランタイム固有のテスト。** `mastra-execution.test.ts` のうち、role ごとに title を組み立てるテスト（`tools exposed at runtime match ...`）は AEL が索引化できず、束縛していません。tool 名の一致は同じファイルの別のテストで束縛しています。
+- **ドキュメントと skill の Markdown。** `docs/**` は AEL の既定で検査対象外です。`.github/agent/skills` の Markdown はソースとして解析されません。
+- **設定値のモデル化。** `agent.config.ts` の設定値（role ごとの tool など）を `Config` として表していません。
+- **実行時の連携。** AEL は runner や workflow から呼ばれません。
+
+## 仕様を変えるとき
+
+- 束縛した symbol の signature や、束縛したテストを編集すると、`ael lock` をするまで `drift/signature-changed` または `drift/verifier-modified` で失敗します。意図した変更なら `ael lock` が表示する差分を確認して、`.ael/ael.lock` もコミットします。
+- 新しい `.ts` ファイルは所有者がないと `bind/unowned-file` で失敗します。どのコンポーネントに属するかを `.ael/system.k` に追加します。
+- `.ael/` をコミットした後は、`.ael/` の変更が base と異なるため、`check` は `--yes` で受け入れるまで終了コード 3（`model/readonly-spec`）になります。受け入れは仕様変更だけを受け入れ、他の規則は引き続き適用されます。レビューで確認してください。
+
+## CI と hook
+
+CI の job も hook も追加していません。`workflows.test.ts` が、すべての workflow の trigger を `issue_comment`（dispatcher）または `workflow_call`（role）に限定することを検査するため、`pull_request` で `ael check` を走らせる job は、そのテストに反します。CI に組み込む場合は、先にその方針を決めます。AEL の CI gate の例は `npx -y @0xff-ai/ael@0.2.0 doc workflow` で読めます。
+
+## 参照
+
+- AEL: <https://github.com/0xff-ai/ael>
+- 実例: <https://github.com/0xff-ai/ael-examples>
+- 同梱の手順は `npx -y @0xff-ai/ael@0.2.0 doc authoring` と `doc onboarding` で読めます。
