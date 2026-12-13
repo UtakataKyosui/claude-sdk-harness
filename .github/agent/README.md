@@ -55,7 +55,18 @@ The `skills` map defines named skill profiles. The runner always loads the
 profile contains two Markdown skills from the
 [pstack Claude Code port](https://github.com/michael-denyer/pstack-claude/tree/6ebb13ae532cc41940b4b03a1034cb2bcf981fbb/plugins/pstack/skills).
 Their [MIT license](skills/LICENSE-pstack) accompanies the vendored files.
-Use the top-level `hooks` setting for trusted repository-owned SDK callbacks.
+Skills are read only from `.github/agent/skills/<name>/SKILL.md` in this
+repository. The resolved path must be exactly that file (symlinks are
+rejected), and a configured skill that is missing from the directory fails the
+run. The loader passes the Markdown text through and does not interpret any
+upstream plugin manifest, hook, or frontmatter. Use the top-level `hooks`
+setting for trusted repository-owned SDK callbacks.
+
+`src/mastra-execution.test.ts` mocks the model and network and checks the path
+from the skill and MCP configuration to the arguments of the Claude SDK call,
+including that the tools exposed at runtime equal the `agent.config.ts`
+allowlists for every role. Mods are not implemented; their contract is
+unagreed (see [`docs/site/docs/runtime.md`](../../docs/site/docs/runtime.md)).
 
 Each role can set `effort` and its own tool allowlist. The bundled roles use
 Claude Sonnet 4.6 with `medium` effort. A selected MCP server
@@ -95,6 +106,9 @@ PR immediately and attempts to close it if labeling fails. An API failure,
 process crash, permission change, or concurrent action can still leave an
 unlabeled PR, so this runtime cannot guarantee every created PR is labeled.
 Use trusted repository automation or rules if that guarantee is required.
+
+If writing the metadata artifact or step summary fails, the failure is logged
+without sensitive data and does not replace the run's own error or result.
 
 Issue/comment text is untrusted prompt data even when authored by the owner.
 The runner rechecks the owner, event action, repository, role, stack, and MCP;
