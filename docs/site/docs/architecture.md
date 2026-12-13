@@ -37,4 +37,4 @@ GitHub API tool は `Agent Generated` label がないときに作成を試し、
 
 ## 将来の拡張点
 
-Mod は意味・API・権限境界が未合意で、実装していません（[契約の状態](runtime.md)）。AEL/ael.sh、Lean の連携、および degit によるテンプレート配布は計画上の検討対象です。現在の設定・workflow にその接続はありません。既存の adapter や command を仮定せず、実装前に契約・権限・失敗時の挙動を定義します。進め方と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) の子 Issue に記載しています。
+Mod は意味・API・権限境界が未合意で、実装していません（[契約の状態](runtime.md)）。Lean の連携と degit によるテンプレート配布は計画上の検討対象で、現在の設定・workflow にその接続はありません。AEL は開発時に手動で実行する仕様検査として `.ael/` に導入済みです（[AEL による機械検査](ael.md)）が、runner や workflow からは呼ばれません。既存の adapter や command を仮定せず、実装前に契約・権限・失敗時の挙動を定義します。進め方と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) の子 Issue に記載しています。
