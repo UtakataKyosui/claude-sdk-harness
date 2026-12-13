@@ -5,9 +5,7 @@ on:
     types: [created]
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+  contents: read
 
 jobs:
   dispatch:
@@ -62,7 +60,7 @@ jobs:
       needs.dispatch.outputs.role == 'implementation'
     uses: ./.github/workflows/claude-role-implementation.yml
     permissions:
-      contents: write
+      contents: read
       issues: write
       pull-requests: write
     secrets: inherit
@@ -90,7 +88,7 @@ jobs:
       needs.dispatch.outputs.role == 'designer'
     uses: ./.github/workflows/claude-role-designer.yml
     permissions:
-      contents: write
+      contents: read
       issues: write
       pull-requests: write
     secrets: inherit
@@ -104,7 +102,7 @@ jobs:
       needs.dispatch.outputs.role == 'architect'
     uses: ./.github/workflows/claude-role-architect.yml
     permissions:
-      contents: write
+      contents: read
       issues: write
       pull-requests: write
     secrets: inherit
@@ -118,7 +116,7 @@ jobs:
       needs.dispatch.outputs.role == 'maintainer'
     uses: ./.github/workflows/claude-role-maintainer.yml
     permissions:
-      contents: write
+      contents: read
       issues: write
       pull-requests: write
     secrets: inherit

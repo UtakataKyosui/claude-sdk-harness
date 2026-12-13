@@ -20,8 +20,16 @@ supplied, every entry must resolve to `agent.config.ts`. The dispatcher reads th
 GitHub event payload and writes only the validated role to `GITHUB_OUTPUT`.
 Before doing so it requires an `issue_comment` `created` event, checks that
 `comment.user.login` exactly equals `GITHUB_REPOSITORY_OWNER`, validates the
-repository identity, and rejects malformed/unknown options. The instruction is
-never placed in a workflow output, shell command, or workflow expression.
+repository identity, and rejects malformed, unknown, and duplicate options. The
+instruction is never placed in a workflow output, shell command, or workflow
+expression; the only output is `role=<one of the five fixed roles>`.
+
+The exact owner match means an organization-owned repository cannot be started
+by an ordinary user comment, because the organization login never equals a
+user login. Team membership, collaborator permission, and `author_association`
+are not consulted. An authentication design proposal for this case, and the
+label/artifact failure semantics below, are documented in
+[`docs/site/docs/dispatcher.md`](../../docs/site/docs/dispatcher.md).
 
 The dispatcher workflow is expected to call the selected role workflow with
 `workflow_call` and pass through the same issue-comment event. Each role
@@ -35,11 +43,12 @@ with its fixed `AGENT_ROLE`, `GITHUB_EVENT_PATH`, `GITHUB_REPOSITORY`,
 `GITHUB_REPOSITORY_OWNER`, `GITHUB_TOKEN`, and `CLAUDE_CODE_OAUTH_TOKEN`.
 Because `pnpm --dir` sets the working directory to `.github/agent`, runtime
 paths are derived from `GITHUB_WORKSPACE` or the source module location, never
-the current working directory. Workflows should grant only the permissions
+the current working directory. Workflows grant only the permissions
 needed for their operations (`contents: read`, `issues: write`, and
-`pull-requests: write` for configured operations) and upload
-`.github/agent/artifacts/run-*.json` if
-they need downloadable Actions artifacts.
+`pull-requests: write`; no configured tool writes repository contents) and upload
+`.github/agent/artifacts/` as an Actions artifact. `src/workflows.test.ts`
+checks that configured roles, role workflows, dispatcher jobs, and their
+permissions stay consistent.
 
 The `skills` map defines named skill profiles. The runner always loads the
 `pstack` profile and adds any skills selected with `--stack`. The default
@@ -78,7 +87,9 @@ runtime does not grant arbitrary Bash or general repository write access.
 
 The harness creates the `Agent Generated` label if it is missing, and tolerates
 the expected 422 response if another run creates it concurrently. Issue
-creation applies the label in the same API request. GitHub does not provide an
+creation applies the label in the same API request and then checks the response,
+because GitHub silently drops labels the caller may not set; an unconfirmed
+label is reported as a failure of an issue that already exists. GitHub does not provide an
 atomic create-and-label operation for pull requests: the runtime labels a new
 PR immediately and attempts to close it if labeling fails. An API failure,
 process crash, permission change, or concurrent action can still leave an

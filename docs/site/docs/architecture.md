@@ -18,22 +18,22 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 
 ## イベントから結果まで
 
-1. `claude-dispatcher.yml` は `issue_comment` の `created` のみで起動し、コメント作成者が `github.repository_owner` と一致することを workflow と dispatcher の両方で確認します。この完全一致条件では organization-owned repository を通常の個人アカウントのコメントから起動できません。
+1. `claude-dispatcher.yml` は `issue_comment` の `created` のみで起動し、コメント作成者が `github.repository_owner` と一致することを workflow と dispatcher の両方で確認します。この完全一致条件では organization-owned repository を通常の個人アカウントのコメントから起動できません（[詳細と認証の設計案](dispatcher.md)）。
 2. Dispatcher は repository owner/name、event action、comment を検証し、コマンドが設定済み role に解決された場合だけ `role=<name>` を `GITHUB_OUTPUT` に書きます。指示本文を output や shell expression に入れません。
 3. Workflow は選択した role の `workflow_call` を呼び、同じ issue-comment event を渡します。各 reusable workflow は固定の `AGENT_ROLE`、GitHub event/repository 情報、`GITHUB_TOKEN`、`CLAUDE_CODE_OAUTH_TOKEN` を runner に渡します。
 4. Runner は `GITHUB_WORKSPACE` またはソース位置から repository root を求めます。ルート `agent.config.ts` を読み込み、存在しない場合は bundled default config を使います。GitHub API で元 comment と issue/PR を再確認し、issue/comment text は非信頼データとして prompt に渡します。
 5. 固定コミットから取り込んだ pstack の Markdown スキルを毎 run で読み込み、Mastra workflow 内で Claude Agent SDK を実行します。SDK built-in tools は空にし、shell/file access は許可せず、設定済み GitHub MCP tools だけを公開します。
-6. 最終結果は元 issue/PR に通常の conversation comment として投稿します。非機密 metadata は `.github/agent/artifacts/run-<run-id>-<attempt>.json` と step summary に保存し、role workflow は `always()` で Actions artifact upload を試みます。
+6. 最終結果は元 issue/PR に通常の conversation comment として投稿します。非機密 metadata は `.github/agent/artifacts/run-<run-id>-<attempt>.json` と step summary に保存し、role workflow は job が開始された場合に `always()` で Actions artifact upload を試みます。検証の前に失敗した run ではファイルがなく、upload は warning になります（[詳細](dispatcher.md#artifact)）。
 
 Dispatcher workflow の入口は `issue_comment` のみ、role workflows は `workflow_call` のみです。手動 `workflow_dispatch` は提供していません。
 
 ## Role、tools、権限
 
-設定済み role は `implementation`、`reviewer`、`designer`、`architect`、`maintainer` で、すべて 既定で `claude-sonnet-4-6` と `effort: "medium"` を指定します。Dispatcher job は `contents: read`。Reviewer workflow は `contents: read`、`issues: write`、`pull-requests: write`、他の4 role はこれら3 permission の write を宣言します。実際にモデルへ渡す tools は role config によってさらに制限されます。
+設定済み role は `implementation`、`reviewer`、`designer`、`architect`、`maintainer` で、すべて 既定で `claude-sonnet-4-6` と `effort: "medium"` を指定します。Dispatcher の判定 job も `contents: read` のみです。全 role workflow と、それを呼ぶ dispatcher の job は `contents: read`、`issues: write`、`pull-requests: write` を宣言します。いずれの tool も repository contents を書き込まないためです。実際にモデルへ渡す tools は role config によってさらに制限されます。
 
 全 role は eligible text file の read と repository code search、issue 作成を利用できます。`implementation` と `maintainer` は追加で既存 branch から PR を作成できます。他の role に PR 作成は許可されていません。いずれの role にも file write、branch push、commit、inline PR review comment tool はありません。そのため implementation も新しいコード変更を branch に作成して提出できず、reviewer は差分行への review comment ではなく通常の conversation comment を投稿します。
 
-GitHub API tool は `Agent Generated` label がないときに作成を試し、競合による HTTP 422 後の存在確認を行います。Issue は label を同じ create request に含めます。PR は作成後に label を付け、失敗時に close を試みますが、API 非原子性や crash のため label 付与を完全保証しません。Role workflow は Node.js `24.11.1` と Corepack/pnpm `9.15.4` を使い、pnpm store を GitHub Actions cache に保存します。これは Nix binary cache とは別です。
+GitHub API tool は `Agent Generated` label がないときに作成を試し、競合による HTTP 422 後の存在確認を行います。Issue は label を同じ create request に含め、応答で label を確認します。PR は作成後に label を付け、失敗時に close を試みますが、API 非原子性や crash のため label 付与を保証しません（[詳細](dispatcher.md)）。Role workflow は Node.js `24.11.1` と Corepack/pnpm `9.15.4` を使い、pnpm store を GitHub Actions cache に保存します。これは Nix binary cache とは別です。
 
 ## 将来の拡張点
 
