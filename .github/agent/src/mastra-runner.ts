@@ -91,7 +91,8 @@ export async function runHarness(
     comment: comment.body
   });
   const mcpTools = restrictMcpTools(
-    createGitHubTools(token, repository, fetcher, event.repository.default_branch),
+    createGitHubTools(token, repository, fetcher, event.repository.default_branch, issue.pull_request ? issueNumber : undefined)
+      .filter(({ name }) => issue.pull_request || name !== "read_pull_request_changes"),
     role.tools,
     selection.mcps[0]
   );

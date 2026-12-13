@@ -26,9 +26,43 @@ export function createGitHubTools(
   token: string,
   repository: string,
   fetcher: Fetcher = fetch,
-  defaultBranch = "main"
+  defaultBranch = "main",
+  triggeringPullRequest?: number
 ): SdkMcpToolDefinition<any>[] {
   return [
+    tool(
+      "read_pull_request_changes",
+      "Read one page of changed files and available patches for the triggering pull request. Start with page 1.",
+      { page: z.number().int().min(1).max(300).default(1) },
+      async ({ page }) => {
+        try {
+          if (triggeringPullRequest === undefined) throw new Error("The triggering item is not a pull request");
+          const files = await githubRequest<Array<{
+            filename: string;
+            previous_filename?: string;
+            status: string;
+            patch?: string;
+          }>>(token, repository, `/pulls/${triggeringPullRequest}/files?per_page=10&page=${page}`, {
+            method: "GET"
+          }, fetcher);
+          return textResult({
+            nextPage: files.length === 10 && page < 300 ? page + 1 : null,
+            files: files
+              .filter(({ filename, previous_filename }) =>
+                ![filename, previous_filename].some((path) => path && /secret|credential|token|password|\.env/i.test(path)))
+              .map(({ filename, previous_filename, status, patch }) => ({
+                filename,
+                previous_filename,
+                status,
+                patch: patch?.slice(0, 6_000) ?? null,
+                truncated: (patch?.length ?? 0) > 6_000
+              }))
+          });
+        } catch (error) {
+          return errorResult(error);
+        }
+      }
+    ),
     tool(
       "read_file",
       "Read a text source file from the configured repository's default branch.",

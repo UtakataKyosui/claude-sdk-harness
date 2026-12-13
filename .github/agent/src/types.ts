@@ -55,7 +55,7 @@ export interface IssueCommentEvent {
   };
 }
 
-export type GitHubIssue = Pick<Api["schemas"]["issue"], "number" | "title" | "html_url"> & {
+export type GitHubIssue = Pick<Api["schemas"]["issue"], "number" | "title" | "html_url" | "pull_request"> & {
   body: NonNullable<Api["schemas"]["issue"]["body"]> | null;
 };
 

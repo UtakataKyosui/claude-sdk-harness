@@ -27,6 +27,30 @@ function response(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
+test("reads changed files from the triggering PR and bounds returned patches", async () => {
+  const fetcher: Fetcher = async (input) => {
+    assert.equal(String(input), "https://api.github.com/repos/owner/repo/pulls/42/files?per_page=10&page=1");
+    return response(200, [
+      { filename: "src/new.ts", status: "added", patch: "+new code" },
+      { filename: "src/large.ts", status: "modified", patch: "x".repeat(6_001) },
+      { filename: ".env", status: "modified", patch: "+sensitive" }
+    ]);
+  };
+  const tool = createGitHubTools("test-token", "owner/repo", fetcher, "main", 42)
+    .find(({ name }) => name === "read_pull_request_changes");
+  assert.ok(tool);
+  const result = await tool.handler({ page: 1 }, {});
+  assert.equal(result.isError, undefined);
+  const content = result.content?.[0];
+  assert.ok(content?.type === "text");
+  const { files, nextPage } = JSON.parse(content.text);
+  assert.equal(nextPage, null);
+  assert.deepEqual(files.map(({ filename }: { filename: string }) => filename), ["src/new.ts", "src/large.ts"]);
+  assert.equal(files[0].patch, "+new code");
+  assert.equal(files[1].patch.length, 6_000);
+  assert.equal(files[1].truncated, true);
+});
+
 test("creates the Agent Generated label if absent and includes it atomically on an issue", async () => {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const fetcher: Fetcher = async (input, init) => {
