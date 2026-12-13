@@ -1,0 +1,23 @@
+{
+  "name": "claude-sdk-harness-runtime",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "tsx --test src/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.346",
+    "@mastra/core": "1.89.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

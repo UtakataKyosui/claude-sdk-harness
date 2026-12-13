@@ -1,0 +1,85 @@
+import { appendFile, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { loadConfig, repositoryRoot, validateConfig } from "./config.js";
+import { parseCommand, repositoryIdentity } from "./protocol.js";
+import type { HarnessConfig, IssueCommentEvent } from "./types.js";
+
+export async function dispatch(
+  env: NodeJS.ProcessEnv = process.env,
+  readEvent: (path: string) => Promise<string> = (path) => readFile(path, "utf8"),
+  writeOutput: (path: string, value: string) => Promise<void> = (path, value) =>
+    appendFile(path, value, { encoding: "utf8", mode: 0o600 })
+): Promise<string | null> {
+  const eventPath = env.GITHUB_EVENT_PATH;
+  const outputPath = env.GITHUB_OUTPUT;
+  const repository = env.GITHUB_REPOSITORY;
+  const owner = env.GITHUB_REPOSITORY_OWNER;
+  if (!eventPath || !outputPath || !repository || !owner) {
+    throw new Error("Required GitHub Actions environment is missing");
+  }
+
+  let event: IssueCommentEvent;
+  try {
+    event = JSON.parse(await readEvent(eventPath)) as IssueCommentEvent;
+  } catch {
+    throw new Error("GitHub event payload is invalid");
+  }
+
+  if (!isAuthorizedIssueComment(event, repository, owner)) return null;
+  const command = parseCommand(event.comment.body);
+  if (!command) return null;
+
+  const configRoot = env.GITHUB_WORKSPACE ? resolve(env.GITHUB_WORKSPACE) : repositoryRoot();
+  const config = await loadConfig(configRoot);
+  validateConfig(config);
+  if (!config.roles[command.role]) return null;
+  resolveSelections(config, command.stack, command.mcps);
+
+  await writeOutput(outputPath, `role=${command.role}\n`);
+  return command.role;
+}
+
+export function isAuthorizedIssueComment(
+  event: IssueCommentEvent,
+  repository: string,
+  owner: string
+): boolean {
+  return event.action === "created" &&
+    event.comment?.user?.login === owner &&
+    Number.isSafeInteger(event.comment?.id) && event.comment.id > 0 &&
+    Number.isSafeInteger(event.issue?.number) && event.issue.number > 0 &&
+    event.repository?.owner?.login === owner &&
+    event.repository?.full_name === repository &&
+    repositoryIdentity(repository, owner);
+}
+
+export function resolveSelections(
+  config: HarnessConfig,
+  stack: string,
+  mcps: readonly string[]
+): { stack: HarnessConfig["stacks"][string]; mcps: HarnessConfig["mcps"][string][] } {
+  validateConfig(config);
+  const selectedStack = config.stacks[stack];
+  if (!selectedStack) throw new Error("Requested stack is not configured");
+  if (!mcps.length || new Set(mcps).size !== mcps.length) {
+    throw new Error("At least one unique MCP must be selected");
+  }
+  const selectedMcps = mcps.map((mcp) => {
+    const selected = config.mcps[mcp];
+    if (!selected || mcp !== "github") throw new Error("Requested MCP is not configured");
+    return selected;
+  });
+  return { stack: selectedStack, mcps: selectedMcps };
+}
+
+async function main(): Promise<void> {
+  const role = await dispatch();
+  if (role) console.log(`Dispatched configured role: ${role}`);
+}
+
+if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
+  main().catch(() => {
+    console.error("Dispatcher failed; sensitive event data is omitted.");
+    process.exitCode = 1;
+  });
+}

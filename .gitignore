@@ -1,0 +1,16 @@
+# Node.js dependencies and generated Blume output
+node_modules/
+.blume/
+dist/
+.env.local
+
+# Local Nix development output
+.direnv/
+result
+result-*
+
+# Local tooling used only for offline validation
+.nix-check/
+
+# Runtime-generated artifacts
+.github/agent/artifacts/

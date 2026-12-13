@@ -1,0 +1,284 @@
+import { tool, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
+import { z } from "zod";
+import type { GitHubToolName } from "./types.js";
+
+const LABEL = "Agent Generated";
+const API_ROOT = "https://api.github.com";
+const branchPattern = /^(?!\.)(?!.*(?:^|\/)\.\.?\/)[A-Za-z0-9._/-]{1,250}(?<!\/)$/;
+const readableExtensions = new Set([
+  ".c", ".cc", ".cpp", ".cs", ".css", ".go", ".h", ".hpp", ".html", ".java", ".js",
+  ".jsx", ".md", ".mdx", ".php", ".py", ".rb", ".rs", ".sh", ".sql", ".swift", ".toml",
+  ".ts", ".tsx", ".txt", ".vue", ".xml", ".yaml", ".yml"
+]);
+
+export type Fetcher = typeof fetch;
+
+export function createGitHubTools(
+  token: string,
+  repository: string,
+  enabledTools: readonly GitHubToolName[],
+  fetcher: Fetcher = fetch,
+  defaultBranch = "main"
+): SdkMcpToolDefinition<any>[] {
+  const tools: SdkMcpToolDefinition<any>[] = [];
+  if (enabledTools.includes("read_file")) {
+    tools.push(tool(
+      "read_file",
+      "Read a text source file from the configured repository's default branch.",
+      { path: z.string().min(1).max(500) },
+      async ({ path }) => {
+        try {
+          const contents = await readRepositoryFile(token, repository, path, fetcher);
+          return textResult(contents);
+        } catch (error) {
+          return errorResult(error);
+        }
+      }
+    ));
+  }
+  if (enabledTools.includes("search_code")) {
+    tools.push(tool(
+      "search_code",
+      "Search code only in the configured repository and return matching file paths.",
+      { query: z.string().min(1).max(200) },
+      async ({ query }) => {
+        try {
+          const matches = await searchRepositoryCode(token, repository, query, fetcher);
+          return textResult(matches);
+        } catch (error) {
+          return errorResult(error);
+        }
+      }
+    ));
+  }
+  if (enabledTools.includes("create_issue")) {
+    tools.push(tool(
+      "create_issue",
+      "Create an issue in the configured repository and attach the Agent Generated label.",
+      {
+        title: z.string().min(1).max(256),
+        body: z.string().max(65536)
+      },
+      async ({ title, body }) => {
+        try {
+          const issue = await createIssue(token, repository, { title, body }, fetcher);
+          return textResult({ number: issue.number, url: issue.html_url, label: LABEL });
+        } catch (error) {
+          return errorResult(error);
+        }
+      }
+    ));
+  }
+  if (enabledTools.includes("create_pull_request")) {
+    tools.push(tool(
+      "create_pull_request",
+      "Create a pull request from an existing branch in the configured repository and add the Agent Generated label.",
+      {
+        title: z.string().min(1).max(256),
+        body: z.string().max(65536),
+        head: z.string().regex(branchPattern),
+        base: z.string().regex(branchPattern).default(defaultBranch)
+      },
+      async ({ title, body, head, base }) => {
+        try {
+          const pull = await createPullRequest(token, repository, { title, body, head, base }, fetcher);
+          return textResult({ number: pull.number, url: pull.html_url, label: LABEL });
+        } catch (error) {
+          return errorResult(error);
+        }
+      }
+    ));
+  }
+  return tools;
+}
+
+export async function createIssue(
+  token: string,
+  repository: string,
+  input: { title: string; body: string },
+  fetcher: Fetcher = fetch
+): Promise<{ number: number; html_url: string }> {
+  await ensureAgentGeneratedLabel(token, repository, fetcher);
+  return githubRequest(token, repository, "/issues", {
+    method: "POST",
+    body: JSON.stringify({ ...input, labels: [LABEL] })
+  }, fetcher);
+}
+
+export async function createPullRequest(
+  token: string,
+  repository: string,
+  input: { title: string; body: string; head: string; base: string },
+  fetcher: Fetcher = fetch
+): Promise<{ number: number; html_url: string }> {
+  await ensureAgentGeneratedLabel(token, repository, fetcher);
+  const pull = await githubRequest<{ number: number; html_url: string }>(
+    token,
+    repository,
+    "/pulls",
+    { method: "POST", body: JSON.stringify(input) },
+    fetcher
+  );
+  try {
+    await githubRequest(token, repository, `/issues/${pull.number}/labels`, {
+      method: "POST",
+      body: JSON.stringify({ labels: [LABEL] })
+    }, fetcher);
+    return pull;
+  } catch {
+    try {
+      await githubRequest(token, repository, `/pulls/${pull.number}`, {
+        method: "PATCH",
+        body: JSON.stringify({ state: "closed" })
+      }, fetcher);
+    } catch {
+      // Closure is best-effort; do not hide the labeling failure.
+    }
+    throw new Error("Pull request created, but label assignment failed; closure was attempted and may also have failed");
+  }
+}
+
+export async function postIssueComment(
+  token: string,
+  repository: string,
+  issueNumber: number,
+  body: string,
+  fetcher: Fetcher = fetch
+): Promise<{ html_url: string }> {
+  if (!Number.isSafeInteger(issueNumber) || issueNumber <= 0 ||
+      typeof body !== "string" || body.length === 0 || body.length > 65_536) {
+    throw new Error("Agent result comment is invalid");
+  }
+  return githubRequest(token, repository, `/issues/${issueNumber}/comments`, {
+    method: "POST",
+    body: JSON.stringify({ body })
+  }, fetcher);
+}
+
+export async function readRepositoryFile(
+  token: string,
+  repository: string,
+  path: string,
+  fetcher: Fetcher = fetch
+): Promise<{ path: string; content: string }> {
+  const segments = path.split("/");
+  const filename = segments.at(-1) ?? "";
+  const extension = filename.slice(filename.lastIndexOf(".")).toLowerCase();
+  if (path.startsWith("/") || path.includes("\\") ||
+      segments.some((segment) => !segment || segment === "." || segment === "..") ||
+      filename.startsWith(".") || /secret|credential|token|password|\.env/i.test(filename) ||
+      !readableExtensions.has(extension)) {
+    throw new Error("Requested file path is not allowed");
+  }
+  const encodedPath = segments.map(encodeURIComponent).join("/");
+  const contents = await githubRequest<{
+    type: string;
+    size: number;
+    encoding: string;
+    content: string;
+  }>(token, repository, `/contents/${encodedPath}`, { method: "GET" }, fetcher);
+  if (contents.type !== "file" || contents.size > 50_000 || contents.encoding !== "base64") {
+    throw new Error("Requested file is not a supported small text file");
+  }
+  return { path, content: Buffer.from(contents.content, "base64").toString("utf8") };
+}
+
+export async function searchRepositoryCode(
+  token: string,
+  repository: string,
+  query: string,
+  fetcher: Fetcher = fetch
+): Promise<Array<{ path: string; html_url: string }>> {
+  if (/\b(?:repo|org|user|path|filename|language|extension|size):/i.test(query)) {
+    throw new Error("Search qualifiers are not allowed");
+  }
+  const params = new URLSearchParams({ q: `repo:${repository} ${query}`, per_page: "10" });
+  const response = await fetcher(`${API_ROOT}/search/code?${params}`, {
+    headers: requestHeaders(token)
+  });
+  if (!response.ok) throw apiFailure(response.status);
+  const results = await response.json() as { items: Array<{ path: string; html_url: string }> };
+  return results.items.slice(0, 10).map(({ path, html_url }) => ({ path, html_url }));
+}
+
+export async function ensureAgentGeneratedLabel(
+  token: string,
+  repository: string,
+  fetcher: Fetcher = fetch
+): Promise<void> {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error("Repository identity is invalid");
+  }
+  const url = `${API_ROOT}/repos/${repository}/labels/${encodeURIComponent(LABEL)}`;
+  const existing = await fetcher(url, { headers: requestHeaders(token) });
+  if (existing.ok) {
+    await validateLabelResponse(existing);
+    return;
+  }
+  if (existing.status !== 404) throw apiFailure(existing.status);
+
+  const created = await fetcher(`${API_ROOT}/repos/${repository}/labels`, {
+    method: "POST",
+    headers: requestHeaders(token),
+    body: JSON.stringify({ name: LABEL, color: "1D76DB", description: "Created by the agent harness" })
+  });
+  if (created.ok) {
+    await validateLabelResponse(created);
+    return;
+  }
+  if (created.status === 422) {
+    const raced = await fetcher(url, { headers: requestHeaders(token) });
+    if (raced.ok) {
+      await validateLabelResponse(raced);
+      return;
+    }
+  }
+  throw apiFailure(created.status);
+}
+
+async function githubRequest<T = unknown>(
+  token: string,
+  repository: string,
+  path: string,
+  init: { method: string; body?: string },
+  fetcher: Fetcher
+): Promise<T> {
+  if (!token) throw new Error("GitHub token is unavailable");
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
+    throw new Error("Repository identity is invalid");
+  }
+  const response = await fetcher(`${API_ROOT}/repos/${repository}${path}`, {
+    ...init,
+    headers: requestHeaders(token)
+  });
+  if (!response.ok) throw apiFailure(response.status);
+  return await response.json() as T;
+}
+
+function requestHeaders(token: string): HeadersInit {
+  if (!token) throw new Error("GitHub token is unavailable");
+  return {
+    accept: "application/vnd.github+json",
+    authorization: "Bearer " + token,
+    "content-type": "application/json",
+    "x-github-api-version": "2022-11-28"
+  };
+}
+
+async function validateLabelResponse(response: Response): Promise<void> {
+  const label = await response.json() as { name?: unknown };
+  if (label.name !== LABEL) throw new Error("Agent Generated label could not be verified");
+}
+
+function apiFailure(status: number): Error {
+  return new Error(`GitHub API request failed (${status})`);
+}
+
+function textResult(value: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value) }] };
+}
+
+function errorResult(error: unknown) {
+  const message = error instanceof Error ? error.message : "GitHub operation failed";
+  return { isError: true, content: [{ type: "text" as const, text: message }] };
+}
