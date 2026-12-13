@@ -16,7 +16,7 @@ corepack pnpm --dir docs/site dev
 
 ## Nix 開発環境
 
-`flake.nix` と `flake.lock` は開発シェル用の Node.js 環境を固定します。Nix がインストール済みなら `nix develop` で入れます。Nix がない環境では Node.js 22.19 以上、Corepack、pnpm 9.15.4 を使ってください。プロジェクト独自の Nix binary cache は設定していません。GitHub Actions では `.github/agent` の pnpm store を `actions/cache` でキャッシュしています。
+`flake.nix` と `flake.lock` は開発シェル用の Node.js 環境を固定します。Nix がインストール済みなら `nix develop` で入れます。Nix がない環境では Node.js 22.19 以上、Corepack、pnpm 9.15.4 を使ってください。プロジェクト独自の Nix binary cache はありません。Nix の substituter（標準では `cache.nixos.org`）は利用者の Nix 設定に依存します。GitHub Actions の role workflows は Nix を使わず、`.github/agent` の pnpm store を `actions/cache` でキャッシュしています。lock の更新手順と validation コマンドは [`docs/site/docs/nix.md`](docs/site/docs/nix.md) に記載しています。
 
 ## 状態と責任範囲
 

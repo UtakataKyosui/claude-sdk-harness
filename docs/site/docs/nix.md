@@ -16,20 +16,75 @@ node --version
 
 Blume は Node.js 22.19 以上を要求します。flake を更新するときは `flake.lock` の差分をレビューし、新しい開発環境がこの要件を満たすことを確認してください。Nix がない場合は Node.js 22.19 以上を直接インストールできます。依存関係は `packageManager` で固定した pnpm 9.15.4 と `pnpm-lock.yaml` で管理します。
 
-## lock の出所と検証状況
+## 固定対象
 
-この作業環境には開始時点で Nix がありませんでした。`nixpkgs` の revision と `narHash` は、公開されている [nix-starter-configs の lock file](https://github.com/Misterio77/nix-starter-configs/blob/main/minimal/flake.lock) の同じ `nixpkgs` node から採用しており、値を推測して作ったものではありません。その後、一時的に Nix 2.18 を用意して lock 更新を試しましたが、ネットワークの DNS monitoring proxy が GitHub API を HTTP 403 で遮断し、ローカルで再生成・独立検証するところまでは到達できませんでした。したがって、この lock は既存の Nix lock entry に由来しますが、この環境では再計算済みとは主張しません。
+| 対象 | 固定方法 | 固定内容 |
+| --- | --- | --- |
+| nixpkgs | `flake.nix` の `inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11"` と `flake.lock` | rev `10e7ad5bbcb421fe07e3a4ad53a634b0cd57ffac`、narHash `sha256-vl3dkhlE5gzsItuHoEMVe+DlonsK+0836LIRDnm6MXQ=` |
+| Node.js | `flake.nix` の `pkgs.nodejs_22` | 上記 nixpkgs の Node.js 22 系 |
+| pnpm の依存 | `packageManager` と各 `pnpm-lock.yaml` | Nix では固定しない |
 
-ネットワーク利用可能な環境で、まず `nix flake metadata --json --no-write-lock-file .` で既存 hash を検証し、更新する場合は `nix flake update` を実行して lock 差分をレビューしてください。
+`nixos-25.11` は追従先のブランチ名で、実際の入力は `flake.lock` の rev で決まります。`flake.lock` の hash は手で編集せず、Nix のコマンドで生成・検証します。
 
-## キャッシュの実態
+## 検証状況
 
-flake はプロジェクト専用の binary cache を宣言・運用していません。Nix は利用者の Nix 設定で有効な substituter（たとえば標準の `cache.nixos.org`）を使える場合がありますが、実際にキャッシュが使われるかは設定、プラットフォーム、derivation のキャッシュ可否に依存します。
+Nix 2.35.1（aarch64-darwin）で次を確認しました。
 
-ここで固定しているのは開発シェルの入力です。Blume の依存関係は `docs/site/pnpm-lock.yaml` と pnpm の frozen-lockfile install で別に固定します。role workflows は `.github/agent/pnpm-lock.yaml` をキーに `actions/cache` で pnpm store を保存・復元します。これは GitHub Actions の依存キャッシュであり、Nix binary cache ではありません。flake は独自 binary cache を宣言しておらず、Nix が npm/pnpm パッケージを配布する、または CI が Nix cache hit するとは主張しません。独自 Nix cache を導入する場合は、運用主体、信頼設定、公開範囲、障害時の動作を別途設計してください。
+- `nix flake metadata --json --no-write-lock-file .` は `flake.lock` を書き換えず、上記の rev と narHash を報告しました。
+- `nix flake prefetch github:nixos/nixpkgs/10e7ad5bbcb421fe07e3a4ad53a634b0cd57ffac` が計算した narHash は、`flake.lock` の値と一致しました。
+- `nix flake check --no-build` は aarch64-darwin の `devShells` で成功しました。他のシステム（aarch64-linux、x86_64-darwin、x86_64-linux）は評価対象外だったため、この環境では未検証です。
+- `nix develop -c node --version` の出力は `v22.22.2` で、Blume の要件（22.19 以上）を満たします。
+
+この確認は一度の実行結果です。lock を更新したら、下の validation を再実行してください。
+
+## lock の更新手順
+
+nixpkgs を更新する場合は、flakes を有効にした Nix で次を実行します。
+
+```sh
+nix flake update nixpkgs
+git diff flake.lock
+```
+
+差分には `rev`、`narHash`、`lastModified` だけが現れるはずです。レビューでは差分を確認したうえで、次の validation を実行します。`flake.nix` の `inputs` を変えた場合は `nix flake lock` で lock を再生成します。flakes が無効な環境では、各コマンドに `--extra-experimental-features 'nix-command flakes'` を付けるか、`NIX_CONFIG` で有効にします。
+
+## 最低限の validation
+
+```sh
+nix flake metadata --json --no-write-lock-file .
+nix flake check --no-build
+nix develop -c node --version
+```
+
+- `nix flake metadata --no-write-lock-file` は lock を書き換えずに入力を解決します。`flake.lock` が `flake.nix` と整合していることを確認します。
+- `nix flake check --no-build` は現在のシステムの `devShells` を評価します。他のシステムも評価するには `--all-systems` を付けます。
+- `nix develop -c node --version` の結果が `v22.19` 以上であることを確認します。
+
+## キャッシュの種類
+
+次の 3 つは別のものです。
+
+| 種類 | 状況 | 備考 |
+| --- | --- | --- |
+| プロジェクト独自の Nix binary cache | なし | `flake.nix` に `nixConfig` の substituter や公開鍵はありません。運用もしていません。 |
+| Nix の substituter | 利用者の Nix 設定に依存 | 標準設定の `cache.nixos.org` は nixpkgs の成果物を配布します。 |
+| GitHub Actions の pnpm store cache | あり（role workflows のみ） | Nix の cache ではありません。 |
+
+### Nix の substituter
+
+この作業環境の Nix（`nix config show`）は `substituters = https://cache.nixos.org/` を使い、`trusted-public-keys` に `cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=` を持ちます。`trusted-substituters` は空でした。上記の `nix develop` では、`cache.nixos.org` から複数のパスを取得するログを確認しました。これは取得元を観測した結果で、cache の割合や再現性までは測っていません。利用者の Nix 設定によっては、取得元やビルドの有無が変わります。
+
+flake はプロジェクト専用の substituter を追加しません。追加の cache を使う場合は、利用者が自分の Nix 設定で substituter と公開鍵を明示してください。
+
+### GitHub Actions の pnpm store cache
+
+`.github/workflows/claude-role-*.yml` の各 workflow は、`actions/cache` で `~/.local/share/pnpm/store` を保存・復元します。キーは `.github/agent/pnpm-lock.yaml` の hash です。この cache の対象は `.github/agent` の pnpm 依存で、Nix の成果物や `docs/site` の依存は含みません。これらの workflow は Nix をインストールも実行もしないため、CI で Nix の cache hit が起きることはありません。また、pnpm store cache の hit も、この文書では確認していません。実際の hit や miss は workflow の実行ログで確認します。
+
+Blume の依存関係は `docs/site/pnpm-lock.yaml` と frozen-lockfile install で固定します。
 
 ## トラブルシューティング
 
 - `nix develop` がない場合: Nix を導入するか、Node.js 22.19 以上、Corepack、pnpm 9.15.4 を直接使います。
 - Node.js が古い場合: flake と lock の Node.js パッケージを見直し、`node --version` で確認します。
+- `experimental Nix feature 'flakes' is disabled` と出る場合: `NIX_CONFIG="experimental-features = nix-command flakes"` を設定するか、`~/.config/nix/nix.conf` で flakes を有効にします。
 - cache miss が発生する場合: それだけで失敗とは限りません。Nix が必要な依存を取得・ビルドできるか確認します。独自 cache が存在する前提で設定を変更しないでください。
