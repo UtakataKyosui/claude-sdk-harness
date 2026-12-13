@@ -15,7 +15,7 @@
         in
         {
           default = pkgs.mkShell {
-            packages = [ pkgs.nodejs_22 ];
+            packages = [ pkgs.nodejs_22 pkgs.lean4 ];
           };
         });
     };

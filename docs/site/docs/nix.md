@@ -7,7 +7,7 @@ description: 開発シェルの固定とバイナリキャッシュの範囲
 
 ## 開発シェル
 
-リポジトリルートの `flake.nix` と `flake.lock` は、Nix 開発シェルで使う nixpkgs と Node.js 22 系を固定します。Nix が利用可能な環境では次を実行します。
+リポジトリルートの `flake.nix` と `flake.lock` は、Nix 開発シェルで使う nixpkgs、Node.js 22 系、Lean 4 を固定します。Nix が利用可能な環境では次を実行します。
 
 ```sh
 nix develop
@@ -22,6 +22,7 @@ Blume は Node.js 22.19 以上を要求します。flake を更新するとき�
 | --- | --- | --- |
 | nixpkgs | `flake.nix` の `inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11"` と `flake.lock` | rev `10e7ad5bbcb421fe07e3a4ad53a634b0cd57ffac`、narHash `sha256-vl3dkhlE5gzsItuHoEMVe+DlonsK+0836LIRDnm6MXQ=` |
 | Node.js | `flake.nix` の `pkgs.nodejs_22` | 上記 nixpkgs の Node.js 22 系 |
+| Lean 4 / Lake | `flake.nix` の `pkgs.lean4` と `proofs/lean-toolchain` | 上記 nixpkgs の Lean 4.25.0（`proofs/` の形式検証だけが使う。[Lean による形式検証](lean.md)） |
 | pnpm の依存 | `packageManager` と各 `pnpm-lock.yaml` | Nix では固定しない |
 
 `nixos-25.11` は追従先のブランチ名で、実際の入力は `flake.lock` の rev で決まります。`flake.lock` の hash は手で編集せず、Nix のコマンドで生成・検証します。

@@ -1,0 +1,16 @@
+name = "proofs"
+version = "0.1.0"
+defaultTargets = ["Proofs"]
+
+# Core Lean only: no `require` entries, so `lake build` never touches the network.
+
+# The shared differential table is an input of the build, so editing it re-runs the
+# model-side check in `Proofs/Differential.lean`.
+[[input_file]]
+name = "protocol-cases"
+path = "fixtures/protocol-cases.json"
+text = true
+
+[[lean_lib]]
+name = "Proofs"
+needs = ["protocol-cases"]
