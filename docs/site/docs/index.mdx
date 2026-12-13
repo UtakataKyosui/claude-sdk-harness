@@ -14,7 +14,7 @@ description: Claude Agent SDK ハーネスの設計・運用ドキュメント
 - [CLI](cli.md): Blume の実際のコマンドと、未確定のランタイム CLI 境界
 - [配布](distribution.md): degit によるテンプレート配布の計画と未実装部分
 - [AEL による機械検査](ael.md): `.ael/` の仕様、`ael check` の実行方法（バージョン固定）、検査できる範囲とできない範囲
-- [Lean 支援の適用範囲案](lean.md): Lean を扱う場合の対象・検証・接続点の草案（未実装・合意待ち）
+- [Lean による形式検証](lean.md): `proofs/` の Lean 4 モデルで証明した範囲、モデルと実装の差、実行方法、axiom 検査（開発時に手動で実行。runner・workflow・CI からは呼ばれず、agent が Lean を操作する連携は未実装）
 - [Nix とキャッシュ](nix.md): ロックされた開発環境とキャッシュの実態
 
 このサイトの開発には Node.js 22.19 以上が必要です。Corepack で pnpm 9.15.4 を有効にし、リポジトリルートから `corepack pnpm --dir docs/site install --frozen-lockfile` の後に `corepack pnpm --dir docs/site dev` を実行してください。

@@ -14,3 +14,6 @@ result-*
 
 # Runtime-generated artifacts
 .github/agent/artifacts/
+
+# Lean/Lake build output
+proofs/.lake/
