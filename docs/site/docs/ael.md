@@ -7,7 +7,7 @@ description: AEL（Agentic Engineering Language）で .ael/ の仕様を検査�
 
 ## 状態
 
-このリポジトリは [AEL](https://github.com/0xff-ai/ael)（Agentic Engineering Language、サイトは ael.sh）の仕様を `.ael/` に持ち、`ael check` で検査できます。`ael.sh` は AEL のサイトのドメイン名で、このリポジトリに作る shell script ではありません。以前このページにあった「ael.sh の契約案」は誤った前提でした。
+このリポジトリは [AEL](https://github.com/0xff-ai/ael)（Agentic Engineering Language、サイトは ael.sh）の仕様を `.ael/` に持ち、`ael check` で検査できます。`ael.sh` は AEL のサイトのドメイン名です。
 
 AEL は開発時の検査ツールです。runner、dispatcher、workflow のどれからも呼ばれず、実行時には連携しません。検査は手動のコマンドで、CI にも hook にも組み込んでいません（理由は「CI と hook」を参照）。
 
