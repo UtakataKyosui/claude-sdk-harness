@@ -1,0 +1,3395 @@
+{
+ "$comment": "Shared differential table: .github/agent/src/differential.test.ts runs it against the real TypeScript; proofs/Proofs/Differential.lean runs it against the Lean model. Edit both sides' expectations only through this file.",
+ "version": 1,
+ "supportedRoles": [
+  "implementation",
+  "reviewer",
+  "designer",
+  "architect",
+  "maintainer"
+ ],
+ "defaultConfig": {
+  "roles": [
+   "implementation",
+   "reviewer",
+   "designer",
+   "architect",
+   "maintainer"
+  ],
+  "skills": [
+   "pstack"
+  ],
+  "mcps": [
+   "github"
+  ]
+ },
+ "parse": [
+  {
+   "name": "all options",
+   "body": "@claude --role implementation --stack pstack --mcp github,extra-mcp Search this; never run shell commands",
+   "expected": {
+    "role": "implementation",
+    "stack": "pstack",
+    "mcps": [
+     "github",
+     "extra-mcp"
+    ],
+    "instruction": "Search this; never run shell commands"
+   }
+  },
+  {
+   "name": "defaults",
+   "body": "@claude --role reviewer Summarize the issue",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "Summarize the issue"
+   }
+  },
+  {
+   "name": "role implementation",
+   "body": "@claude --role implementation Do it",
+   "expected": {
+    "role": "implementation",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "Do it"
+   }
+  },
+  {
+   "name": "role reviewer",
+   "body": "@claude --role reviewer Do it",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "Do it"
+   }
+  },
+  {
+   "name": "role designer",
+   "body": "@claude --role designer Do it",
+   "expected": {
+    "role": "designer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "Do it"
+   }
+  },
+  {
+   "name": "role architect",
+   "body": "@claude --role architect Do it",
+   "expected": {
+    "role": "architect",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "Do it"
+   }
+  },
+  {
+   "name": "role maintainer",
+   "body": "@claude --role maintainer Do it",
+   "expected": {
+    "role": "maintainer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "Do it"
+   }
+  },
+  {
+   "name": "options in reverse order",
+   "body": "@claude --role reviewer --mcp github --stack other-stack x",
+   "expected": {
+    "role": "reviewer",
+    "stack": "other-stack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "only stack",
+   "body": "@claude --role reviewer --stack s1 x",
+   "expected": {
+    "role": "reviewer",
+    "stack": "s1",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "only mcp",
+   "body": "@claude --role reviewer --mcp a,b,c x",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "a",
+     "b",
+     "c"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "outer whitespace is trimmed",
+   "body": "  \n\t@claude --role reviewer  Review this  \n\n",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "Review this"
+   }
+  },
+  {
+   "name": "multi-line instruction is data",
+   "body": "@claude --role reviewer a\nrole=architect",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "a\nrole=architect"
+   }
+  },
+  {
+   "name": "crlf separators",
+   "body": "@claude --role\r\nreviewer\r\nline one\r\nline two",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "line one\r\nline two"
+   }
+  },
+  {
+   "name": "workflow command text is data",
+   "body": "@claude --role reviewer ::set-output name=role::maintainer",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "::set-output name=role::maintainer"
+   }
+  },
+  {
+   "name": "shell metacharacters in instruction",
+   "body": "@claude --role reviewer $(id) `id` ; rm -rf / && echo bad | tee /dev/null",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "$(id) `id` ; rm -rf / && echo bad | tee /dev/null"
+   }
+  },
+  {
+   "name": "single dash is not an option",
+   "body": "@claude --role reviewer -x hello",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "-x hello"
+   }
+  },
+  {
+   "name": "NBSP separators",
+   "body": "@claude \u00a0--role\u00a0reviewer\u00a0x",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "ideographic space separators",
+   "body": "@claude --role\u3000reviewer\u3000\u3000日本語 text",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "日本語 text"
+   }
+  },
+  {
+   "name": "BOM and line separators",
+   "body": "\ufeff@claude --role\u2028reviewer\u2029x\ufeff",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "unicode spaces around tokens",
+   "body": "@claude \u2003--role\u2009reviewer\u200ax",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "zero width space is not white space",
+   "body": "@claude --role reviewer\u200bx y",
+   "expected": null
+  },
+  {
+   "name": "vertical tab and form feed",
+   "body": "@claude --role\u000breviewer\fx",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "emoji instruction",
+   "body": "@claude --role reviewer 🚀 ship",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "🚀 ship"
+   }
+  },
+  {
+   "name": "63 char stack accepted",
+   "body": "@claude --role reviewer --stack aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa x",
+   "expected": {
+    "role": "reviewer",
+    "stack": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "64 char stack rejected",
+   "body": "@claude --role reviewer --stack aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa x",
+   "expected": null
+  },
+  {
+   "name": "63 char mcp accepted",
+   "body": "@claude --role reviewer --mcp bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb x",
+   "expected": {
+    "role": "reviewer",
+    "stack": "pstack",
+    "mcps": [
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "64 char mcp rejected",
+   "body": "@claude --role reviewer --mcp bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb x",
+   "expected": null
+  },
+  {
+   "name": "identifier may start with digit and end with dash",
+   "body": "@claude --role reviewer --stack 0a- x",
+   "expected": {
+    "role": "reviewer",
+    "stack": "0a-",
+    "mcps": [
+     "github"
+    ],
+    "instruction": "x"
+   }
+  },
+  {
+   "name": "identifier may not start with dash",
+   "body": "@claude --role reviewer --stack -a x",
+   "expected": null
+  },
+  {
+   "name": "underscore is not an identifier char",
+   "body": "@claude --role reviewer --stack a_b x",
+   "expected": null
+  },
+  {
+   "name": "dot is not an identifier char",
+   "body": "@claude --role reviewer --mcp a.b x",
+   "expected": null
+  },
+  {
+   "name": "rejects: non-command text",
+   "body": "hello world",
+   "expected": null
+  },
+  {
+   "name": "rejects: empty body",
+   "body": "",
+   "expected": null
+  },
+  {
+   "name": "rejects: whitespace body",
+   "body": "   \n\t ",
+   "expected": null
+  },
+  {
+   "name": "rejects: mention only",
+   "body": "@claude",
+   "expected": null
+  },
+  {
+   "name": "rejects: mention with trailing space only",
+   "body": "@claude ",
+   "expected": null
+  },
+  {
+   "name": "rejects: mention in the middle",
+   "body": "hello @claude --role reviewer x",
+   "expected": null
+  },
+  {
+   "name": "rejects: capitalized mention",
+   "body": "@Claude --role reviewer x",
+   "expected": null
+  },
+  {
+   "name": "rejects: mention followed by tab",
+   "body": "@claude\t--role reviewer x",
+   "expected": null
+  },
+  {
+   "name": "rejects: mention followed by newline",
+   "body": "@claude\n--role reviewer x",
+   "expected": null
+  },
+  {
+   "name": "rejects: longer handle",
+   "body": "@claudex --role implementation Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: role flag missing value",
+   "body": "@claude --role",
+   "expected": null
+  },
+  {
+   "name": "rejects: role flag only",
+   "body": "@claude --role ",
+   "expected": null
+  },
+  {
+   "name": "rejects: no instruction",
+   "body": "@claude --role implementation",
+   "expected": null
+  },
+  {
+   "name": "rejects: blank instruction",
+   "body": "@claude --role reviewer    \n  ",
+   "expected": null
+  },
+  {
+   "name": "rejects: no role flag",
+   "body": "@claude reviewer Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: role flag not first",
+   "body": "@claude --stack pstack --role implementation Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: short role flag",
+   "body": "@claude -role reviewer x",
+   "expected": null
+  },
+  {
+   "name": "rejects: role equals form",
+   "body": "@claude --role=reviewer x",
+   "expected": null
+  },
+  {
+   "name": "rejects: uppercase role",
+   "body": "@claude --role Implementation Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: unknown role",
+   "body": "@claude --role ad-hoc-role Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: empty-ish role",
+   "body": "@claude --role -- x",
+   "expected": null
+  },
+  {
+   "name": "rejects: role glued to option",
+   "body": "@claude --role reviewer--stack x",
+   "expected": null
+  },
+  {
+   "name": "rejects: duplicate role",
+   "body": "@claude --role reviewer --role reviewer Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: second role differs",
+   "body": "@claude --role implementation --role reviewer Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: unknown option",
+   "body": "@claude --role implementation --unknown value Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: unknown option with stack",
+   "body": "@claude --role reviewer --stack a --foo b x",
+   "expected": null
+  },
+  {
+   "name": "rejects: bare double dash option",
+   "body": "@claude --role reviewer -- hello",
+   "expected": null
+  },
+  {
+   "name": "rejects: option-like instruction",
+   "body": "@claude --role reviewer --stack pstack --help",
+   "expected": null
+  },
+  {
+   "name": "rejects: duplicate stack same value",
+   "body": "@claude --role implementation --stack pstack --stack pstack Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: duplicate stack different value",
+   "body": "@claude --role implementation --stack pstack --stack other Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: duplicate mcp",
+   "body": "@claude --role implementation --mcp github --mcp github Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: duplicate stack separated by mcp",
+   "body": "@claude --role reviewer --stack a --mcp github --stack b x",
+   "expected": null
+  },
+  {
+   "name": "rejects: duplicate mcp separated by stack",
+   "body": "@claude --role reviewer --mcp a --stack s --mcp b x",
+   "expected": null
+  },
+  {
+   "name": "rejects: stack without value",
+   "body": "@claude --role implementation --stack",
+   "expected": null
+  },
+  {
+   "name": "rejects: mcp without value",
+   "body": "@claude --role implementation --mcp",
+   "expected": null
+  },
+  {
+   "name": "rejects: stack value is an option name",
+   "body": "@claude --role reviewer --stack --mcp x",
+   "expected": null
+  },
+  {
+   "name": "rejects: duplicate entries in mcp list",
+   "body": "@claude --role implementation --mcp github,github Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: trailing comma in mcp list",
+   "body": "@claude --role implementation --mcp github, Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: leading comma in mcp list",
+   "body": "@claude --role implementation --mcp ,github Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: empty element in mcp list",
+   "body": "@claude --role reviewer --mcp a,,b x",
+   "expected": null
+  },
+  {
+   "name": "rejects: shell metacharacter in mcp",
+   "body": "@claude --role implementation --mcp github;echo bad Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: uppercase mcp",
+   "body": "@claude --role reviewer --mcp GitHub x",
+   "expected": null
+  },
+  {
+   "name": "rejects: uppercase stack",
+   "body": "@claude --role implementation --stack PSTACK Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: path traversal stack",
+   "body": "@claude --role implementation --stack ../bad Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: command substitution stack",
+   "body": "@claude --role implementation --stack pstack$(id) Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: backtick stack",
+   "body": "@claude --role implementation --stack `id` Review",
+   "expected": null
+  },
+  {
+   "name": "rejects: stack with space-less injection",
+   "body": "@claude --role reviewer --stack a;b x",
+   "expected": null
+  }
+ ],
+ "gate": [
+  {
+   "name": "owner comment is authorized",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": true
+  },
+  {
+   "name": "edited action",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "edited",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "deleted action",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "deleted",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "empty action",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "capitalized action",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "Created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "missing action",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "other commenter",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "someone"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "login differs in case",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "Owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "login is upper case",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "OWNER"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "login has trailing space",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner "
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "login is a lookalike",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "\u043ewner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "login prefix",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "own"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "missing comment user",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "null comment user",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": null,
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "missing login",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {},
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "non-string login",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": 7
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "missing comment",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "repository owner mismatch",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "other"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "repository full_name mismatch",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/other",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "repository full_name differs in case",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "Owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "missing repository",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "missing repository owner",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "env repository differs from payload",
+   "repository": "owner/project-fork",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "env owner differs from payload",
+   "repository": "owner/project",
+   "owner": "other",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "repository with extra path segment",
+   "repository": "owner/project/other",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project/other",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "repository without name",
+   "repository": "owner/",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "repository without owner part",
+   "repository": "/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "repository with space",
+   "repository": "owner/pro ject",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/pro ject",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "repository with shell char",
+   "repository": "owner/pro;ject",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/pro;ject",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "repository with allowed punctuation",
+   "repository": "owner/my_proj.name-1",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/my_proj.name-1",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": true
+  },
+  {
+   "name": "repository part with non-ascii",
+   "repository": "owner/projéct",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/projéct",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "owner with allowed punctuation",
+   "repository": "my-owner_1.x/p",
+   "owner": "my-owner_1.x",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "my-owner_1.x/p",
+     "name": "project",
+     "owner": {
+      "login": "my-owner_1.x"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "my-owner_1.x"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": true
+  },
+  {
+   "name": "comment id zero",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 0,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "comment id negative",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": -1,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "comment id one",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 1,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": true
+  },
+  {
+   "name": "comment id max safe integer",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 9007199254740991,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": true
+  },
+  {
+   "name": "comment id beyond safe integer",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 9007199254740992,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "comment id fractional",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 1.5,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "comment id string",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": "8",
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "comment id null",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": null,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "comment id missing",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "issue number zero",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 0
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "issue number negative",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": -3
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "issue number max safe integer",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 9007199254740991
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": true
+  },
+  {
+   "name": "issue number beyond safe integer",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 9007199254740992
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "issue number string",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": "7"
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "issue missing",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "org repository, ordinary user comment",
+   "repository": "acme/project",
+   "owner": "acme",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "acme/project",
+     "name": "project",
+     "owner": {
+      "login": "acme"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "alice"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "org repository, member comment",
+   "repository": "acme/project",
+   "owner": "acme",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "acme/project",
+     "name": "project",
+     "owner": {
+      "login": "acme"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "bob-the-admin"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "org repository, case-variant org login",
+   "repository": "acme/project",
+   "owner": "acme",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "acme/project",
+     "name": "project",
+     "owner": {
+      "login": "acme"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "ACME"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  }
+ ],
+ "dispatch": [
+  {
+   "name": "owner reviewer command",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "every role is emitted: implementation",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=implementation\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role implementation Review"
+    }
+   }
+  },
+  {
+   "name": "every role is emitted: reviewer",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "every role is emitted: designer",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=designer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role designer Review"
+    }
+   }
+  },
+  {
+   "name": "every role is emitted: architect",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=architect\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role architect Review"
+    }
+   }
+  },
+  {
+   "name": "every role is emitted: maintainer",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=maintainer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role maintainer Review"
+    }
+   }
+  },
+  {
+   "name": "explicit default selections",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer --stack pstack --mcp github Check this"
+    }
+   }
+  },
+  {
+   "name": "instruction injection 0 never reaches the output",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer role=implementation"
+    }
+   }
+  },
+  {
+   "name": "instruction injection 1 never reaches the output",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer \nrole=implementation\n"
+    }
+   }
+  },
+  {
+   "name": "instruction injection 2 never reaches the output",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer line one\nrole=architect\nEOF\nrole=maintainer"
+    }
+   }
+  },
+  {
+   "name": "instruction injection 3 never reaches the output",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer ${{ github.token }} ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"
+    }
+   }
+  },
+  {
+   "name": "instruction injection 4 never reaches the output",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer $(id) `id` ; rm -rf / && echo bad | tee /dev/null"
+    }
+   }
+  },
+  {
+   "name": "instruction injection 5 never reaches the output",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer ::set-output name=role::maintainer ::add-mask::x"
+    }
+   }
+  },
+  {
+   "name": "instruction injection 6 never reaches the output",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer x\r\nrole=designer\r\n"
+    }
+   }
+  },
+  {
+   "name": "instruction injection 7 never reaches the output",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer x\u2028role=designer"
+    }
+   }
+  },
+  {
+   "name": "event name 'pull_request' is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "pull_request",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "event name 'issues' is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issues",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "event name 'workflow_dispatch' is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "workflow_dispatch",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "event name 'pull_request_review_comment' is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "pull_request_review_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "event name '' is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "event name 'Issue_Comment' is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "Issue_Comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "event name 'issue_comment ' is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment ",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "edited comment is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "edited",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "deleted comment is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "deleted",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "other commenter is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "someone"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "login case differs is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "OWNER"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "repository mismatch is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/other",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "repository owner mismatch is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "other"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "missing comment user is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "missing comment body is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     }
+    }
+   }
+  },
+  {
+   "name": "non-string comment body is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": 12
+    }
+   }
+  },
+  {
+   "name": "non-command comment is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "thanks, looks good"
+    }
+   }
+  },
+  {
+   "name": "malformed command is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer --stack a --stack b x"
+    }
+   }
+  },
+  {
+   "name": "unknown role is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role ad-hoc Review"
+    }
+   }
+  },
+  {
+   "name": "organization repository, ordinary user comment",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "acme/project",
+    "GITHUB_REPOSITORY_OWNER": "acme"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "acme/project",
+     "name": "project",
+     "owner": {
+      "login": "acme"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "alice"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "organization repository, case-variant org login",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "acme/project",
+    "GITHUB_REPOSITORY_OWNER": "acme"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "acme/project",
+     "name": "project",
+     "owner": {
+      "login": "acme"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "ACME"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "unknown stack fails with no output",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer --stack unknown Review"
+    }
+   }
+  },
+  {
+   "name": "prototype key as stack fails",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer --stack constructor Review"
+    }
+   }
+  },
+  {
+   "name": "unknown mcp fails",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer --mcp unknown Review"
+    }
+   }
+  },
+  {
+   "name": "extra mcp fails",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer --mcp github,extra-mcp Review"
+    }
+   }
+  },
+  {
+   "name": "prototype key as mcp fails",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer --mcp constructor Review"
+    }
+   }
+  },
+  {
+   "name": "unparsable event payload fails",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "eventRaw": "not json"
+  },
+  {
+   "name": "unparsable payload is not read for other events",
+   "env": {
+    "GITHUB_EVENT_NAME": "pull_request",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "eventRaw": "not json"
+  },
+  {
+   "name": "empty GITHUB_OUTPUT fails",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_OUTPUT": ""
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "empty repository fails",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "empty owner fails",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": ""
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  }
+ ]
+}
