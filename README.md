@@ -1,0 +1,2 @@
+# claude-sdk-harness
+ClaudeのAgent SDKを使用し、GitHub Actions上でそれぞれの役割を担うAgentがそれぞれのタスクを実行するためのハーネス
