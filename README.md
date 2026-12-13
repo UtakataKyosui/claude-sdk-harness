@@ -1,2 +1,34 @@
 # claude-sdk-harness
-ClaudeのAgent SDKを使用し、GitHub Actions上でそれぞれの役割を担うAgentがそれぞれのタスクを実行するためのハーネス
+
+Claude Agent SDK を使った GitHub Actions 向けエージェント・ハーネスの設計と運用ドキュメントです。実装済みの機能と今後の設計案を区別し、存在が確認できていない CLI、キャッシュ、外部連携を実装済みとして扱いません。
+
+## ドキュメント
+
+ドキュメントサイトは [Blume](https://useblume.dev/) で構築しています。Node.js 22.19 以上が必要です。
+
+```sh
+corepack prepare pnpm@9.15.4 --activate
+corepack pnpm --dir docs/site install --frozen-lockfile
+corepack pnpm --dir docs/site dev
+```
+
+サイトを検証するには `corepack pnpm --dir docs/site build` と `corepack pnpm --dir docs/site doctor` を実行します。
+
+## Nix 開発環境
+
+`flake.nix` と `flake.lock` は開発シェル用の Node.js 環境を固定します。Nix がインストール済みなら `nix develop` で入れます。Nix がない環境では Node.js 22.19 以上、Corepack、pnpm 9.15.4 を使ってください。プロジェクト独自の Nix binary cache は設定していません。GitHub Actions では `.github/agent` の pnpm store を `actions/cache` でキャッシュしています。
+
+## 状態と責任範囲
+
+設定はルートの `agent.config.ts`、ランタイムは非公開パッケージ `.github/agent`、起動・役割ごとの権限は `.github/workflows` が担います。実行入口は owner-authored issue comment のみで、手動 `workflow_dispatch` はありません。現行の owner-login 完全一致条件では organization-owned repository を通常の個人コメントで起動できません。Mastra/Claude Agent SDK runner は限定された GitHub MCP tools を使い、結果を元 issue/PR の通常コメントとして投稿します。ファイル書き込み・commit・ブランチ作成や inline review comment は未提供です。AEL、Lean、degit によるテンプレート配布も将来の検討事項であり、既存連携としては扱いません。詳細と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) とその子 Issue を参照してください。
+
+## ドキュメント開発
+
+```sh
+nix develop # 任意。flake で固定した Node.js を使用
+corepack prepare pnpm@9.15.4 --activate
+corepack pnpm --dir docs/site install --frozen-lockfile
+corepack pnpm --dir docs/site dev
+```
+
+概要は [`docs/site/docs/index.mdx`](docs/site/docs/index.mdx) から読めます。

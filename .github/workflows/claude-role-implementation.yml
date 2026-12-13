@@ -1,0 +1,65 @@
+name: "Claude role: implementation"
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  run:
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      github.event.comment.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 24.11.1
+
+      - name: Set up pnpm with Corepack
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.4 --activate
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4.2.4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-v9-${{ hashFiles('.github/agent/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-pnpm-v9-
+
+      - name: Install agent dependencies
+        run: pnpm --dir .github/agent install --frozen-lockfile
+
+      - name: Prepare artifact directory
+        run: mkdir -p .github/agent/artifacts
+
+      - name: Run implementation
+        env:
+          AGENT_ROLE: implementation
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REPOSITORY_OWNER: ${{ github.repository_owner }}
+        run: pnpm --dir .github/agent exec tsx mastra-runner.ts
+
+      - name: Upload agent artifacts
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: claude-role-implementation-artifacts
+          path: .github/agent/artifacts/
+          if-no-files-found: warn

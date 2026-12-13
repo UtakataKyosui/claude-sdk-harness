@@ -1,0 +1,124 @@
+name: Claude dispatch
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  dispatch:
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      github.event.comment.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: none
+      pull-requests: none
+    outputs:
+      role: ${{ steps.dispatch.outputs.role }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 24.11.1
+
+      - name: Set up pnpm with Corepack
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.4 --activate
+
+      - name: Cache pnpm store
+        uses: actions/cache@v4.2.4
+        with:
+          path: ~/.local/share/pnpm/store
+          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-v9-${{ hashFiles('.github/agent/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-pnpm-v9-
+
+      - name: Install agent dependencies
+        run: pnpm --dir .github/agent install --frozen-lockfile
+
+      - name: Dispatch comment
+        id: dispatch
+        run: pnpm --dir .github/agent exec tsx dispatch.ts
+
+  implementation:
+    needs: dispatch
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      github.event.comment.user.login == github.repository_owner &&
+      needs.dispatch.outputs.role == 'implementation'
+    uses: ./.github/workflows/claude-role-implementation.yml
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    secrets: inherit
+
+  reviewer:
+    needs: dispatch
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      github.event.comment.user.login == github.repository_owner &&
+      needs.dispatch.outputs.role == 'reviewer'
+    uses: ./.github/workflows/claude-role-reviewer.yml
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    secrets: inherit
+
+  designer:
+    needs: dispatch
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      github.event.comment.user.login == github.repository_owner &&
+      needs.dispatch.outputs.role == 'designer'
+    uses: ./.github/workflows/claude-role-designer.yml
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    secrets: inherit
+
+  architect:
+    needs: dispatch
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      github.event.comment.user.login == github.repository_owner &&
+      needs.dispatch.outputs.role == 'architect'
+    uses: ./.github/workflows/claude-role-architect.yml
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    secrets: inherit
+
+  maintainer:
+    needs: dispatch
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.action == 'created' &&
+      github.event.comment.user.login == github.repository_owner &&
+      needs.dispatch.outputs.role == 'maintainer'
+    uses: ./.github/workflows/claude-role-maintainer.yml
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    secrets: inherit

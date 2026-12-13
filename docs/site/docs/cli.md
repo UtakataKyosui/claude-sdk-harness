@@ -1,0 +1,64 @@
+---
+title: CLI
+description: Blume の利用コマンドと issue comment 経由の Agent 起動方法
+---
+
+# CLI と起動方法
+
+## ドキュメントサイト (Blume)
+
+Node.js 22.19 以上を用意し、リポジトリルートから実行します。
+
+```sh
+corepack prepare pnpm@9.15.4 --activate
+corepack pnpm --dir docs/site install --frozen-lockfile
+corepack pnpm --dir docs/site dev
+```
+
+Build と診断:
+
+```sh
+corepack pnpm --dir docs/site build
+corepack pnpm --dir docs/site doctor
+```
+
+これらは `docs/site/package.json` の Blume `dev`、`build`、`doctor` scripts です。エージェント runner の起動コマンドではありません。
+
+## Issue comment から Agent を起動
+
+`.github/agent/src/protocol.ts` が解析する形式:
+
+```text
+@claude --role <implementation|reviewer|designer|architect|maintainer> [--stack <id>] [--mcp <id1,id2,...>] <instruction>
+```
+
+- `--role` は必須で、最初の option でなければなりません。
+- `--stack` は省略時 `pstack`。`--mcp` は省略時 `github` です。MCP は comma-separated ですが、現在設定されている MCP id は `github` のみです。
+- option の重複・未知の option、空の instruction、設定にない role/stack/MCP は dispatcher が拒否します。
+- 起動は owner-authored `issue_comment` `created` のみです。手動 `workflow_dispatch` はありません。
+- 認証条件は comment author login と `GITHUB_REPOSITORY_OWNER` の完全一致です。そのため通常の個人アカウントでは organization-owned repository で起動できません。
+- Dispatcher は選択した `role` だけを `GITHUB_OUTPUT` に書き、instruction text を workflow output / shell command に渡しません。
+
+Example:
+
+```text
+@claude --role reviewer --stack pstack --mcp github PR #42 をレビューして要点を説明してください。
+```
+
+## 実行入口と結果
+
+Dispatcher workflow 内の entrypoint:
+
+```sh
+pnpm --dir .github/agent exec tsx dispatch.ts
+```
+
+Role workflow は同じ issue-comment event を受け取り、固定 `AGENT_ROLE` と GitHub/OAuth secrets を設定して runner を起動します。
+
+```sh
+pnpm --dir .github/agent exec tsx mastra-runner.ts
+```
+
+これは GitHub Actions の環境変数と secrets が必要な workflow entrypoint で、単独のローカル利用者 CLI ではありません。Runner の最終結果は元 issue/PR に通常の conversation comment として投稿されます。Reviewer も inline PR review comment ではなく通常 comment を使います。
+
+`implementation` と `maintainer` は既存 branch から PR を作成できますが、新しい branch/file change/commit を作る tool は提供されていません。他 role は issue 作成と read/search が使えます。Artifact は `.github/agent/artifacts/run-<run-id>-<attempt>.json` に非機密 metadata を保存し、workflow が upload します。

@@ -1,0 +1,66 @@
+import type { Options, SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
+import type { components as Api } from "@octokit/openapi-types";
+import type { operations as Webhooks } from "@octokit/openapi-webhooks-types";
+
+export const identifierPattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
+export const supportedRoles = [
+  "implementation",
+  "reviewer",
+  "designer",
+  "architect",
+  "maintainer"
+] as const;
+
+export type AnyMCPToolName = SdkMcpToolDefinition["name"];
+
+export interface AgentRoleConfig {
+  workflow: string;
+  model: string;
+  effort?: Options["effort"];
+  instructions: string;
+  tools: readonly AnyMCPToolName[];
+}
+
+export interface McpConfig {
+  allowed_tools: readonly AnyMCPToolName[];
+  deny_tools?: readonly AnyMCPToolName[];
+}
+
+export interface HarnessConfig {
+  roles: Record<string, AgentRoleConfig>;
+  skills: Record<string, readonly string[]>;
+  hooks?: Options["hooks"];
+  mcps: Record<string, McpConfig>;
+}
+
+export interface IssueCommentCommand {
+  role: string;
+  stack: string;
+  mcps: string[];
+  instruction: string;
+}
+
+type IssueCommentPayload = Webhooks["issue-comment/created"]["requestBody"]["content"]["application/json"];
+type WebhookRepository = IssueCommentPayload["repository"];
+type WebhookComment = IssueCommentPayload["comment"];
+
+export interface IssueCommentEvent {
+  action: string;
+  repository: Pick<WebhookRepository, "full_name" | "name" | "default_branch"> & {
+    owner: Pick<WebhookRepository["owner"], "login">;
+  };
+  issue: Pick<IssueCommentPayload["issue"], "number">;
+  comment: Pick<WebhookComment, "id" | "body"> & {
+    user: Pick<NonNullable<WebhookComment["user"]>, "login">;
+  };
+}
+
+export type GitHubIssue = Pick<Api["schemas"]["issue"], "number" | "title" | "html_url" | "pull_request"> & {
+  body: NonNullable<Api["schemas"]["issue"]["body"]> | null;
+};
+
+type ApiComment = Api["schemas"]["issue-comment"];
+export type GitHubComment = Pick<ApiComment, "id"> & {
+  body: NonNullable<ApiComment["body"]>;
+  user: Pick<NonNullable<ApiComment["user"]>, "login"> | null;
+};
