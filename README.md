@@ -12,7 +12,7 @@ corepack pnpm --dir docs/site install --frozen-lockfile
 corepack pnpm --dir docs/site dev
 ```
 
-サイトを検証するには `corepack pnpm --dir docs/site build` と `corepack pnpm --dir docs/site doctor` を実行します。
+サイトを検証するには `corepack pnpm --dir docs/site build` と `corepack pnpm --dir docs/site run doctor` を実行します。
 
 ## Nix 開発環境
 

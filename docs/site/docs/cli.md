@@ -19,8 +19,12 @@ Build と診断:
 
 ```sh
 corepack pnpm --dir docs/site build
-corepack pnpm --dir docs/site doctor
+corepack pnpm --dir docs/site run doctor
 ```
+
+`doctor` は pnpm の組み込みコマンドと名前が重なるため、`run` を付けて package script の `blume doctor` を実行します（`run` なしでは Blume の診断は実行されません）。Lockfile は `--frozen-lockfile` で固定します。lockfile を更新する場合は pnpm 9.15.4 で `corepack pnpm --dir docs/site install` を実行し、手で編集しません。
+
+Nix を使う場合は `nix develop` で開発シェルに入ってから同じコマンドを実行します。Nix の固定範囲と lock 更新手順は [Nix](nix.md) を参照してください。
 
 これらは `docs/site/package.json` の Blume `dev`、`build`、`doctor` scripts です。エージェント runner の起動コマンドではありません。
 
