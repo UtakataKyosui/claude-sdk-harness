@@ -4,6 +4,21 @@ import { HarnessError } from "./failure.ts";
 import { API_ROOT, apiFailure, githubRequest, requestHeaders, type Fetcher } from "./github-api.ts";
 import type { AnyMCPToolName, McpConfig } from "./types.ts";
 
+export type CreatedItem = {
+  kind: "issue" | "pull_request";
+  number: number;
+  label: "unconfirmed" | "confirmed";
+  closure: "not_attempted" | "confirmed" | "unconfirmed";
+};
+type RecordCreation = (item: CreatedItem) => void;
+const ignoreCreation: RecordCreation = () => {};
+
+function hasGeneratedLabel(labels: unknown): boolean {
+  return Array.isArray(labels) && labels.some((label: unknown) =>
+    label === LABEL || (typeof label === "object" && label !== null &&
+      "name" in label && label.name === LABEL));
+}
+
 const LABEL = "Agent Generated";
 const branchPattern = /^(?!\.)(?!.*(?:^|\/)\.\.?\/)[A-Za-z0-9._/-]{1,250}(?<!\/)$/;
 const readableExtensions = new Set([
@@ -27,7 +42,8 @@ export function createGitHubTools(
   repository: string,
   fetcher: Fetcher = fetch,
   defaultBranch = "main",
-  triggeringPullRequest?: number
+  triggeringPullRequest?: number,
+  recordCreation: RecordCreation = ignoreCreation
 ): SdkMcpToolDefinition<any>[] {
   return [
     tool(
@@ -98,7 +114,7 @@ export function createGitHubTools(
       },
       async ({ title, body }) => {
         try {
-          const issue = await createIssue(token, repository, { title, body }, fetcher);
+          const issue = await createIssue(token, repository, { title, body }, fetcher, recordCreation);
           return textResult({ number: issue.number, url: issue.html_url, label: LABEL });
         } catch (error) {
           return errorResult(error);
@@ -116,7 +132,7 @@ export function createGitHubTools(
       },
       async ({ title, body, head, base }) => {
         try {
-          const pull = await createPullRequest(token, repository, { title, body, head, base }, fetcher);
+          const pull = await createPullRequest(token, repository, { title, body, head, base }, fetcher, recordCreation);
           return textResult({ number: pull.number, url: pull.html_url, label: LABEL });
         } catch (error) {
           return errorResult(error);
@@ -130,7 +146,8 @@ export async function createIssue(
   token: string,
   repository: string,
   input: { title: string; body: string },
-  fetcher: Fetcher = fetch
+  fetcher: Fetcher = fetch,
+  recordCreation: RecordCreation = ignoreCreation
 ): Promise<{ number: number; html_url: string }> {
   await ensureAgentGeneratedLabel(token, repository, fetcher);
   const issue = await githubRequest<{
@@ -141,8 +158,11 @@ export async function createIssue(
     method: "POST",
     body: JSON.stringify({ ...input, labels: [LABEL] })
   }, fetcher);
+  if (!Number.isSafeInteger(issue.number) || issue.number <= 0) throw new HarnessError("Issue creation response has no valid number");
+  const confirmed = hasGeneratedLabel(issue.labels);
+  recordCreation({ kind: "issue", number: issue.number, label: confirmed ? "confirmed" : "unconfirmed", closure: "not_attempted" });
   // GitHub silently drops labels the actor may not set, so confirm the response.
-  if (!issue.labels?.some((label) => (typeof label === "string" ? label : label.name) === LABEL)) {
+  if (!confirmed) {
     throw new HarnessError(`Issue #${issue.number} created, but the Agent Generated label was not confirmed`);
   }
   return issue;
@@ -152,7 +172,8 @@ export async function createPullRequest(
   token: string,
   repository: string,
   input: { title: string; body: string; head: string; base: string },
-  fetcher: Fetcher = fetch
+  fetcher: Fetcher = fetch,
+  recordCreation: RecordCreation = ignoreCreation
 ): Promise<{ number: number; html_url: string }> {
   await ensureAgentGeneratedLabel(token, repository, fetcher);
   const pull = await githubRequest<{ number: number; html_url: string }>(
@@ -162,21 +183,32 @@ export async function createPullRequest(
     { method: "POST", body: JSON.stringify(input) },
     fetcher
   );
+  if (!Number.isSafeInteger(pull.number) || pull.number <= 0) throw new HarnessError("Pull request creation response has no valid number");
+  const item: CreatedItem = { kind: "pull_request", number: pull.number, label: "unconfirmed", closure: "not_attempted" };
+  recordCreation({ ...item });
   try {
-    await githubRequest(token, repository, `/issues/${pull.number}/labels`, {
+    const labels = await githubRequest(token, repository, `/issues/${pull.number}/labels`, {
       method: "POST",
       body: JSON.stringify({ labels: [LABEL] })
     }, fetcher);
+    if (!hasGeneratedLabel(labels)) {
+      const actual = await githubRequest(token, repository, `/issues/${pull.number}/labels`, { method: "GET" }, fetcher);
+      if (!hasGeneratedLabel(actual)) throw new HarnessError("PR label was not confirmed");
+    }
+    recordCreation({ ...item, label: "confirmed" });
     return pull;
   } catch {
     try {
-      await githubRequest(token, repository, `/pulls/${pull.number}`, {
+      const closed = await githubRequest<{ state?: string }>(token, repository, `/pulls/${pull.number}`, {
         method: "PATCH",
         body: JSON.stringify({ state: "closed" })
       }, fetcher);
+      item.closure = closed.state === "closed" ? "confirmed" : "unconfirmed";
     } catch {
+      item.closure = "unconfirmed";
       // Closure is best-effort; do not hide the labeling failure.
     }
+    recordCreation({ ...item });
     throw new HarnessError(`Pull request #${pull.number} created, but label assignment failed; closure was attempted and may also have failed`);
   }
 }
