@@ -23,7 +23,7 @@ Dispatcher と role workflows は、`issue_comment` の `created` event でコ�
 
 ## スキルと MCP
 
-- `skills.pstack` は毎回読み込まれるスキルの一覧です。既定では [pstack の Claude Code 移植版](https://github.com/michael-denyer/pstack-claude/tree/6ebb13ae532cc41940b4b03a1034cb2bcf981fbb/plugins/pstack/skills) から、コードの読みやすさと検証に関する Markdown スキルを読み込みます。
+- `skills.pstack` は毎回読み込まれるスキルの一覧です。既定では [pstack の Claude Code 移植版](https://github.com/michael-denyer/pstack-claude/tree/6ebb13ae532cc41940b4b03a1034cb2bcf981fbb/plugins/pstack/skills) から取り込んだ、コードの読みやすさと検証に関する Markdown スキルを、このリポジトリのファイルとして読み込みます。外部の実装との互換性は仮定しません（[詳細](runtime.md)）。
 - 各 role の `effort` は Claude Agent SDK に渡します。SDK のコールバックは `hooks` で設定できます。
 - 既定の MCP 選択は `github` です。実行時に公開するツールは role の `tools` とサーバーの `allowed_tools` の両方に含まれる登録済みツールです。`deny_tools` に含まれるツールは除外します。
 - `read_file` は許可された拡張子の小さなテキストファイルだけを default branch から読みます。`search_code` は設定済み repository に限定し、qualifier を拒否して最大10件を返します。

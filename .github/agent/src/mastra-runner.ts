@@ -1,10 +1,10 @@
 import { appendFile, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { dirname, resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createSdkMcpServer, query } from "@anthropic-ai/claude-agent-sdk";
+import { createSdkMcpServer, query, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
-import { loadConfig, repositoryRoot, validateConfig } from "./config.js";
+import { isIdentifier, loadConfig, repositoryRoot, validateConfig } from "./config.js";
 import { resolveSelections, isAuthorizedIssueComment } from "./dispatch.js";
 import {
   createGitHubTools,
@@ -14,10 +14,16 @@ import {
 } from "./github-tools.js";
 import { parseCommand } from "./protocol.js";
 import type {
+  AgentRoleConfig,
   GitHubComment,
   GitHubIssue,
-  IssueCommentEvent
+  HarnessConfig,
+  IssueCommentEvent,
+  McpConfig
 } from "./types.js";
+
+export const SKILLS_DIRECTORY = ".github/agent/skills";
+export const MCP_SERVER_NAME = "github";
 
 interface RunnerEnvironment extends NodeJS.ProcessEnv {
   AGENT_ROLE?: string;
@@ -33,9 +39,10 @@ interface RunnerEnvironment extends NodeJS.ProcessEnv {
 
 export async function runHarness(
   env: RunnerEnvironment = process.env,
-  fetcher: Fetcher = fetch
+  fetcher: Fetcher = fetch,
+  queryAgent: typeof query = query
 ): Promise<{ commentUrl: string; artifactPath: string }> {
-  const root = repositoryRoot();
+  const root = repositoryRoot(undefined, env.GITHUB_WORKSPACE);
   const eventPath = env.GITHUB_EVENT_PATH;
   const repository = env.GITHUB_REPOSITORY;
   const owner = env.GITHUB_REPOSITORY_OWNER;
@@ -90,15 +97,15 @@ export async function runHarness(
     issue: { title: issue.title, body: issue.body, url: issue.html_url },
     comment: comment.body
   });
-  const mcpTools = restrictMcpTools(
-    createGitHubTools(token, repository, fetcher, event.repository.default_branch, issue.pull_request ? issueNumber : undefined)
-      .filter(({ name }) => issue.pull_request || name !== "read_pull_request_changes"),
-    role.tools,
-    selection.mcps[0]
+  const mcpTools = selectExposedTools(
+    createGitHubTools(token, repository, fetcher, event.repository.default_branch, issue.pull_request ? issueNumber : undefined),
+    role,
+    selection.mcps[0],
+    Boolean(issue.pull_request)
   );
   if (!mcpTools.length) throw new Error("No tools are enabled for the selected role and MCP");
   const server = createSdkMcpServer({
-    name: "github",
+    name: MCP_SERVER_NAME,
     version: "1.0.0",
     instructions: "Use only these narrow tools to inspect repository source or create labeled issues and pull requests.",
     tools: mcpTools
@@ -110,7 +117,7 @@ export async function runHarness(
   let artifactPath = "";
   try {
     const output = await runMastraWorkflow(prompt, async (input) => {
-    const response = query({
+    const response = queryAgent({
       prompt: input,
       options: {
         model: role.model,
@@ -128,8 +135,8 @@ export async function runHarness(
           skillText
         ],
         tools: [],
-        mcpServers: { github: server },
-        allowedTools: mcpTools.map(({ name }) => `mcp__github__${name}`),
+        mcpServers: { [MCP_SERVER_NAME]: server },
+        allowedTools: mcpTools.map(({ name }) => `mcp__${MCP_SERVER_NAME}__${name}`),
         permissionMode: "dontAsk",
         maxTurns: 8
       }
@@ -155,18 +162,39 @@ export async function runHarness(
       outputLength,
       commentUrl
     };
-    artifactPath = await writeRunArtifact(root, env, metadata);
-    await writeRunSummary(env.GITHUB_STEP_SUMMARY, {
-      ...metadata,
-      artifactPath
-    });
+    artifactPath = await recordRun(root, env, metadata);
   }
   return { commentUrl, artifactPath };
 }
 
+/**
+ * Tools exposed to the model: the registered tools allowed by both the role
+ * and the MCP policy. `read_pull_request_changes` is exposed only when the
+ * triggering item is a pull request.
+ */
+export function selectExposedTools<T extends SdkMcpToolDefinition<any>>(
+  tools: readonly T[],
+  role: Pick<AgentRoleConfig, "tools">,
+  policy: McpConfig,
+  triggeredByPullRequest: boolean
+): T[] {
+  return restrictMcpTools(
+    tools.filter(({ name }) => triggeredByPullRequest || name !== "read_pull_request_changes"),
+    role.tools,
+    policy
+  );
+}
+
+/**
+ * Loads skills only from `.github/agent/skills/<name>/SKILL.md` in this
+ * repository. Each file must resolve to exactly that path (no symlinks), and
+ * a skill that is missing from the directory is an error. The content is
+ * passed to the model as plain Markdown; no upstream plugin format, manifest,
+ * or frontmatter semantics are interpreted.
+ */
 export async function loadPinnedSkills(
   root: string,
-  config: Awaited<ReturnType<typeof loadConfig>>,
+  config: HarnessConfig,
   stackName: string
 ): Promise<string> {
   validateConfig(config);
@@ -174,19 +202,51 @@ export async function loadPinnedSkills(
   const selected = Object.hasOwn(config.skills, stackName) ? config.skills[stackName] : undefined;
   if (!required || !selected) throw new Error("Required local pstack skill is not configured");
   const skillNames = [...new Set([...required, ...selected])];
-  const skillRoot = await realpath(resolve(root, ".github/agent/skills"));
+  const skillRoot = await resolveLocalPath(resolve(root, SKILLS_DIRECTORY));
   const chunks: string[] = [];
   for (const skillName of skillNames) {
-    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(skillName)) {
-      throw new Error("Invalid local skill identifier");
-    }
-    const skillPath = await realpath(resolve(skillRoot, skillName, "SKILL.md"));
-    if (!skillPath.startsWith(skillRoot + sep)) {
+    if (!isIdentifier(skillName)) throw new Error("Invalid local skill identifier");
+    const expectedPath = resolve(skillRoot, skillName, "SKILL.md");
+    const skillPath = await resolveLocalPath(expectedPath);
+    if (skillPath !== expectedPath) {
       throw new Error("Local skill path escapes the configured skills directory");
     }
     chunks.push(await readFile(skillPath, "utf8"));
   }
   return chunks.join("\n\n");
+}
+
+async function resolveLocalPath(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") throw new Error("Local skill is not available in the repository");
+    throw error;
+  }
+}
+
+async function recordRun(
+  root: string,
+  env: RunnerEnvironment,
+  metadata: Parameters<typeof writeRunArtifact>[2]
+): Promise<string> {
+  let artifactPath = "";
+  try {
+    artifactPath = await writeRunArtifact(root, env, metadata);
+  } catch (error) {
+    console.error(`Run metadata artifact could not be written (${errorCode(error)}); the run result is unaffected.`);
+  }
+  try {
+    await writeRunSummary(env.GITHUB_STEP_SUMMARY, { ...metadata, artifactPath });
+  } catch (error) {
+    console.error(`Run step summary could not be written (${errorCode(error)}); the run result is unaffected.`);
+  }
+  return artifactPath;
+}
+
+function errorCode(error: unknown): string {
+  if (isRecord(error) && typeof error.code === "string") return error.code;
+  return error instanceof Error ? error.name : "unknown";
 }
 
 export async function runMastraWorkflow(

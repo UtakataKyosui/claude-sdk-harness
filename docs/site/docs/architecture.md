@@ -22,7 +22,7 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 2. Dispatcher は repository owner/name、event action、comment を検証し、コマンドが設定済み role に解決された場合だけ `role=<name>` を `GITHUB_OUTPUT` に書きます。指示本文を output や shell expression に入れません。
 3. Workflow は選択した role の `workflow_call` を呼び、同じ issue-comment event を渡します。各 reusable workflow は固定の `AGENT_ROLE`、GitHub event/repository 情報、`GITHUB_TOKEN`、`CLAUDE_CODE_OAUTH_TOKEN` を runner に渡します。
 4. Runner は `GITHUB_WORKSPACE` またはソース位置から repository root を求めます。ルート `agent.config.ts` を読み込み、存在しない場合は bundled default config を使います。GitHub API で元 comment と issue/PR を再確認し、issue/comment text は非信頼データとして prompt に渡します。
-5. 固定コミットから取り込んだ pstack の Markdown スキルを毎 run で読み込み、Mastra workflow 内で Claude Agent SDK を実行します。SDK built-in tools は空にし、shell/file access は許可せず、設定済み GitHub MCP tools だけを公開します。
+5. リポジトリ内の `.github/agent/skills/` にある pstack の Markdown スキルを毎 run で読み込み、Mastra workflow 内で Claude Agent SDK を実行します。SDK built-in tools は空にし、shell/file access は許可せず、設定済み GitHub MCP tools だけを公開します（[実行経路と検証](runtime.md)）。
 6. 最終結果は元 issue/PR に通常の conversation comment として投稿します。非機密 metadata は `.github/agent/artifacts/run-<run-id>-<attempt>.json` と step summary に保存し、role workflow は job が開始された場合に `always()` で Actions artifact upload を試みます。検証の前に失敗した run ではファイルがなく、upload は warning になります（[詳細](dispatcher.md#artifact)）。
 
 Dispatcher workflow の入口は `issue_comment` のみ、role workflows は `workflow_call` のみです。手動 `workflow_dispatch` は提供していません。
@@ -37,4 +37,4 @@ GitHub API tool は `Agent Generated` label がないときに作成を試し、
 
 ## 将来の拡張点
 
-AEL/ael.sh、Lean の連携、および degit によるテンプレート配布は計画上の検討対象です。現在の設定・workflow にその接続はありません。既存の adapter や command を仮定せず、実装前に契約・権限・失敗時の挙動を定義します。進め方と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) の子 Issue に記載しています。
+Mod は意味・API・権限境界が未合意で、実装していません（[契約の状態](runtime.md)）。AEL/ael.sh、Lean の連携、および degit によるテンプレート配布は計画上の検討対象です。現在の設定・workflow にその接続はありません。既存の adapter や command を仮定せず、実装前に契約・権限・失敗時の挙動を定義します。進め方と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) の子 Issue に記載しています。

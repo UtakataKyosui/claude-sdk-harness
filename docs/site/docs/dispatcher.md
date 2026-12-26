@@ -68,6 +68,6 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 | 保存場所 | runner 上の `.github/agent/artifacts/run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>.json`（file 0600、directory 0700、git 管理外）。Actions artifact は `claude-role-<role>-artifacts`（`actions/upload-artifact@v4.6.2`）。保持期間は repository の設定に従います |
 | upload 条件 | role workflow の `run` job が owner 条件を満たして開始されたとき、runner step の成否にかかわらず `if: always()` で実行します。`if-no-files-found: warn` |
 | 書き込みの時点 | event と設定を検証し、GitHub API で comment と issue を確認した後の `try` の `finally` で書き込みます。agent の実行や結果 comment の投稿が失敗した場合は `status: "failed"` で残ります |
-| 失敗時 | 検証の前に失敗した場合（環境変数の欠落、owner/event の不一致、設定の不備、comment の確認失敗、skill の読み込み失敗、有効な tool がない場合）はファイルが作られず、upload は warning を出し、job は runner step の失敗で失敗します。`finally` 内の書き込みが失敗すると元のエラーを置き換えます。upload step 自体の失敗は `continue-on-error` を指定していないため job の失敗になります |
+| 失敗時 | 検証の前に失敗した場合（環境変数の欠落、owner/event の不一致、設定の不備、comment の確認失敗、skill の読み込み失敗、有効な tool がない場合）はファイルが作られず、upload は warning を出し、job は runner step の失敗で失敗します。`finally` 内の metadata や step summary の書き込みが失敗した場合は、機密を含まないログだけを残し、元のエラーや結果を置き換えません。upload step 自体の失敗は `continue-on-error` を指定していないため job の失敗になります |
 
 `upload-artifact` v4.4 以降は `.` で始まるファイルとディレクトリを除外します。v4.6.2 の `dist/upload/index.js` を読み、除外の判定が走査された各項目の basename だけに対して行われることを確認しました。upload 対象は `artifacts/` から始まるため、`.github` を含む path でも `run-*.json` は対象になります。実際の GitHub Actions 上での upload は未実行で、この点はコードの読解に基づきます。
