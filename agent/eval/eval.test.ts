@@ -161,8 +161,8 @@ test("the reviewer's own tools read a case through the fake GitHub", async () =>
     return JSON.stringify(result.content);
   };
   assert.match(await call("read_pull_request_changes", { page: 1 }), /60 \* 60 \* 1000/);
-  assert.match(await call("read_file", { path: "src/cache.ts" }), /is in seconds/);
-  assert.match(await call("read_file", { path: "src/sessions.ts" }), /1800/);
+  assert.match(await call("read_file", { path: "src/cache.ts", version: "default_branch" }), /is in seconds/);
+  assert.match(await call("read_file", { path: "src/sessions.ts", version: "default_branch" }), /1800/);
   assert.match(await call("read_file", { path: "src/sessions.ts", version: "head" }), /60 \* 60 \* 1000/);
   assert.match(await call("search_code", { query: "SESSION_TTL" }), /src\/sessions\.ts/);
   await call("create_issue", { title: "t", body: "b" });

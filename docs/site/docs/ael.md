@@ -111,9 +111,9 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
-ael check: 40 entities | 0 active changes | 0 errors, 0 warnings
-coverage:  56/56 public TypeScript symbols covered by component ownership or explicit anchors (100%)
-verified by: 62/62 anchors resolved (not executed; run your test suite)
+ael check: 43 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  86/86 public source symbols covered by component ownership or explicit anchors (100%)
+verified by: 70/70 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと

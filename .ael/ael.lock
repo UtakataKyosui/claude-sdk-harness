@@ -2,496 +2,556 @@
   "entities": {
     "invariant.action_uses_only_its_own_files": {
       "verifier_symbols": {
-        ".github::agent::src::config.test::the_harness_root_comes_from_the_module_location_never_from_the_caller_s_workspace": {
-          "file": ".github/agent/src/config.test.ts",
-          "body_hash": "69a2a36f26304992cfdb6bf3a38b881d40535bb82ff412453c8ed779653e00a5"
+        "agent::src::config.test::the_harness_root_comes_from_the_module_location_never_from_the_caller_s_workspace": {
+          "file": "agent/src/config.test.ts",
+          "body_hash": "1e0b28ab59a9e0250df3245081923c7cd3cbd077e52d19b3851e2204e9087ea9"
         },
-        ".github::agent::src::workflows.test::actions_lock_covers_every_action_including_the_ones_inside_the_action_itself": {
-          "file": ".github/agent/src/workflows.test.ts",
+        "agent::src::workflows.test::actions_lock_covers_every_action_including_the_ones_inside_the_action_itself": {
+          "file": "agent/src/workflows.test.ts",
           "body_hash": "eb355537b77d6bcee8a172ec0963e2cf01d080ff1c9d71a1333099721d5eab5f"
         },
-        ".github::agent::src::workflows.test::only_the_agent_step_of_the_action_receives_the_claude_credential": {
-          "file": ".github/agent/src/workflows.test.ts",
+        "agent::src::workflows.test::only_the_agent_step_of_the_action_receives_the_claude_credential": {
+          "file": "agent/src/workflows.test.ts",
           "body_hash": "4d60e4e1df7e423f9065052c01c9235a53c576423ff52562539737b0136f34bd"
         },
-        ".github::agent::src::workflows.test::the_action_runs_its_own_files_and_never_the_caller_s": {
-          "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "2914764ce2f9e29f2c9380514406db36d88f5ff578268a931422649742a0ee56"
+        "agent::src::workflows.test::the_action_runs_its_own_files_and_never_the_caller_s": {
+          "file": "agent/src/workflows.test.ts",
+          "body_hash": "a16c108c5861c8960dc8a89220c0a03695f1bcc1137a59260a1d9a33de5df647"
         }
       }
     },
     "invariant.auto_merge_is_limited": {
       "verifier_symbols": {
-        ".github::agent::src::workflows.test::auto_merge_takes_only_npm_security_fixes_and_listed_minor_and_patch_updates_and_runs_no_pull_request_code": {
-          "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "c61358dadeb2b641e08523e2bfa77462e614166dd0bfd6cfc2968cab6913f56f"
+        "agent::src::workflows.test::auto_merge_takes_only_npm_security_fixes_and_listed_minor_and_patch_updates_and_runs_no_pull_request_code": {
+          "file": "agent/src/workflows.test.ts",
+          "body_hash": "51df4e9c0c0e2fdf92704a49ec9b569da8dbd25600958328668794c12a5e0197"
         }
       }
     },
     "invariant.ci_is_unprivileged": {
       "verifier_symbols": {
-        ".github::agent::src::workflows.test::ci_stays_read_only_secret_free_and_apart_from_the_privileged_workflows": {
-          "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "5f50a38b909c9a3e469d5f73f3d533383bc17f5cf41e26b5132fb058b924a447"
+        "agent::src::workflows.test::ci_stays_read_only_secret_free_and_apart_from_the_privileged_workflows": {
+          "file": "agent/src/workflows.test.ts",
+          "body_hash": "cb6a5465d83cda1256849007e2573620cb76d4d4892d5145e1c345c7646835b4"
         },
-        ".github::agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
-          "file": ".github/agent/src/workflows.test.ts",
+        "agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
+          "file": "agent/src/workflows.test.ts",
           "body_hash": "cfffae3454be31c53ccc3d835ee19c2846af3f86fbd75fdeb0c50bd9346354bc"
         }
       }
     },
     "invariant.configured_selections_only": {
       "verifier_symbols": {
-        ".github::agent::src::config.test::invalid_action_inputs_fail_without_repeating_their_value": {
-          "file": ".github/agent/src/config.test.ts",
+        "agent::src::config.test::invalid_action_inputs_fail_without_repeating_their_value": {
+          "file": "agent/src/config.test.ts",
           "body_hash": "3ba3e3094b27fd26345061ead52ed97c09eaba9a5b0f2dcae0b25393b0a18fa8"
         },
-        ".github::agent::src::protocol.test::resolves_only_configured_stack_and_mcp_selections": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::resolves_only_configured_stack_and_mcp_selections": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "4049f16b87481f5626db33b943c20ebb8a5443fc88d718567b3a882d3bb711b2"
         },
-        ".github::agent::src::protocol.test::unknown_stack_or_mcp_selections_fail_the_dispatcher_without_any_output": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::unknown_stack_or_mcp_selections_fail_the_dispatcher_without_any_output": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "d350d1170b462b2219e3eae5255fdafcebd90cb4cd183fea51a72b8e27974445"
         }
       }
     },
     "invariant.dispatch_output_is_role_only": {
       "verifier_symbols": {
-        ".github::agent::src::protocol.test::dispatcher_writes_only_the_resolved_role_to_github_output": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::dispatcher_writes_only_the_resolved_role_to_github_output": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "20b503ae38fc9b8f284d51dcb66017bcd67ec677f6bc32df8a3dcd293edf37dc"
         },
-        ".github::agent::src::protocol.test::every_supported_role_is_written_as_a_single_fixed_output_line": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::every_supported_role_is_written_as_a_single_fixed_output_line": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "4d5cb4ad9af62692083f1c96a796738af53990e4eb011d256a94591f15b9cf4f"
         },
-        ".github::agent::src::protocol.test::instruction_text_never_reaches_the_output_regardless_of_its_content": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::instruction_text_never_reaches_the_output_regardless_of_its_content": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "f18852ab0f96468527d5aeecc5aab52762d873780a39293625f1bf90a898a487"
         },
-        ".github::agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
-          "file": ".github/agent/src/workflows.test.ts",
+        "agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
+          "file": "agent/src/workflows.test.ts",
           "body_hash": "cfffae3454be31c53ccc3d835ee19c2846af3f86fbd75fdeb0c50bd9346354bc"
+        }
+      }
+    },
+    "invariant.earlier_comments_are_selected": {
+      "verifier_symbols": {
+        "agent::src::conversation.test::a_long_issue_is_read_from_its_last_page_within_the_page_limit": {
+          "file": "agent/src/conversation.test.ts",
+          "body_hash": "09f33ce9e98190a875b951359e70f1d2223e22cecacd3f7038b7d9c0284b3a3b"
+        },
+        "agent::src::conversation.test::an_edited_comment_is_left_out_and_the_model_is_told": {
+          "file": "agent/src/conversation.test.ts",
+          "body_hash": "2d781048186d172116f027861bee54179b08e9b5b3bdfc90f6098504b0a49522"
+        },
+        "agent::src::conversation.test::only_comments_of_the_owner_and_marked_results_of_the_harness_are_passed_on": {
+          "file": "agent/src/conversation.test.ts",
+          "body_hash": "c495161b0bb4e7a561e37558bccdda6ac3f3479a89adfefe118689cea6e28f1f"
+        },
+        "agent::src::conversation.test::the_limits_keep_the_newest_comments_in_order_and_the_model_is_told": {
+          "file": "agent/src/conversation.test.ts",
+          "body_hash": "cc03cb813db141d71813f31acd31fa8b73bb9105c2e2c21ed0e9ddb9582b31ed"
+        },
+        "agent::src::conversation.test::the_triggering_comment_and_later_comments_are_not_passed_on": {
+          "file": "agent/src/conversation.test.ts",
+          "body_hash": "1d54b91c3f97c6ed785bd65d9e1ae20d56dfe8ecbe2bcc4e7fb87abb97b4c37b"
+        },
+        "agent::src::mastra-execution.test::a_run_whose_earlier_comments_cannot_be_read_stops_before_the_sdk_and_says_why": {
+          "file": "agent/src/mastra-execution.test.ts",
+          "body_hash": "53f528862c009377f4f2b0608e048eddfd9140930a8c6733fc43444cdb698e3d"
+        },
+        "agent::src::mastra-execution.test::earlier_comments_reach_the_prompt_as_untrusted_data_and_a_posted_result_is_recognized_in_the_next_run": {
+          "file": "agent/src/mastra-execution.test.ts",
+          "body_hash": "c18d0b300ea9d2392c49b97b84dc22d14a406fb087da51bd2214f864937163dc"
         }
       }
     },
     "invariant.gate_needs_no_packages": {
       "verifier_symbols": {
-        ".github::agent::src::gate-entry.test::the_gate_and_the_last_step_run_on_node_js_alone_before_any_package_is_installed": {
-          "file": ".github/agent/src/gate-entry.test.ts",
-          "body_hash": "ef3734e28b2314a470d2d0a1282500046a30dc50f5f6398ba0394789f376fbd9"
+        "agent::src::gate-entry.test::the_gate_and_the_last_step_run_on_node_js_alone_before_any_package_is_installed": {
+          "file": "agent/src/gate-entry.test.ts",
+          "body_hash": "51dabf7d53a41a94a1b4d11cbbbf861346ec230754d5eadc526bc8ddbe60bdbd"
         },
-        ".github::agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
-          "file": ".github/agent/src/workflows.test.ts",
+        "agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
+          "file": "agent/src/workflows.test.ts",
           "body_hash": "cfffae3454be31c53ccc3d835ee19c2846af3f86fbd75fdeb0c50bd9346354bc"
         }
       }
     },
     "invariant.issue_label_confirmed": {
       "verifier_symbols": {
-        ".github::agent::src::github-tools.test::creates_the_agent_generated_label_if_absent_and_sends_it_in_the_issue_create_request": {
-          "file": ".github/agent/src/github-tools.test.ts",
+        "agent::src::github-tools.test::creates_the_agent_generated_label_if_absent_and_sends_it_in_the_issue_create_request": {
+          "file": "agent/src/github-tools.test.ts",
           "body_hash": "df1ff170a1e443a02198f460d3c23820feb3f291dd48df11f3ae128f8d509720"
         },
-        ".github::agent::src::github-tools.test::handles_a_concurrent_label_creation_422_by_confirming_the_label_exists": {
-          "file": ".github/agent/src/github-tools.test.ts",
+        "agent::src::github-tools.test::handles_a_concurrent_label_creation_422_by_confirming_the_label_exists": {
+          "file": "agent/src/github-tools.test.ts",
           "body_hash": "314b22359b7c9a8b80ab65d5317d7f29631f4b47785ba41341d44bff9c884f58"
         },
-        ".github::agent::src::github-tools.test::rejects_an_issue_whose_response_does_not_confirm_the_label": {
-          "file": ".github/agent/src/github-tools.test.ts",
+        "agent::src::github-tools.test::rejects_an_issue_whose_response_does_not_confirm_the_label": {
+          "file": "agent/src/github-tools.test.ts",
           "body_hash": "7894310e420003e0469a6d7548d9da4a1426b750f86b1206396262ad298c7490"
         }
       }
     },
     "invariant.mcp_allowlist_matches_defined_tools": {
       "verifier_symbols": {
-        ".github::agent::src::config.test::rejects_names_missing_from_the_actual_mcp_tool_definitions": {
-          "file": ".github/agent/src/config.test.ts",
+        "agent::src::config.test::rejects_names_missing_from_the_actual_mcp_tool_definitions": {
+          "file": "agent/src/config.test.ts",
           "body_hash": "7f12158e642f568efcdb80557d932cdc757ec17f109046dcbceb36073ac674f8"
         },
-        ".github::agent::src::github-tools.test::exposes_only_registered_tools_allowed_by_the_role_and_server_with_deny_taking_priority": {
-          "file": ".github/agent/src/github-tools.test.ts",
+        "agent::src::github-tools.test::exposes_only_registered_tools_allowed_by_the_role_and_server_with_deny_taking_priority": {
+          "file": "agent/src/github-tools.test.ts",
           "body_hash": "67abc8d891c6d01dabc03f0ad316546f4b66a806a393a1a7cea49728f8e955d7"
         },
-        ".github::agent::src::mastra-execution.test::the_mcp_allowlist_and_the_tool_vocabulary_equal_the_tools_defined_by_the_github_mcp_server": {
-          "file": ".github/agent/src/mastra-execution.test.ts",
+        "agent::src::mastra-execution.test::the_mcp_allowlist_and_the_tool_vocabulary_equal_the_tools_defined_by_the_github_mcp_server": {
+          "file": "agent/src/mastra-execution.test.ts",
           "body_hash": "0ac23bbbdfb456107432312b8f15bd9b8138aa28a2f6a03bbea8f0eee5dd0208"
         }
       }
     },
     "invariant.one_claude_credential": {
       "verifier_symbols": {
-        ".github::agent::src::mastra-execution.test::a_missing_credential_is_reported_before_any_request": {
-          "file": ".github/agent/src/mastra-execution.test.ts",
+        "agent::src::mastra-execution.test::a_missing_credential_is_reported_before_any_request": {
+          "file": "agent/src/mastra-execution.test.ts",
           "body_hash": "4883b5c74b705be5fd66125591d1931ac42b9f1d29c1fbf48d94f477cf3e0728"
         },
-        ".github::agent::src::mastra-execution.test::the_claude_process_gets_exactly_one_credential_and_no_other_setting_of_the_calling_job": {
-          "file": ".github/agent/src/mastra-execution.test.ts",
+        "agent::src::mastra-execution.test::the_claude_process_gets_exactly_one_credential_and_no_other_setting_of_the_calling_job": {
+          "file": "agent/src/mastra-execution.test.ts",
           "body_hash": "6655ffa12ecbd60b3f42cbb8fa695455635e62827f3bca1cde9670e800de8542"
         },
-        ".github::agent::src::reactions.test::a_selection_or_an_input_that_the_gate_rejects_marks_the_comment_as_failed": {
-          "file": ".github/agent/src/reactions.test.ts",
+        "agent::src::reactions.test::a_selection_or_an_input_that_the_gate_rejects_marks_the_comment_as_failed": {
+          "file": "agent/src/reactions.test.ts",
           "body_hash": "6fd91169ecf850006adbc2bad018a6ddbab0016a6d8ffd95d98bfd1630e9a8d8"
         }
       }
     },
     "invariant.own_workflow_permissions": {
       "verifier_symbols": {
-        ".github::agent::src::workflows.test::the_harness_s_own_workflow_is_the_file_a_caller_has_with_the_least_permissions": {
-          "file": ".github/agent/src/workflows.test.ts",
+        "agent::src::workflows.test::the_harness_s_own_workflow_is_the_file_a_caller_has_with_the_least_permissions": {
+          "file": "agent/src/workflows.test.ts",
           "body_hash": "a7569307febf2e236d65c4bdcbdf47fd1a55a089b28682d1c66c623d5c3eb280"
         }
       }
     },
     "invariant.owner_gate": {
       "verifier_symbols": {
-        ".github::agent::src::mastra-execution.test::a_comment_posted_through_a_github_app_or_not_confirmed_otherwise_never_reaches_the_sdk": {
-          "file": ".github/agent/src/mastra-execution.test.ts",
+        "agent::src::mastra-execution.test::a_comment_posted_through_a_github_app_or_not_confirmed_otherwise_never_reaches_the_sdk": {
+          "file": "agent/src/mastra-execution.test.ts",
           "body_hash": "f225c2881d098647a6cac03588a3f2884e5786812119a2691d235c4fae3dec43"
         },
-        ".github::agent::src::mastra-execution.test::a_comment_whose_author_or_body_differs_on_github_never_reaches_the_sdk": {
-          "file": ".github/agent/src/mastra-execution.test.ts",
+        "agent::src::mastra-execution.test::a_comment_whose_author_or_body_differs_on_github_never_reaches_the_sdk": {
+          "file": "agent/src/mastra-execution.test.ts",
           "body_hash": "55e8e8a2d9232be01627eb4dd91621fa726621699059d22c52d46e6f937f5786"
         },
-        ".github::agent::src::mastra-execution.test::a_run_that_someone_other_than_the_owner_re_ran_stops_before_any_request": {
-          "file": ".github/agent/src/mastra-execution.test.ts",
+        "agent::src::mastra-execution.test::a_run_that_someone_other_than_the_owner_re_ran_stops_before_any_request": {
+          "file": "agent/src/mastra-execution.test.ts",
           "body_hash": "5fe89b36797089a70b972633ef4ceb6eab6e7ce76adaaaed7e2549dd5866815c"
         },
-        ".github::agent::src::protocol.test::a_comment_that_a_github_app_posted_as_the_owner_does_not_reach_the_output": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::a_comment_that_a_github_app_posted_as_the_owner_does_not_reach_the_output": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "2068a00b653e4a375e8514ee6916d95838fda2f9833ddc7f61afebab258d8cd9"
         },
-        ".github::agent::src::protocol.test::a_run_that_someone_other_than_the_owner_re_ran_does_not_reach_the_output": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::a_run_that_someone_other_than_the_owner_re_ran_does_not_reach_the_output": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "1c65afb0f49ce3388b30cdc0a78d4f0863dbdbd1cc9801e08c242e7087a67be2"
         },
-        ".github::agent::src::protocol.test::an_organization_repository_is_not_triggered_by_an_ordinary_user_comment": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::an_organization_repository_is_not_triggered_by_an_ordinary_user_comment": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "3bd36a20bebe91b6ecd7e3c926d16e99c4df3ca2e6eb42bb930efc20a1c4b051"
         },
-        ".github::agent::src::protocol.test::dispatcher_authorization_requires_exact_owner_login_and_repository_identity": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::dispatcher_authorization_requires_exact_owner_login_and_repository_identity": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "477c4b43a72a4efb7fe8394c006c597888430ceccd55d30fca82e9448d92b563"
         },
-        ".github::agent::src::protocol.test::only_created_issue_comments_by_the_repository_owner_reach_the_output": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::only_created_issue_comments_by_the_repository_owner_reach_the_output": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "4a5b4c123d14d8957d0e2d012836d4ff7f07d9dbdaa7a2665ae90f3628089bb5"
         },
-        ".github::agent::src::workflows.test::every_step_of_the_action_after_the_gate_depends_on_the_role_that_the_gate_selected": {
-          "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "676fb2bffbd1089d0d536f521097f1139a785ee21cc051630b1a37f5901212f7"
+        "agent::src::workflows.test::every_step_of_the_action_after_the_gate_depends_on_the_role_that_the_gate_selected": {
+          "file": "agent/src/workflows.test.ts",
+          "body_hash": "a8959f9424a5fa876b2efcb9123753f2d23a8fdd04d3fe967943d77337b7710d"
         }
       }
     },
     "invariant.pinned_repo_owned_skills": {
       "verifier_symbols": {
-        ".github::agent::src::config.test::requires_the_pinned_local_pstack_skill": {
-          "file": ".github/agent/src/config.test.ts",
+        "agent::src::config.test::requires_the_pinned_local_pstack_skill": {
+          "file": "agent/src/config.test.ts",
           "body_hash": "cd007509c02638996f694a748abbc9a55d777e33263700fa3fd3267128f2bad6"
         },
-        ".github::agent::src::mastra-runner.test::always_loads_the_pinned_local_pstack_skill": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
+        "agent::src::mastra-runner.test::always_loads_the_pinned_local_pstack_skill": {
+          "file": "agent/src/mastra-runner.test.ts",
           "body_hash": "2708dcb02a3dcc25ed817df7a397ad975f419f01fb87070361937c44d9ac3825"
         },
-        ".github::agent::src::mastra-runner.test::loads_skills_only_from_the_repository_skills_directory_in_configured_order": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
+        "agent::src::mastra-runner.test::loads_skills_only_from_the_repository_skills_directory_in_configured_order": {
+          "file": "agent/src/mastra-runner.test.ts",
           "body_hash": "ce868925defb3aca75cb5604377f9797c66eeada4cf767f685ed4529df607ad0"
         },
-        ".github::agent::src::mastra-runner.test::rejects_a_skill_that_resolves_outside_the_skills_directory_through_a_symlink": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
-          "body_hash": "49806fba7b009fd91b6c9cef5ac5b9bc8000a0f04680163d81252699643fc4b9"
+        "agent::src::mastra-runner.test::rejects_a_skill_that_resolves_outside_the_skills_directory_through_a_symlink": {
+          "file": "agent/src/mastra-runner.test.ts",
+          "body_hash": "a3f8a18618917cd7a1ac32f22a8c2da076a0c01e3372487a5b6c202335912bc3"
         },
-        ".github::agent::src::mastra-runner.test::rejects_skill_identifiers_that_could_address_paths_outside_the_skills_directory": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
+        "agent::src::mastra-runner.test::rejects_skill_identifiers_that_could_address_paths_outside_the_skills_directory": {
+          "file": "agent/src/mastra-runner.test.ts",
           "body_hash": "69849244323eb6e55a02e98113876a444512bdeee15b9676cbd541936de2fe46"
         },
-        ".github::agent::src::mastra-runner.test::rejects_skills_that_are_not_present_in_the_repository_skills_directory": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
+        "agent::src::mastra-runner.test::rejects_skills_that_are_not_present_in_the_repository_skills_directory": {
+          "file": "agent/src/mastra-runner.test.ts",
           "body_hash": "ecde188a9fe0fc3dd3c4e3052b361e2e67143e2aaa3d8976afd4aa314edf48c0"
         },
-        ".github::agent::src::mastra-runner.test::the_skills_directory_contains_exactly_the_configured_skills_and_their_license": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
-          "body_hash": "9be44df7235e30ef7958ecd42936cbe1946b83c7e92c4594d847016d2955fa20"
+        "agent::src::mastra-runner.test::the_skills_directory_contains_exactly_the_configured_skills_and_their_license": {
+          "file": "agent/src/mastra-runner.test.ts",
+          "body_hash": "87ef229f1d34ef4832a84047add899e3d2783e47fa4fae40655dce07b0fdd61d"
         }
       }
     },
     "invariant.pr_label_failure_reported": {
       "verifier_symbols": {
-        ".github::agent::src::github-tools.test::closes_a_newly_created_pr_if_assigning_its_label_fails": {
-          "file": ".github/agent/src/github-tools.test.ts",
+        "agent::src::github-tools.test::closes_a_newly_created_pr_if_assigning_its_label_fails": {
+          "file": "agent/src/github-tools.test.ts",
           "body_hash": "ad6ed7ce7db16973f9c46150df1c2e3cf5c1523321ee2ff746d5e9ceb4d3a7e3"
         },
-        ".github::agent::src::github-tools.test::reports_the_label_failure_even_when_closing_the_unlabeled_pr_also_fails": {
-          "file": ".github/agent/src/github-tools.test.ts",
+        "agent::src::github-tools.test::reports_the_label_failure_even_when_closing_the_unlabeled_pr_also_fails": {
+          "file": "agent/src/github-tools.test.ts",
           "body_hash": "e452add1d85afd59f235d7ab27c4b183463551913dc31cd3db1e528e252986f8"
         }
       }
     },
     "invariant.published_failure_reasons_are_safe": {
       "verifier_symbols": {
-        ".github::agent::src::mastra-execution.test::a_rejected_credential_fails_the_run_posts_nothing_and_leaks_nothing_to_the_log_or_summary": {
-          "file": ".github/agent/src/mastra-execution.test.ts",
+        "agent::src::mastra-execution.test::a_rejected_credential_fails_the_run_posts_nothing_and_leaks_nothing_to_the_log_or_summary": {
+          "file": "agent/src/mastra-execution.test.ts",
           "body_hash": "db1b57173726a89c3d1335094d40690045379e94ccc1fb07c22c1f66173055ee"
         },
-        ".github::agent::src::mastra-runner.test::a_published_failure_reason_is_one_annotation_line_and_hides_unknown_errors": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
+        "agent::src::mastra-runner.test::a_published_failure_reason_is_one_annotation_line_and_hides_unknown_errors": {
+          "file": "agent/src/mastra-runner.test.ts",
           "body_hash": "d61d10cd775120ecc00fb4087fc04cb4164b9165bd5bb5832362411682c69825"
         },
-        ".github::agent::src::mastra-runner.test::an_unexpected_step_error_is_replaced_before_mastra_logs_it": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
+        "agent::src::mastra-runner.test::an_unexpected_step_error_is_replaced_before_mastra_logs_it": {
+          "file": "agent/src/mastra-runner.test.ts",
           "body_hash": "45f3b6f41015739a542fad8c02daa7f8abb66415f6c42b840c92cdc44b7e533a"
         },
-        ".github::agent::src::mastra-runner.test::sdk_failures_name_a_known_code_and_never_repeat_sdk_text": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
+        "agent::src::mastra-runner.test::sdk_failures_name_a_known_code_and_never_repeat_sdk_text": {
+          "file": "agent/src/mastra-runner.test.ts",
           "body_hash": "25cfcdaad945077760d0f9780a7cc3ef63eee379acdf954ea75c3486af34e02e"
         }
       }
     },
     "invariant.run_metadata_excludes_sensitive_text": {
       "verifier_symbols": {
-        ".github::agent::src::mastra-runner.test::metadata_artifacts_contain_no_prompts_or_model_output": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
-          "body_hash": "854ef4072f6d7c3c7484e88aad3cb9edc9c9882370e9d63bd168fcf84ddf5e7b"
+        "agent::src::mastra-execution.test::a_run_stopped_by_a_limit_posts_its_redacted_text_as_unfinished_and_still_fails": {
+          "file": "agent/src/mastra-execution.test.ts",
+          "body_hash": "2997e5f43815a0eb3233df9a2ff6b7beb06d65478de0e339446f66de1b7caa1a"
         },
-        ".github::agent::src::mastra-runner.test::redacts_exact_runtime_secrets_and_known_token_formats": {
-          "file": ".github/agent/src/mastra-runner.test.ts",
+        "agent::src::mastra-runner.test::metadata_artifacts_contain_no_prompts_or_model_output": {
+          "file": "agent/src/mastra-runner.test.ts",
+          "body_hash": "fe584d48b95b0ad12969f95a17c9373dcba7d12513232013c4bd9671341e48b0"
+        },
+        "agent::src::mastra-runner.test::redacts_exact_runtime_secrets_and_known_token_formats": {
+          "file": "agent/src/mastra-runner.test.ts",
           "body_hash": "901c3e7086b2494652eb2999a004d2f385d9498c34ae2fbc9e22917cedfcbb52"
         }
       }
     },
     "invariant.strict_command_grammar": {
       "verifier_symbols": {
-        ".github::agent::src::protocol.test::parses_a_role_command_and_preserves_its_instruction_as_data": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::parses_a_role_command_and_preserves_its_instruction_as_data": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "7de08a8156ef9a7d608439296476a1c2fee06a76b5acc803ae2ce088db83ca3f"
         },
-        ".github::agent::src::protocol.test::rejects_malformed_duplicate_or_shell_like_selection_values": {
-          "file": ".github/agent/src/protocol.test.ts",
+        "agent::src::protocol.test::rejects_malformed_duplicate_or_shell_like_selection_values": {
+          "file": "agent/src/protocol.test.ts",
           "body_hash": "bccd5e04811969003faa1c0e3fabdaa2b6eaba13f1c5cf210334c6acc362d873"
         }
       }
     },
     "invariant.tools_fit_role_and_job_permissions": {
       "verifier_symbols": {
-        ".github::agent::src::mastra-execution.test::a_job_that_may_not_post_the_result_stops_before_the_sdk_and_says_why": {
-          "file": ".github/agent/src/mastra-execution.test.ts",
+        "agent::src::mastra-execution.test::a_job_that_may_not_post_the_result_stops_before_the_sdk_and_says_why": {
+          "file": "agent/src/mastra-execution.test.ts",
           "body_hash": "b9282a3dd73f94cc8615120be466d80e0bb66716ee2ce0d119d4e3990090a7d7"
         },
-        ".github::agent::src::mastra-execution.test::permissions_that_the_job_does_not_grant_remove_tools_and_are_named_in_the_result_comment": {
-          "file": ".github/agent/src/mastra-execution.test.ts",
+        "agent::src::mastra-execution.test::permissions_that_the_job_does_not_grant_remove_tools_and_are_named_in_the_result_comment": {
+          "file": "agent/src/mastra-execution.test.ts",
           "body_hash": "30d3221d481b60586348db4c2b6cf80552e56e48c676ff80e0cabac7d3ed2530"
         },
-        ".github::agent::src::permissions.test::any_answer_other_than_the_expected_one_counts_as_not_granted": {
-          "file": ".github/agent/src/permissions.test.ts",
+        "agent::src::permissions.test::any_answer_other_than_the_expected_one_counts_as_not_granted": {
+          "file": "agent/src/permissions.test.ts",
           "body_hash": "c6ed7a623e0f6ef408fda721cef5f1c6535012cf46a1e0584a3fbf2b433d9bb2"
         },
-        ".github::agent::src::permissions.test::every_write_is_tried_with_an_empty_body_so_that_it_can_create_nothing": {
-          "file": ".github/agent/src/permissions.test.ts",
+        "agent::src::permissions.test::every_write_is_tried_with_an_empty_body_so_that_it_can_create_nothing": {
+          "file": "agent/src/permissions.test.ts",
           "body_hash": "2986509ffca6141109249714bff1dd849f1bc578c929075464476255cfada35e"
         },
-        ".github::agent::src::permissions.test::for_every_combination_of_permissions_a_tool_is_usable_only_when_all_it_needs_is_granted": {
-          "file": ".github/agent/src/permissions.test.ts",
+        "agent::src::permissions.test::for_every_combination_of_permissions_a_tool_is_usable_only_when_all_it_needs_is_granted": {
+          "file": "agent/src/permissions.test.ts",
           "body_hash": "ad15c32fdcf430e5167d9873d1da298320f530d8487bc7180a3a00924861a663"
         }
       }
     },
     "invariant.trigger_marks_never_decide_the_run": {
       "verifier_symbols": {
-        ".github::agent::src::reactions.test::a_comment_that_the_gate_skips_gets_no_reaction": {
-          "file": ".github/agent/src/reactions.test.ts",
+        "agent::src::reactions.test::a_comment_that_the_gate_skips_gets_no_reaction": {
+          "file": "agent/src/reactions.test.ts",
           "body_hash": "42c4868bce852e2664b1190b2dd09468109c50aba257d0644290a7dc25b723b4"
         },
-        ".github::agent::src::reactions.test::a_failing_reaction_is_logged_and_changes_no_result": {
-          "file": ".github/agent/src/reactions.test.ts",
+        "agent::src::reactions.test::a_failing_reaction_is_logged_and_changes_no_result": {
+          "file": "agent/src/reactions.test.ts",
           "body_hash": "26a015b72d85d6bd826d8ba5a13b02d16977166b6f6587d852349687b1c9d21b"
         },
-        ".github::agent::src::reactions.test::a_selection_or_an_input_that_the_gate_rejects_marks_the_comment_as_failed": {
-          "file": ".github/agent/src/reactions.test.ts",
+        "agent::src::reactions.test::a_selection_or_an_input_that_the_gate_rejects_marks_the_comment_as_failed": {
+          "file": "agent/src/reactions.test.ts",
           "body_hash": "6fd91169ecf850006adbc2bad018a6ddbab0016a6d8ffd95d98bfd1630e9a8d8"
         },
-        ".github::agent::src::reactions.test::the_gate_marks_the_comment_that_it_lets_through_as_started": {
-          "file": ".github/agent/src/reactions.test.ts",
+        "agent::src::reactions.test::the_gate_marks_the_comment_that_it_lets_through_as_started": {
+          "file": "agent/src/reactions.test.ts",
           "body_hash": "65f997049ca1db8b73d2a97023034a38e4818efd0e896235b504bc26b1d95416"
         },
-        ".github::agent::src::reactions.test::the_last_step_marks_success_only_when_the_agent_step_succeeded": {
-          "file": ".github/agent/src/reactions.test.ts",
+        "agent::src::reactions.test::the_last_step_marks_success_only_when_the_agent_step_succeeded": {
+          "file": "agent/src/reactions.test.ts",
           "body_hash": "5a0908613842f433416d059ca6d97dd8464684cba24ed2de5f3b70d6139a6afd"
         }
       }
     },
     "component.config": {
       "signatures": {
-        ".github::agent::src::config::loadConfig": {
-          "file": ".github/agent/src/config.ts",
+        "agent::src::config::loadConfig": {
+          "file": "agent/src/config.ts",
           "signature_hash": "5315d9679c40b94b7d3c62297cc37c4a33926a9411ca10a366e64fe7668e12a7"
         },
-        ".github::agent::src::config::validateConfig": {
-          "file": ".github/agent/src/config.ts",
+        "agent::src::config::validateConfig": {
+          "file": "agent/src/config.ts",
           "signature_hash": "4456ff98bc4b3dfad387ab0a6a681e4d8299afe6a08230895c183802e1b70611"
+        }
+      }
+    },
+    "component.conversation": {
+      "signatures": {
+        "agent::src::conversation::loadConversation": {
+          "file": "agent/src/conversation.ts",
+          "signature_hash": "129513ee71629f04bc0c8aa102efc14e3488c990c3296cd2ba3c65ffd9dbd5fb"
+        },
+        "agent::src::conversation::markResult": {
+          "file": "agent/src/conversation.ts",
+          "signature_hash": "fc57ec01040f3045cd5c311f66153dbd81355c0b76c246cb663e142b47aab60e"
         }
       }
     },
     "component.credentials": {
       "signatures": {
-        ".github::agent::src::credentials::claudeCredential": {
-          "file": ".github/agent/src/credentials.ts",
+        "agent::src::credentials::claudeCredential": {
+          "file": "agent/src/credentials.ts",
           "signature_hash": "abde0e1904ad0cb8f1d119d0b435106c2825993824dbdd8a0c72c0d632484d12"
         },
-        ".github::agent::src::credentials::claudeEnvironment": {
-          "file": ".github/agent/src/credentials.ts",
+        "agent::src::credentials::claudeEnvironment": {
+          "file": "agent/src/credentials.ts",
           "signature_hash": "104e1b45dab47627e9468b6cd51b037330be78e6e7bd2622b74aa9aa82afe2d6"
         }
       }
     },
     "component.dispatcher": {
       "signatures": {
-        ".github::agent::src::dispatch::dispatch": {
-          "file": ".github/agent/src/dispatch.ts",
+        "agent::src::dispatch::dispatch": {
+          "file": "agent/src/dispatch.ts",
           "signature_hash": "925ac7e2491d86f9a96b6159a72abd11c058a96f5f4a2352b55883fc51ebac3f"
         },
-        ".github::agent::src::dispatch::resolveSelections": {
-          "file": ".github/agent/src/dispatch.ts",
+        "agent::src::dispatch::resolveSelections": {
+          "file": "agent/src/dispatch.ts",
           "signature_hash": "48958b5bb9ae54fb0b7be00352be27bd30d90c3e9ef66315a55e70328d347f3c"
         },
-        ".github::agent::src::finish::finish": {
-          "file": ".github/agent/src/finish.ts",
+        "agent::src::finish::finish": {
+          "file": "agent/src/finish.ts",
           "signature_hash": "b9fa5d52e59cc0e832d1c4a8331c2d6bdc2cc8a26ffc30a76b82722e2fd48364"
         }
       }
     },
     "component.failure": {
       "signatures": {
-        ".github::agent::src::failure::HarnessError": {
-          "file": ".github/agent/src/failure.ts",
+        "agent::src::failure::HarnessError": {
+          "file": "agent/src/failure.ts",
           "signature_hash": "50f48e67ddaede0abb8644230cdb09deb9f96cb08b7c8bc1d945758bfeeb3bf7"
         },
-        ".github::agent::src::failure::claudeFailure": {
-          "file": ".github/agent/src/failure.ts",
+        "agent::src::failure::claudeFailure": {
+          "file": "agent/src/failure.ts",
           "signature_hash": "1ffa2eded3fe5def5010f6fce89184e26ab80221aec7426a3c71122e1f34266f"
         },
-        ".github::agent::src::failure::describeFailure": {
-          "file": ".github/agent/src/failure.ts",
+        "agent::src::failure::describeFailure": {
+          "file": "agent/src/failure.ts",
           "signature_hash": "2089cc5c32e39ff50f4416bf62000a7016093ff906b6e873ee48504963e25c01"
         },
-        ".github::agent::src::failure::reportFailure": {
-          "file": ".github/agent/src/failure.ts",
+        "agent::src::failure::reportFailure": {
+          "file": "agent/src/failure.ts",
           "signature_hash": "0af7625b28456218aef359fc36edd31d494b91404c08da47141263f7f30e3d2c"
         },
-        ".github::agent::src::failure::safeError": {
-          "file": ".github/agent/src/failure.ts",
+        "agent::src::failure::safeError": {
+          "file": "agent/src/failure.ts",
           "signature_hash": "a4fc0d4f65d911d6bef5bc307f13950894fca8175caf1776ad23f26d9d4db2a0"
         }
       }
     },
     "component.github_api": {
       "signatures": {
-        ".github::agent::src::github-api::githubRequest": {
-          "file": ".github/agent/src/github-api.ts",
+        "agent::src::github-api::githubRequest": {
+          "file": "agent/src/github-api.ts",
           "signature_hash": "430fcfb18500eece22215d965dc2768cdef0184238fd228824863c47b8e89420"
         },
-        ".github::agent::src::reactions::markTriggerComment": {
-          "file": ".github/agent/src/reactions.ts",
+        "agent::src::reactions::markTriggerComment": {
+          "file": "agent/src/reactions.ts",
           "signature_hash": "e6d15c21160d1119ddf9d019511f0bcb748ca3de178b8b917d0c1c61b4ec1667"
         }
       }
     },
     "component.github_tools": {
       "signatures": {
-        ".github::agent::src::github-tools::createGitHubTools": {
-          "file": ".github/agent/src/github-tools.ts",
-          "signature_hash": "a2542da639003da9a238d2a8a1cd337e36d3e4ce37611731a48c64f807e42cb9"
+        "agent::src::github-tools::createGitHubTools": {
+          "file": "agent/src/github-tools.ts",
+          "signature_hash": "016215b0424dfcde98c2630fb9579e4c354754bb08e160e88e076caa9304c0a7"
         },
-        ".github::agent::src::github-tools::restrictMcpTools": {
-          "file": ".github/agent/src/github-tools.ts",
+        "agent::src::github-tools::restrictMcpTools": {
+          "file": "agent/src/github-tools.ts",
           "signature_hash": "83c4e5288d6ba9dcac230cf893505ab752fb0b34b55aa12af6259153e40efae7"
         }
       }
     },
     "component.job_permissions": {
       "signatures": {
-        ".github::agent::src::permissions::probeJobPermissions": {
-          "file": ".github/agent/src/permissions.ts",
+        "agent::src::permissions::probeJobPermissions": {
+          "file": "agent/src/permissions.ts",
           "signature_hash": "3273100959ef48a518c02f5b674697928ff0824483142e91c660332eddacfec8"
         },
-        ".github::agent::src::permissions::requireCommentPermission": {
-          "file": ".github/agent/src/permissions.ts",
+        "agent::src::permissions::requireCommentPermission": {
+          "file": "agent/src/permissions.ts",
           "signature_hash": "8120c78da1b05786165d4a9fdf5d08a03bb1bf8246acf4229c35487678473f82"
         },
-        ".github::agent::src::permissions::splitByPermission": {
-          "file": ".github/agent/src/permissions.ts",
+        "agent::src::permissions::splitByPermission": {
+          "file": "agent/src/permissions.ts",
           "signature_hash": "60118e8f42c16b7af05f91c4b4d51068027dd23f04e6d373fdac0b1e7980e569"
         }
       }
     },
     "component.protocol": {
       "signatures": {
-        ".github::agent::src::protocol::repositoryIdentity": {
-          "file": ".github/agent/src/protocol.ts",
+        "agent::src::protocol::repositoryIdentity": {
+          "file": "agent/src/protocol.ts",
           "signature_hash": "98ae24eb9e2b2d37af93ecf72f9fb0b6cd19963e6498be05a0d39e436cc62e46"
+        }
+      }
+    },
+    "component.reviewer_eval": {
+      "signatures": {
+        "agent::eval::run::runCase": {
+          "file": "agent/eval/run.ts",
+          "signature_hash": "487f6c0596cd7dea48ee1b9fd6a56cfa1fb7ad0f8e8629c8c56a03b922c0afb6"
+        },
+        "agent::eval::score::scoreAnswer": {
+          "file": "agent/eval/score.ts",
+          "signature_hash": "d710b3397cfd26688c10eff3ef16ab0408985e1f6783931bf21cd4ca5193c561"
         }
       }
     },
     "component.runner": {
       "signatures": {
-        ".github::agent::src::mastra-runner::loadPinnedSkills": {
-          "file": ".github/agent/src/mastra-runner.ts",
+        "agent::src::mastra-runner::loadPinnedSkills": {
+          "file": "agent/src/mastra-runner.ts",
           "signature_hash": "3468d4a1005997fa496ebb521f5365f0aa840227947d604ba04292611aa364ab"
         },
-        ".github::agent::src::mastra-runner::redactSensitiveOutput": {
-          "file": ".github/agent/src/mastra-runner.ts",
+        "agent::src::mastra-runner::redactSensitiveOutput": {
+          "file": "agent/src/mastra-runner.ts",
           "signature_hash": "b5f5e114d96145c8cb420826d206b2cbe003fe5f43002548ea097645b36e2fe6"
         },
-        ".github::agent::src::mastra-runner::runHarness": {
-          "file": ".github/agent/src/mastra-runner.ts",
+        "agent::src::mastra-runner::runHarness": {
+          "file": "agent/src/mastra-runner.ts",
           "signature_hash": "08369e1209d1bdd539db0fe90b392104b12c3da46ad14a080e6d316233047b0e"
         },
-        ".github::agent::src::mastra-runner::selectExposedTools": {
-          "file": ".github/agent/src/mastra-runner.ts",
+        "agent::src::mastra-runner::selectExposedTools": {
+          "file": "agent/src/mastra-runner.ts",
           "signature_hash": "7090eb124474c435acc04729828b6d7f847c3d3c181a1255475e8ba3b76cf255"
         },
-        ".github::agent::src::mastra-runner::writeRunArtifact": {
-          "file": ".github/agent/src/mastra-runner.ts",
-          "signature_hash": "47170b566b8e9faf2b6903dc005ac17d05404716c2ca299756421b01fcba3b14"
+        "agent::src::mastra-runner::writeRunArtifact": {
+          "file": "agent/src/mastra-runner.ts",
+          "signature_hash": "b64205f971b202108370c7445e75cc567ad06bbee76e9e88d52e076fa7e8f90c"
         }
       }
     },
     "component.types": {
       "signatures": {
-        ".github::agent::src::types::isIdentifier": {
-          "file": ".github/agent/src/types.ts",
+        "agent::src::types::isIdentifier": {
+          "file": "agent/src/types.ts",
           "signature_hash": "6d84d6608eb0a4688a89534bfe4e6b912c7e9397df48811dae88cb14a8366803"
         }
       }
     },
     "operation.dispatcher::authorize_comment": {
       "signatures": {
-        ".github::agent::src::dispatch::isAuthorizedIssueComment": {
-          "file": ".github/agent/src/dispatch.ts",
+        "agent::src::dispatch::isAuthorizedIssueComment": {
+          "file": "agent/src/dispatch.ts",
           "signature_hash": "53c6a0cac18fdf6d59a2307dffd56f09f696e45a117aa7083d55bff7594e742f"
         }
       }
     },
     "operation.github_tools::create_issue": {
       "signatures": {
-        ".github::agent::src::github-tools::createIssue": {
-          "file": ".github/agent/src/github-tools.ts",
+        "agent::src::github-tools::createIssue": {
+          "file": "agent/src/github-tools.ts",
           "signature_hash": "11381128911fac0f61ae829e88707d0460cf5c397080747f34120c7bebca4df5"
         }
       }
     },
     "operation.github_tools::create_pull_request": {
       "signatures": {
-        ".github::agent::src::github-tools::createPullRequest": {
-          "file": ".github/agent/src/github-tools.ts",
+        "agent::src::github-tools::createPullRequest": {
+          "file": "agent/src/github-tools.ts",
           "signature_hash": "fe7ce1c9c5b4be77d271d36c31cd5a98d8828d820b18276d6f53e91df28af106"
         }
       }
     },
     "operation.protocol::parse_command": {
       "signatures": {
-        ".github::agent::src::protocol::parseCommand": {
-          "file": ".github/agent/src/protocol.ts",
+        "agent::src::protocol::parseCommand": {
+          "file": "agent/src/protocol.ts",
           "signature_hash": "08d0e9bab0346062e828e5ef88db274757842d7df4c467db31cb937fc47a515f"
         }
       }
