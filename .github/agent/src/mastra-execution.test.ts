@@ -15,6 +15,7 @@ import { githubToolNames, supportedRoles, type HarnessConfig } from "./types.ts"
 const OWNER_REPOSITORY = "owner/repo";
 const ISSUE_NUMBER = 7;
 const COMMENT_ID = 11;
+const HEAD = "a".repeat(40);
 
 type QueryParams = Parameters<typeof query>[0];
 type QueryOptions = NonNullable<QueryParams["options"]>;
@@ -66,6 +67,7 @@ function fakeGitHub(options: {
   commentApp?: unknown;
   /** Paths, relative to the repository, that the job token may not use. */
   denied?: readonly string[];
+  changedFiles?: readonly unknown[];
 }) {
   const posted: string[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -77,6 +79,8 @@ function fakeGitHub(options: {
     // The runner tries writes with an empty body, which GitHub refuses as invalid.
     if (init?.method === "POST" && init.body === "{}") return json(422, { message: "Invalid request." });
     if (path === "/commits?per_page=1" || path === `/pulls/${ISSUE_NUMBER}/files?per_page=1`) return json(200, []);
+    if (path === `/pulls/${ISSUE_NUMBER}`) return json(200, { head: { sha: HEAD } });
+    if (path === `/pulls/${ISSUE_NUMBER}/files?per_page=10&page=1`) return json(200, options.changedFiles ?? []);
     if (url === `${base}/issues/comments/${COMMENT_ID}`) {
       return json(200, {
         id: COMMENT_ID,
@@ -329,6 +333,36 @@ test("permissions that the job does not grant remove tools and are named in the 
     assert.deepEqual([...(options.allowedTools ?? [])].sort(), tools.map((name) => `mcp__github__${name}`));
     assert.deepEqual(github.posted[0].split("\n").filter((line) => line.startsWith("- ")), note);
   }
+});
+
+test("the result comment names withheld files even when the answer does not", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const github = fakeGitHub({
+    commentBody,
+    pullRequest: true,
+    denied: ["/issues"],
+    changedFiles: [{
+      filename: "src/token.ts",
+      status: "added",
+      changes: 1,
+      patch: "+hidden",
+      contents_url: `https://api.github.com/repos/owner/repo/contents/src%2Ftoken.ts?ref=${HEAD}`
+    }]
+  });
+  const queryAgent = ((params: QueryParams) => (async function* () {
+    const server = params.options?.mcpServers?.github as unknown as {
+      instance: { _registeredTools: Record<string, { handler: (input: unknown, extra: unknown) => Promise<unknown> }> };
+    };
+    await server.instance._registeredTools.read_pull_request_changes.handler({ page: 1, offset: 0 }, {});
+    yield { type: "result", subtype: "success", result: "looks good" };
+  })()) as unknown as typeof query;
+
+  await runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, queryAgent);
+
+  assert.match(github.posted[0], /^## Claude reviewer\n\nlooks good\n\n---\n.*一部を見ずに[\s\S]*（1 件）: `src\/token\.ts`\n\n---\n[\s\S]*`issues: write` がない/);
+  assert.doesNotMatch(github.posted[0], /hidden/);
 });
 
 test("a job that may not post the result stops before the SDK and says why", async (t) => {

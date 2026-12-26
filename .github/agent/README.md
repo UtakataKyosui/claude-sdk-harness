@@ -127,7 +127,8 @@ sensitive data.
 Issue/comment text is untrusted prompt data even when authored by the owner.
 The runner rechecks the owner, event action, repository, role, stack, and MCP;
 it fetches issue context from the GitHub API and does not check out or execute
-content from a pull-request branch. Logs, step summary, and JSON metadata file
+content from a pull-request branch. On a pull request, `read_file` can read text
+files of its head commit, fixed at the start of the run, as untrusted data. Logs, step summary, and JSON metadata file
 contain only non-sensitive run metadata, never tokens, instructions, or comment
 text. The posted response redacts known credential formats and exact runtime
 credentials before sending.

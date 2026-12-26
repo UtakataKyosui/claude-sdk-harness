@@ -12,7 +12,7 @@ description: Mastra runner が Skill と MCP を実行へ渡す経路、allowlis
 1. `loadConfig()` が、同梱の既定の設定に Action の入力（`roles`、`model`、`effort`）を反映し、`validateConfig()` で検証します。
 2. コメントの `--stack` と `--mcp` を `resolveSelections()` で設定済みの値に解決します。未設定の値はここで失敗し、SDK は呼ばれません。
 3. `loadPinnedSkills()` が Skill の Markdown を読み込み、system prompt の末尾に連結します。
-4. `createGitHubTools()` が定義するツールから `selectExposedTools()` が role と MCP の設定に合うものを選び、`probeJobPermissions()` の結果で job の権限に合うものに絞ります。その集合で `createSdkMcpServer()` を作ります。
+4. 起動元が PR なら、`pullRequestHead()` で head の commit SHA を取得して固定します。`createGitHubTools()` が定義するツールから `selectExposedTools()` が role と MCP の設定に合うものを選び、`probeJobPermissions()` の結果で job の権限に合うものに絞ります。その集合で `createSdkMcpServer()` を作ります。
 5. Mastra workflow の step（`claude-agent-execution`）の中で Claude Agent SDK の `query()` を呼びます。このとき `tools: []`、`settingSources: []`、`strictMcpConfig: true` を指定し、`allowedTools` は公開したツール名に `mcp__github__` を付けたものだけです。
 6. 結果を issue/PR のコメントに投稿し、非機密 metadata を artifact と step summary に記録します。
 
