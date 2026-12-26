@@ -70,6 +70,17 @@ including that the tools exposed at runtime equal the configured
 allowlists for every role. Mods are not implemented; their contract is
 unagreed (see [`docs/site/docs/runtime.md`](../docs/site/docs/runtime.md)).
 
+No test calls Claude, so none of them measures the quality of an answer. `eval/` does
+that for `reviewer`, with fixed cases and a fake GitHub API. It costs money, runs only by
+hand, and needs a Claude credential and `--yes`:
+
+```sh
+pnpm --dir agent run eval --yes
+```
+
+The cases, the scoring and its limits are described in
+[`docs/site/docs/evaluation.md`](../docs/site/docs/evaluation.md).
+
 Each role sets `effort`, `max_turns` and its own tool allowlist. The bundled roles use
 Claude Sonnet 5.6 with `medium` effort. A selected MCP server
 exposes only registered tools allowed both by the role and by that server's

@@ -42,7 +42,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 
 | ファイル | 役割 |
 | --- | --- |
-| `.ael/kcl.mod` | パッケージ名と、生成物（`.gen/`、git 管理外）への依存 |
+| `.ael/kcl.mod` | パッケージ名、生成物（`.gen/`、git 管理外）への依存、検査から外すファイル |
 | `.ael/system.k` | 全仕様。コンポーネント、operation、不変条件、assumption、decision、`impl.Bind` |
 | `.ael/ael.lock` | 束縛した symbol の signature とテストの識別を固定する。`ael lock` が書く |
 
@@ -61,6 +61,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 | `protocol` | `src/protocol.ts` |
 | `dispatcher` | `src/dispatch.ts`、`src/finish.ts` と、`agent` 直下の同名の entrypoint |
 | `runner` | `src/mastra-runner.ts`、`agent/mastra-runner.ts` |
+| `reviewer_eval` | `agent/eval/*.ts`。評価の事例（`eval/cases/`）は見本のコードなので、`.ael/kcl.mod` の `ignore` で検査から外す |
 | `workflows` | `action.yml`、`.github/workflows/*.yml`、`.github/dependabot.yml`（全文ファイルの anchor のみ。所有はしない） |
 
 宣言した `uses` は現在の import と一致します（`ael reconcile` で divergence 0、absence 0）。主な禁止境界は次のとおりです。

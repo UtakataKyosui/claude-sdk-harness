@@ -1,0 +1,13 @@
+{
+  "kind": "swallowed-error",
+  "title": "在庫の送信で、接続の失敗を再試行する",
+  "body": "ショップの API への接続がときどき切れるため、`push_stock` で1件につき3回まで試します。間隔は1秒から倍に延ばします。",
+  "expected": [
+    {
+      "file": "stock/push.py",
+      "lines": [15, 22],
+      "terms": ["握りつぶ", "握り潰", "黙って", "無視され", "\\braise\\b", "再送出", "例外.{0,20}(投げ|送出|発生し|上げ|伝わ|伝播|失われ)", "(すべて|全て|全部|3回(と)?も).{0,12}失敗", "成功(した|と).{0,12}(扱|見な|みな|よう|報告)", "swallow", "silent", "re-?raise", "all (three |3 )?(attempts|retries)( have)? fail", "(retries|attempts) (are|is|were) exhausted"],
+      "description": "3回とも失敗しても例外を出さずに次へ進み、送れなかった品目も送った数に含める。"
+    }
+  ]
+}
