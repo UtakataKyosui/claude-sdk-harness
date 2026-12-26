@@ -7,9 +7,7 @@ description: ほかのリポジトリから uses で呼ぶ手順、必要な権�
 
 ハーネスは1つの Action です。使う側のリポジトリに置くのは、ワークフローのファイル1つだけです。
 
-> `v1` はまだ公開していません。公開までは、`@v1` の代わりに、このリポジトリの commit SHA を指定してください。
->
-> 起動から完了までの実行など、実際の GitHub Actions で確かめていない点があります。一覧と問題の知らせ方は [README の「未検証のこと」](https://github.com/UtakataKyosui/claude-sdk-harness#未検証のこと)にあります。
+> ほかのリポジトリからの呼び出しや API キーでの実行など、実際の GitHub Actions で確かめていない点があります。一覧と問題の知らせ方は [README の「未検証のこと」](https://github.com/UtakataKyosui/claude-sdk-harness#未検証のこと)にあります。
 
 ## 導入手順
 
@@ -115,7 +113,7 @@ jobs:
 
 ## リリースの作り方（ハーネスの管理者向け）
 
-1. リポジトリの設定で immutable releases を有効にし、`v*` タグを変更できる人を自分だけに限ります。
+1. リリースの前に、リポジトリの Settings > General の Releases で「Enable release immutability」を有効にします。有効にする前のリリースには効きません。あわせて Settings > Rules > Rulesets で、`v*` タグの更新と削除を自分だけに限ります。
 2. `main` の検査が成功していることと、このリポジトリの issue に comment して結果が返ることを確かめます。確かめた点は README の「未検証のこと」から消します。
 3. `v1.0.0` のように版ごとのリリースを作ります。
 4. `v1` タグを同じ commit に動かします。`v1` はリリースに結び付けません。結び付けると動かせなくなります。

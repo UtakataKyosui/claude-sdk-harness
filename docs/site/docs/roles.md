@@ -40,7 +40,7 @@ Claude に渡す tool は、「その role に許した tool」と「呼ぶ側�
 - 書き込みは、本文が空の request を送ります。権限があれば内容の誤りとして 422 が、なければ 403 が返ります。どちらの場合も何も作られません。
 - どちらとも言えない応答は、許可されていないものとして扱います。
 
-権限がないときに 403 が返ることは、2026年12月26日に GitHub Actions 上で確かめました。権限があるときの 422 は、まだ job の token では確かめていません。
+権限がないときに 403 が返ることは、2026年12月26日に GitHub Actions 上で確かめました。権限があるときの 422 は、同じ日に `issues: write` で確かめました。`pull-requests: write` ではまだ確かめていません。
 
 PR の作成には、リポジトリの Actions 設定で「Allow GitHub Actions to create and approve pull requests」を有効にする必要もあります。この設定は事前には調べられず、無効なら `create_pull_request` が失敗します。
 
