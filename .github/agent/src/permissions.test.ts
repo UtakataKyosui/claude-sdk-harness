@@ -7,6 +7,7 @@ import {
   requireCommentPermission,
   splitByPermission,
   toolPermissions,
+  type PermissionCheck,
   type JobPermission
 } from "./permissions.ts";
 import { githubToolNames } from "./types.ts";
@@ -79,6 +80,17 @@ test("the result comment names a missing permission and its tools, and is unchan
   assert.equal(missingPermissionNote(new Map()), "");
   assert.match(
     missingPermissionNote(new Map([["contents: read", ["read_file", "search_code"]]])),
-    /^\n\n---\n.*\n\n- `contents: read` がない: `read_file`、`search_code`$/
+    /^\n\n---\n.*\n\n- `contents: read` 確認不能（API の応答や設定を確認）: `read_file`、`search_code`$/
   );
+});
+
+test("distinguishes denied and unconfirmed probes while keeping tools disabled", async () => {
+  for (const answer of [401, 404, 403, 429, 503, "unreachable"] as const) {
+    const github = answering(() => answer);
+    const diagnostics = new Map<JobPermission, PermissionCheck>();
+    const granted = await probeJobPermissions("token", "owner/repo", new Set(["contents: read"]), undefined, github.fetcher, diagnostics);
+    const { usable, missing } = splitByPermission(["read_file"], granted);
+    assert.deepEqual(usable, []);
+    assert.match(missingPermissionNote(missing, diagnostics), answer === 401 || answer === 404 ? /拒否または参照不可/ : /確認不能/);
+  }
 });
