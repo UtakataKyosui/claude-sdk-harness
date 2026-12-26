@@ -5,7 +5,7 @@ import { isAuthorizedIssueComment, readIssueCommentEvent, verifyTriggerComment }
 import { describeFailure, HarnessError } from "./failure.ts";
 import { githubRequest, githubStatus, type Fetcher } from "./github-api.ts";
 import { ensureAgentGeneratedLabel, labelPullRequest, postIssueComment } from "./github-writes.ts";
-import { checkProposal, commitPattern, parseProtectedPaths, PROPOSAL_FILE, resolveTargets, type Proposal } from "./proposal.ts";
+import { checkProposal, commitPattern, parseProtectedPaths, PROPOSAL_FILE, proposalBranch, resolveTargets, type Proposal } from "./proposal.ts";
 import { parseCommand } from "./protocol.ts";
 
 /** Above the largest valid proposal, even when JSON escapes every character. */
@@ -31,7 +31,7 @@ export async function writeProposal(env: NodeJS.ProcessEnv = process.env, fetche
   const comment = (text: string) =>
     postIssueComment(token, repository, issueNumber, markResult(`## Claude implementation\n\n${text}`), fetcher);
   const run = { id: runNumber(env.GITHUB_RUN_ID), attempt: runNumber(env.GITHUB_RUN_ATTEMPT) };
-  const branch = `claude/issue-${issueNumber}-${run.id}-${run.attempt}`;
+  const branch = proposalBranch(issueNumber, run);
   const progress = { branchMayRemain: false };
   let url: string;
   try {

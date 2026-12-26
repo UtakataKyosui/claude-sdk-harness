@@ -71,6 +71,8 @@ function fakeGitHub(options: {
   comments?: readonly unknown[];
   listStatus?: number;
   changedFiles?: readonly unknown[];
+  /** Fields of the pull request besides its head commit. */
+  pull?: { user: unknown; head: Record<string, unknown> };
 }) {
   const posted: string[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -82,7 +84,11 @@ function fakeGitHub(options: {
     // The runner tries writes with an empty body, which GitHub refuses as invalid.
     if (init?.method === "POST" && init.body === "{}") return json(422, { message: "Invalid request." });
     if (path === "/commits?per_page=1" || path === `/pulls/${ISSUE_NUMBER}/files?per_page=1`) return json(200, []);
-    if (path === `/pulls/${ISSUE_NUMBER}`) return json(200, { head: { sha: HEAD } });
+    if (path === `/pulls/${ISSUE_NUMBER}`) {
+      return json(200, { ...options.pull, head: { ...options.pull?.head, sha: HEAD } });
+    }
+    if (path === "/issues/3") return json(200, { number: 3, title: "Source", body: "decided there", comments: 0 });
+    if (path === "/issues/3/comments?per_page=100&page=1") return json(200, []);
     if (path === `/pulls/${ISSUE_NUMBER}/files?per_page=10&page=1`) return json(200, options.changedFiles ?? []);
     if (url === `${base}/issues/comments/${COMMENT_ID}`) {
       return json(200, {
@@ -283,6 +289,26 @@ test("earlier comments reach the prompt as untrusted data, and a posted result i
     comments: [{ from: "claude", createdAt: at, body: "## Claude reviewer\n\nagent answer" }],
     notes: []
   });
+});
+
+test("a pull request that the writing job made brings its source issue into the prompt", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer go on";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const sourceIn = async (login: string) => {
+    const github = fakeGitHub({
+      commentBody,
+      pullRequest: true,
+      pull: { user: { login }, head: { ref: "claude/issue-3-4242-1", repo: { full_name: OWNER_REPOSITORY } } }
+    });
+    const model = fakeQuery();
+    await runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, model.queryAgent);
+    const prompt = model.calls[0].prompt as string;
+    assert.match(prompt, /`conversation\.source`[^\n]*untrusted/);
+    return JSON.parse(prompt.slice(prompt.indexOf("\n{") + 1)).conversation.source;
+  };
+  assert.deepEqual((await sourceIn("github-actions[bot]")).issue, { number: 3, title: "Source", body: "decided there" });
+  assert.equal(await sourceIn("someone-else"), undefined);
 });
 
 test("a run whose earlier comments cannot be read stops before the SDK and says why", async (t) => {

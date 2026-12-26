@@ -4,12 +4,13 @@ import { z } from "zod";
 import {
   createGitHubTools,
   newSourceReading,
-  pullRequestHead,
+  pullRequestOrigin,
   readRepositoryFile,
   restrictMcpTools,
   searchRepositoryCode,
   unseenChangesNote
 } from "./github-tools.ts";
+import { proposalBranch } from "./proposal.ts";
 import type { Fetcher } from "./github-api.ts";
 import { createIssue, createPullRequest, postIssueComment } from "./github-writes.ts";
 
@@ -178,13 +179,35 @@ test("a head version that cannot be read is an error, never another version", as
 });
 
 test("takes the head commit from the pull request and accepts only a commit SHA", async () => {
-  const head = (status: number, body: unknown) => pullRequestHead("test-token", "owner/repo", 42, async (input) => {
+  const head = (status: number, body: unknown) => pullRequestOrigin("test-token", "owner/repo", 42, async (input) => {
     assert.equal(String(input), `${API}/pulls/42`);
     return response(status, body);
   });
-  assert.equal(await head(200, { head: { sha: HEAD } }), HEAD);
-  assert.equal(await head(200, { head: { sha: "main" } }), undefined);
-  assert.equal(await head(403, {}), undefined);
+  assert.deepEqual(await head(200, { head: { sha: HEAD } }), { head: HEAD });
+  assert.deepEqual(await head(200, { head: { sha: "main" } }), {});
+  assert.deepEqual(await head(403, {}), {});
+});
+
+test("names a source issue only for a pull request that the writing job of this repository made", async () => {
+  const source = async (change: { login?: string | null; ref?: unknown; repo?: string | null } = {}) => {
+    const { login = "github-actions[bot]", ref = proposalBranch(7, { id: "4242", attempt: "1" }), repo = "owner/repo" } = change;
+    const origin = await pullRequestOrigin("test-token", "owner/repo", 42, async () => response(200, {
+      body: "For #9",
+      user: login === null ? null : { login },
+      head: { sha: HEAD, ref, repo: repo === null ? null : { full_name: repo } }
+    }));
+    assert.equal(origin.head, HEAD);
+    return origin.sourceIssue;
+  };
+  assert.equal(await source(), 7);
+  for (const login of ["owner", "other-app[bot]", null]) assert.equal(await source({ login }), undefined);
+  for (const repo of ["fork/repo", null]) assert.equal(await source({ repo }), undefined);
+  for (const ref of [
+    "main", "claude/issue-7", "claude/issue-0-1-1", "claude/issue-7-1-1-x", "x/claude/issue-7-1-1",
+    "claude/issue-7/../9-1-1", "claude/issue-42-1-1", 7
+  ]) {
+    assert.equal(await source({ ref }), undefined, String(ref));
+  }
 });
 
 test("creates the Agent Generated label if absent and sends it in the issue create request", async () => {

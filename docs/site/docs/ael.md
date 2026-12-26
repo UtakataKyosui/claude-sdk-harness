@@ -94,7 +94,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 | `pinned_repo_owned_skills` | skill は `agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
 | `action_uses_only_its_own_files` | Action は自身の場所のファイルだけを使い、使う側の workspace と cache を読まない。中の action は commit で固定し、Claude の認証情報は agent の step だけに渡す | `workflows.test.ts`、`config.test.ts` |
 | `tools_fit_role_and_job_permissions` | 渡す tool は、role の上限と、許可された権限の両方に収まる。応答が不明な権限は、ないものとして扱う | `permissions.test.ts`、`mastra-execution.test.ts` |
-| `earlier_comments_are_selected` | 過去の comment は、編集されていない owner の comment と、作者と印を確かめたハーネスの結果だけを渡す | `conversation.test.ts`、`mastra-execution.test.ts` |
+| `earlier_comments_are_selected` | 過去の comment は、起動した issue か PR と、確かめた元の Issue から、編集されていない owner の comment と、作者と印を確かめたハーネスの結果だけを渡す | `conversation.test.ts`、`github-tools.test.ts`、`mastra-execution.test.ts` |
 | `one_claude_credential` | Claude の認証情報はちょうど1つで、Claude のプロセスにはそれだけを渡す | `mastra-execution.test.ts`、`reactions.test.ts` |
 | `own_workflow_permissions` | `claude-dispatcher.yml` の job は `contents: read`、`issues: write`、`pull-requests: write` だけを持ち、Action だけを動かす | `workflows.test.ts` |
 | `writing_job_is_separate` | `implement.yml` で `contents: write` を持つのは2つ目の job だけ。その job は Node.js だけで動き、Claude の認証情報を受け取らず、comment を確かめ直す | `workflows.test.ts`、`gate-entry.test.ts`、`proposal.test.ts`、`mastra-execution.test.ts` |
@@ -119,8 +119,8 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
 ael check: 49 entities | 0 active changes | 0 errors, 0 warnings
-coverage:  96/96 public source symbols covered by component ownership or explicit anchors (100%)
-verified by: 87/87 anchors resolved (not executed; run your test suite)
+coverage:  98/98 public source symbols covered by component ownership or explicit anchors (100%)
+verified by: 92/92 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと

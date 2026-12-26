@@ -36,6 +36,18 @@ export interface Target {
   mode: "100644" | "100755";
 }
 
+const proposalBranchPattern = /^claude\/issue-([1-9]\d{0,9})-[1-9]\d{0,19}-[1-9]\d{0,19}$/;
+
+export function proposalBranch(issueNumber: number, run: { id: string; attempt: string }): string {
+  return `claude/issue-${issueNumber}-${run.id}-${run.attempt}`;
+}
+
+/** The issue or pull request that a branch of `proposalBranch` was made for. */
+export function issueOfProposalBranch(branch: string): number | undefined {
+  const issueNumber = proposalBranchPattern.exec(branch)?.[1];
+  return issueNumber === undefined ? undefined : Number(issueNumber);
+}
+
 export function hasReadableExtension(filename: string): boolean {
   return readableExtensions.has(filename.slice(filename.lastIndexOf(".")).toLowerCase());
 }

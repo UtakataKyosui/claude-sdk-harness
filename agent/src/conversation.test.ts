@@ -138,3 +138,71 @@ test("a failed or unusable answer stops with a reason that quotes nothing", asyn
     (error: Error) => error.name === "HarnessError" && !error.message.includes("private"));
   await assert.rejects(run(fetch, Number.NaN), /no valid comment count/);
 });
+
+async function loadWithSource(options: {
+  pull?: readonly ReturnType<typeof comment>[];
+  source?: readonly ReturnType<typeof comment>[];
+  body?: string | null;
+  status?: number;
+}) {
+  const { pull = [], source = [], body = "issue body", status = 200 } = options;
+  const fetcher = (async (input: string | URL | Request) => {
+    const { pathname } = new URL(String(input));
+    if (pathname === "/repos/owner/repo/issues/7/comments") return new Response(JSON.stringify(pull));
+    if (pathname === "/repos/owner/repo/issues/3/comments") return new Response(JSON.stringify(source));
+    assert.equal(pathname, "/repos/owner/repo/issues/3");
+    return new Response(JSON.stringify({ number: 3, title: "Issue", body, comments: source.length }), { status });
+  }) as typeof fetch;
+  const trigger = comment(90, "owner", "trigger");
+  return loadConversation(
+    "unit-test-value", "owner/repo", "owner", { number: 7, comments: pull.length }, trigger.id, fetcher, 3
+  );
+}
+
+test("the source issue is passed on under the same rules, without comments after the trigger", async () => {
+  const { comments, source } = await loadWithSource({
+    pull: [comment(50, "owner", "on the pull request"), comment(90, "owner", "trigger")],
+    source: [
+      comment(1, "owner", "decision"),
+      comment(2, "someone-else", "third party"),
+      comment(3, BOT, markResult("answer")),
+      comment(4, "owner", "edited", { updated_at: "2026-01-02T00:00:00Z" }),
+      comment(95, "owner", "after the trigger")
+    ]
+  });
+  assert.deepEqual(comments.map(({ body }) => body), ["on the pull request"]);
+  assert.deepEqual(source?.issue, { number: 3, title: "Issue", body: "issue body" });
+  assert.deepEqual(source?.comments.map(({ body }) => body), ["decision", "answer"]);
+  assert.equal(source?.notes.length, 1);
+  assert.match(source?.notes[0] ?? "", /edited/);
+});
+
+test("the pull request and its source issue share the limits, and the pull request comes first", async () => {
+  const numbered = (from: number, count: number, body: string) =>
+    Array.from({ length: count }, (_, index) => comment(from + index, "owner", body));
+  const byCount = await loadWithSource({
+    pull: [...numbered(50, 15, "p"), comment(90, "owner", "trigger")], source: numbered(1, 10, "s")
+  });
+  assert.equal(byCount.comments.length, 15);
+  assert.equal(byCount.source?.comments.length, HISTORY_LIMITS.comments - 15);
+  assert.match(byCount.source?.notes.join() ?? "", /Older comments may be missing/);
+
+  const long = "x".repeat(HISTORY_LIMITS.charactersPerComment);
+  const bySize = await loadWithSource({
+    pull: [...numbered(50, 3, long), comment(90, "owner", "trigger")], source: numbered(1, 2, "s"), body: long
+  });
+  assert.equal(bySize.comments.length, 3);
+  assert.equal(bySize.source?.issue?.truncated, true);
+  assert.equal(bySize.source?.issue?.body.length, HISTORY_LIMITS.characters - 3 * long.length);
+  assert.deepEqual(bySize.source?.comments, []);
+});
+
+test("a source issue that cannot be read does not stop the run, and the model is told", async () => {
+  const { comments, source } = await loadWithSource({
+    pull: [comment(50, "owner", "kept"), comment(90, "owner", "trigger")], status: 410
+  });
+  assert.equal(comments.length, 1);
+  assert.equal(source?.issue, undefined);
+  assert.deepEqual(source?.comments, []);
+  assert.match(source?.notes.join() ?? "", /#3.*could not be read/);
+});

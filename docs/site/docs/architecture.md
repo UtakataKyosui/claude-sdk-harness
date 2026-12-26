@@ -17,7 +17,7 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 | GitHub tools | `agent/src/github-tools.ts` | model に渡す tool。repo read/search、issue/PR 作成、変更の提案 |
 | GitHub への書き込み | `agent/src/github-writes.ts` | issue、PR、label、comment の作成 |
 | 変更案 | `implement.yml`、`write/action.yml`、`agent/src/proposal.ts`、`write.ts` | 変更案の検査と、別の job での branch と draft PR の作成（[詳細](implementation-design.md)） |
-| 会話 | `agent/src/conversation.ts` | 起動した comment より前の、owner の comment とハーネスの結果を選ぶ |
+| 会話 | `agent/src/conversation.ts` | 起動した comment より前の、owner の comment とハーネスの結果を選ぶ。PR の元になった Issue も読む |
 | 権限 | `agent/src/permissions.ts` | 呼ぶ側の job が許可した権限を調べ、使える tool を絞る |
 | 認証情報 | `agent/src/credentials.ts` | Claude の認証情報を1つに決め、Claude のプロセスに渡す環境変数を作る |
 | 失敗理由 | `agent/src/failure.ts` | 公開ログに出してよいエラー文だけを作り、想定外のエラーの詳細を隠す |

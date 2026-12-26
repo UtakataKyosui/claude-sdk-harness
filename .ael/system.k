@@ -69,9 +69,9 @@ ael.Component("job_permissions") {
 
 ael.Component("conversation") {
     title = "Earlier comments"
-    statement = "Selects the earlier comments of the owner and the earlier results of the harness that go into the prompt, and marks a result so that a later run recognizes it."
+    statement = "Selects the earlier comments of the owner and the earlier results of the harness that go into the prompt, also from the issue that a pull request was made for, and marks a result so that a later run recognizes it."
     uses = [
-        ael.Use(ref.component("types")) { purpose = "Uses the type of a listed comment." }
+        ael.Use(ref.component("types")) { purpose = "Uses the types of an issue and a listed comment." }
         ael.Use(ref.component("github_api")) { purpose = "Lists the comments." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
     ]
@@ -102,7 +102,7 @@ ael.Component("github_tools") {
         ael.Use(ref.component("types")) { purpose = "Uses the tool name and MCP policy types." }
         ael.Use(ref.component("github_api")) { purpose = "Sends the authenticated requests." }
         ael.Use(ref.component("github_writes")) { purpose = "Creates issues and pull requests." }
-        ael.Use(ref.component("proposal")) { purpose = "Checks a proposed change and shares the rules for file names." }
+        ael.Use(ref.component("proposal")) { purpose = "Checks a proposed change, shares the rules for file names, and recognizes the branch of a proposal." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
     ]
     forbids = [
@@ -418,8 +418,8 @@ ael.Invariant("tools_fit_role_and_job_permissions") {
 ael.Invariant("earlier_comments_are_selected") {
     category = "security"
     title = "Earlier comments are selected"
-    statement = "Only comments from before the triggering one, unedited since posting, reach the prompt: those of the owner that no GitHub App posted, and those that start with the result marker and whose author is github-actions[bot] or the owner. They are bounded in number and length and passed as untrusted data. The marker is public, so another workflow of the repository can forge it. A failed read stops the run before Claude is called."
-    scope = [ref.component("conversation"), ref.component("runner")]
+    statement = "Only comments from before the triggering one, unedited since posting, on the triggering issue or pull request and on its source issue reach the prompt: those of the owner that no GitHub App posted, and those that start with the result marker and whose author is github-actions[bot] or the owner. A source issue counts only for a pull request by github-actions[bot] whose head is a branch of this repository with the name that the writing job gives; whoever can write to the repository can imitate that. All of it together is bounded in number and length and passed as untrusted data. The marker is public, so another workflow of the repository can forge it. A failed read of the triggering item stops the run before Claude is called; a source issue that cannot be read is only noted in the prompt."
+    scope = [ref.component("conversation"), ref.component("github_tools"), ref.component("runner")]
     assumes = [ref.assumption("github_marks_app_comments")]
 }
 
@@ -868,6 +868,11 @@ impl.Bind(ref.invariant("earlier_comments_are_selected")) {
         impl.symbol("a_long_issue_is_read_from_its_last_page_within_the_page_limit")
         impl.symbol("earlier_comments_reach_the_prompt_as_untrusted_data_and_a_posted_result_is_recognized_in_the_next_run")
         impl.symbol("a_run_whose_earlier_comments_cannot_be_read_stops_before_the_sdk_and_says_why")
+        impl.symbol("names_a_source_issue_only_for_a_pull_request_that_the_writing_job_of_this_repository_made")
+        impl.symbol("the_source_issue_is_passed_on_under_the_same_rules_without_comments_after_the_trigger")
+        impl.symbol("the_pull_request_and_its_source_issue_share_the_limits_and_the_pull_request_comes_first")
+        impl.symbol("a_source_issue_that_cannot_be_read_does_not_stop_the_run_and_the_model_is_told")
+        impl.symbol("a_pull_request_that_the_writing_job_made_brings_its_source_issue_into_the_prompt")
     ]
 }
 

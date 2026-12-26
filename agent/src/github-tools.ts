@@ -7,6 +7,7 @@ import {
   checkProposal,
   commitPattern,
   hasReadableExtension,
+  issueOfProposalBranch,
   proposalLimits,
   resolveTargets,
   sensitiveName,
@@ -72,22 +73,40 @@ function refOf(url: unknown): string | null {
   return typeof url === "string" && URL.canParse(url) ? new URL(url).searchParams.get("ref") : null;
 }
 
-/** The head commit of a pull request, or undefined when the job may not read it or GitHub does not answer. */
-export async function pullRequestHead(
+/** The head commit and the source issue of a pull request. Empty when the job may not read it or GitHub does not answer. */
+export async function pullRequestOrigin(
   token: string,
   repository: string,
   pullRequest: number,
   fetcher: Fetcher = fetch
-): Promise<string | undefined> {
+): Promise<{ head?: string; sourceIssue?: number }> {
   try {
-    const pull = await githubRequest<{ head?: { sha?: unknown } }>(
+    const pull = await githubRequest<PullRequestOrigin & { head?: { sha?: unknown } }>(
       token, repository, `/pulls/${pullRequest}`, { method: "GET" }, fetcher
     );
     const sha = pull.head?.sha;
-    return typeof sha === "string" && commitPattern.test(sha) ? sha : undefined;
+    const sourceIssue = sourceIssueOf(pull, repository);
+    return {
+      ...(typeof sha === "string" && commitPattern.test(sha) ? { head: sha } : {}),
+      ...(sourceIssue !== undefined && sourceIssue !== pullRequest ? { sourceIssue } : {})
+    };
   } catch {
-    return undefined;
+    return {};
   }
+}
+
+interface PullRequestOrigin {
+  user?: { login?: unknown } | null;
+  head?: { ref?: unknown; repo?: { full_name?: unknown } | null };
+}
+
+/**
+ * The issue that the writing job of this harness made the pull request for. The text of a pull request can name
+ * any issue, so only its author and a branch of this repository count. Someone with write access can imitate both.
+ */
+function sourceIssueOf({ user, head }: PullRequestOrigin, repository: string): number | undefined {
+  if (user?.login !== "github-actions[bot]" || head?.repo?.full_name !== repository) return undefined;
+  return typeof head.ref === "string" ? issueOfProposalBranch(head.ref) : undefined;
 }
 
 async function defaultBranchCommit(token: string, repository: string, fetcher: Fetcher): Promise<string> {

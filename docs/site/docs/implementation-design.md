@@ -141,6 +141,7 @@ jobs:
 - **入力:** `protected_paths` は、変更させないファイルとディレクトリです。リポジトリ直下からのパスをカンマで区切ります。`*` は使えません。省略できます。`model`、`effort`、`max_turns`、`max_budget_usd` は [Action の入力](architecture.md#入力)と同じです。
 - **必要な設定:** 「Allow GitHub Actions to create and approve pull requests」を有効にします。
 - **使えないリポジトリ:** draft PR に対応していないリポジトリ（プランによっては private リポジトリ）では、PR の作成に失敗します。
+- **PR での修正の依頼:** 作った PR で `implementation` に続きを頼むと、元の Issue の会話も渡ります（[詳細](dispatcher.md#issue-から作った-pr)）。ただし、その PR のブランチは更新しません。既定ブランチを基準にした別の draft PR を作ります。
 - **既存ブランチからの PR:** この workflow の `implementation` は、すでにあるブランチから PR を作れません。それには `maintainer` を使います。
 
 使う側の権限と書き方が変わるので `v2` にします（[版の指定](distribution.md#版の指定)）。Action だけを使う場合、今までの書き方はそのまま動き、ファイルは変更できません。

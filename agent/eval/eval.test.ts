@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import type { query } from "@anthropic-ai/claude-agent-sdk";
 import { DEFAULT_CONFIG } from "../src/default-config.ts";
-import { createGitHubTools, newSourceReading, pullRequestHead } from "../src/github-tools.ts";
+import { createGitHubTools, newSourceReading, pullRequestOrigin } from "../src/github-tools.ts";
 import { addedLines, loadCase, loadCases, type EvalCase } from "./cases.ts";
 import { fakeGitHub, PULL_REQUEST, REPOSITORY } from "./github.ts";
 import { evalOptions, formatReport, runCase } from "./run.ts";
@@ -154,7 +154,7 @@ test("the reviewer's own tools read a case through the fake GitHub", async () =>
   const evalCase = caseOf("session-cache");
   const github = fakeGitHub(evalCase, "comment");
   const tools = createGitHubTools("placeholder", REPOSITORY, github.fetcher, "main", PULL_REQUEST,
-    newSourceReading(await pullRequestHead("placeholder", REPOSITORY, PULL_REQUEST, github.fetcher)));
+    newSourceReading((await pullRequestOrigin("placeholder", REPOSITORY, PULL_REQUEST, github.fetcher)).head));
   const call = async (name: string, input: Record<string, unknown>) => {
     const result = await tools.find((tool) => tool.name === name)!.handler(input, {});
     assert.ok(!result.isError, JSON.stringify(result));

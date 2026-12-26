@@ -82,6 +82,10 @@
           "file": "agent/src/conversation.test.ts",
           "body_hash": "09f33ce9e98190a875b951359e70f1d2223e22cecacd3f7038b7d9c0284b3a3b"
         },
+        "agent::src::conversation.test::a_source_issue_that_cannot_be_read_does_not_stop_the_run_and_the_model_is_told": {
+          "file": "agent/src/conversation.test.ts",
+          "body_hash": "1b3ff217227692aa275b84a5eaea13d864be9f8546dd136b26a83c786ad65d71"
+        },
         "agent::src::conversation.test::an_edited_comment_is_left_out_and_the_model_is_told": {
           "file": "agent/src/conversation.test.ts",
           "body_hash": "2d781048186d172116f027861bee54179b08e9b5b3bdfc90f6098504b0a49522"
@@ -94,9 +98,25 @@
           "file": "agent/src/conversation.test.ts",
           "body_hash": "cc03cb813db141d71813f31acd31fa8b73bb9105c2e2c21ed0e9ddb9582b31ed"
         },
+        "agent::src::conversation.test::the_pull_request_and_its_source_issue_share_the_limits_and_the_pull_request_comes_first": {
+          "file": "agent/src/conversation.test.ts",
+          "body_hash": "aed9d66f29cf3006a27bbb89add66b30722b0b8af822c30ff8ac6bb184f82ee9"
+        },
+        "agent::src::conversation.test::the_source_issue_is_passed_on_under_the_same_rules_without_comments_after_the_trigger": {
+          "file": "agent/src/conversation.test.ts",
+          "body_hash": "ef708c991e530a771c2a94bcab7290642fbd4fb8aa844a207e32612994f3d73f"
+        },
         "agent::src::conversation.test::the_triggering_comment_and_later_comments_are_not_passed_on": {
           "file": "agent/src/conversation.test.ts",
           "body_hash": "1d54b91c3f97c6ed785bd65d9e1ae20d56dfe8ecbe2bcc4e7fb87abb97b4c37b"
+        },
+        "agent::src::github-tools.test::names_a_source_issue_only_for_a_pull_request_that_the_writing_job_of_this_repository_made": {
+          "file": "agent/src/github-tools.test.ts",
+          "body_hash": "418c3b0c7f2ddd1a6005342239d07680263a7829db10d4612f38612eacb42c5a"
+        },
+        "agent::src::mastra-execution.test::a_pull_request_that_the_writing_job_made_brings_its_source_issue_into_the_prompt": {
+          "file": "agent/src/mastra-execution.test.ts",
+          "body_hash": "10276b4238c92e274503f7efdb5c468c345a00c744b59d0bf11847aebc31742a"
         },
         "agent::src::mastra-execution.test::a_run_whose_earlier_comments_cannot_be_read_stops_before_the_sdk_and_says_why": {
           "file": "agent/src/mastra-execution.test.ts",
@@ -452,7 +472,7 @@
       "signatures": {
         "agent::src::conversation::loadConversation": {
           "file": "agent/src/conversation.ts",
-          "signature_hash": "129513ee71629f04bc0c8aa102efc14e3488c990c3296cd2ba3c65ffd9dbd5fb"
+          "signature_hash": "bf87e85b0d434ea98352c3ff008d6e85d2a52af5542d1d051b405df97b40d999"
         },
         "agent::src::conversation::markResult": {
           "file": "agent/src/conversation.ts",
