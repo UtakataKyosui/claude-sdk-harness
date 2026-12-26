@@ -80,10 +80,10 @@ public repository の PR は、fork から任意のコードを持ち込めま�
 
 このとき Dependabot のログには `security_update_not_possible` が出ますが、PR も失敗する check もできません。気づく手段は、リポジトリの Security タブにある Dependabot alerts だけです。リリースの前と、GitHub から警告の通知が来たときに確かめ、PR のない警告は次の手順で直します。
 
-1. 警告が出た lock のディレクトリ（`docs/site` か `.github/agent`）で `corepack pnpm install --frozen-lockfile` を実行し、`corepack pnpm audit` と `corepack pnpm why <package>` で脆弱な版とその親を調べます。`why` に出ない親もあるので、lock の `snapshots` も見ます。
+1. 警告が出た lock のディレクトリ（`docs/site` か `agent`）で `corepack pnpm install --frozen-lockfile` を実行し、`corepack pnpm audit` と `corepack pnpm why <package>` で脆弱な版とその親を調べます。`why` に出ない親もあるので、lock の `snapshots` も見ます。
 2. 親が許す範囲に修正版があれば、lock だけを更新します。`package.json` の `pnpm.overrides` に `"<package>@<脆弱な範囲>": "^<修正版>"` を一時的に書いて `corepack pnpm install --no-frozen-lockfile` を実行し、`overrides` を戻してもう一度実行します。`pnpm update --depth Infinity <package>` は無関係な依存も動かすので使いません。
 3. 範囲の外なら、親の更新を先に検討します。できなければ `pnpm.overrides` を残します。major を上げるときは、`<親>@<major>><package>` の形で親ごとに絞り、親が使う API を実際に動かして確かめます。
-4. `git diff` で、目的の package 以外が lock で変わっていないことを確かめます。pnpm 9 は `.github/agent` の lock から `libc:` の行を消すことがあるので、消えていたら戻します。
+4. `git diff` で、目的の package 以外が lock で変わっていないことを確かめます。pnpm 9 は `agent` の lock から `libc:` の行を消すことがあるので、消えていたら戻します。
 5. `corepack pnpm audit` が脆弱性なしと答えることと、CI と同じ検査が通ることを確かめます。`docs/site` では、変更前後の `dist` も `diff -r` で比べます。
 
 CI では `pnpm audit` を実行しません。新しい警告が公開されただけで、無関係な PR まで失敗するためです。
