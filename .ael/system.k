@@ -177,6 +177,9 @@ ael.Component("runner") {
         ael.Use(ref.component("types")) { purpose = "Uses the config, event and GitHub response types." }
         ael.Use(ref.component("failure")) { purpose = "Replaces SDK and dependency errors with publishable ones and reports the reason." }
     ]
+    forbids = [
+        ael.Forbid(ref.component("reviewer_eval")) { reason = "The evaluation is a development tool and must not become part of the action." }
+    ]
     preserves = [
         ref.invariant("owner_gate")
         ref.invariant("published_failure_reasons_are_safe")
@@ -185,6 +188,18 @@ ael.Component("runner") {
         ref.invariant("run_metadata_excludes_sensitive_text")
         ref.invariant("tools_fit_role_and_job_permissions")
         ref.invariant("one_claude_credential")
+    ]
+}
+
+ael.Component("reviewer_eval") {
+    title = "Reviewer evaluation"
+    statement = "Runs fixed review cases through the real runner with a fake GitHub API and scores the answers. Started by hand only, because it calls Claude. Neither the action nor CI starts it."
+    uses = [
+        ael.Use(ref.component("runner")) { purpose = "Runs the reviewer with the same prompt and tools as the action." }
+        ael.Use(ref.component("config")) { purpose = "Reports the model and effort of the run." }
+        ael.Use(ref.component("credentials")) { purpose = "Stops before the first run unless one credential is set." }
+        ael.Use(ref.component("github_api")) { purpose = "Uses the API address and the type of the replaced fetch function." }
+        ael.Use(ref.component("failure")) { purpose = "Reports failures without dependency text." }
     ]
 }
 
@@ -549,6 +564,14 @@ impl.Bind(ref.component("runner")) {
         impl.symbol("loadPinnedSkills")
         impl.symbol("redactSensitiveOutput")
         impl.symbol("writeRunArtifact")
+    ]
+}
+
+impl.Bind(ref.component("reviewer_eval")) {
+    owns = [impl.glob(".github/agent/eval/*.ts")]
+    code = [
+        impl.symbol("runCase")
+        impl.symbol("scoreAnswer")
     ]
 }
 

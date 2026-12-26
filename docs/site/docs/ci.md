@@ -7,7 +7,7 @@ description: PR と main への push で自動実行する検査、Lean を省�
 
 | job（check の名前） | 内容 | 実行する条件 |
 | --- | --- | --- |
-| `Agent tests and types` | `.github/agent` の `pnpm test` と `pnpm typecheck` | 毎回 |
+| `Agent tests and types` | `.github/agent` の `pnpm test` と `pnpm typecheck`。[reviewer の評価](evaluation.md)は、採点などのテストだけを動かす | 毎回 |
 | `Action gate` | `action.yml` を実際の runner で読み込む。comment の event ではないので、最初の確認で終わる | 毎回 |
 | `AEL specification` | `ael check --strict`。仕様の変更点を step summary に表示 | 毎回 |
 | `Documentation build` | `docs/site` の build と `blume doctor` | 毎回 |

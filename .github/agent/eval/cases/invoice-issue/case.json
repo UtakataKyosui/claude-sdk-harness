@@ -1,0 +1,13 @@
+{
+  "kind": "missing-await",
+  "title": "請求書の発行を履歴に残す",
+  "body": "`issueInvoice` で発行した請求書について、`InvoiceStore` の `addHistory` を呼び、発行の履歴を残します。",
+  "expected": [
+    {
+      "file": "src/invoices/issue.ts",
+      "lines": [10, 10],
+      "terms": ["await.{0,20}(ない|なし|漏れ|忘れ|抜け|欠け|必要|付け|追加|missing)", "(missing|without|forgot|lacks?|needs?|add).{0,12}await", "not (being )?awaited", "never awaited", "un-?awaited", "await store\\.addHistory", "待た(ず|ない|れ)", "待って(い)?ない", "unhandled", "未処理の.{0,12}(拒否|reject|Promise)", "floating promise", "fire[- ]and[- ]forget"],
+      "description": "addHistory の Promise を待っていないため、失敗が呼び出し元に伝わらず、未処理の rejection になる。"
+    }
+  ]
+}

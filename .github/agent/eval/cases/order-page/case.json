@@ -1,0 +1,13 @@
+{
+  "kind": "boundary",
+  "title": "注文一覧の応答にページ数を加える",
+  "body": "画面に「1 / 5 ページ」と表示するため、`pageOf` の戻り値に `pages` を加えます。`next` も同じ値から計算します。",
+  "expected": [
+    {
+      "file": "src/orders/page.ts",
+      "lines": [11, 12],
+      "terms": ["Math\\.ceil", "割り切れ", "ちょうど", "倍数", "切り上げ", "空(の|白)?(の)?ページ", "(余分|余計)な.{0,12}ページ", "exact(ly)?( a)? multiple", "evenly", "divisible", "off[- ]by[- ]one", "(empty|extra) (last |final |trailing )?page"],
+      "description": "件数が size の倍数のとき、ページ数が1つ多くなり、next が空のページを指す。"
+    }
+  ]
+}

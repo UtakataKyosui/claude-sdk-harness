@@ -7,8 +7,9 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "eval": "node eval/run.ts",
     "mcp:types": "node --import tsx src/generate-mcp-types.ts",
-    "test": "tsx --test src/*.test.ts",
+    "test": "tsx --test src/*.test.ts eval/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
