@@ -109,6 +109,11 @@ process crash, permission change, or concurrent action can still leave an
 unlabeled PR, so this runtime cannot guarantee every created PR is labeled.
 Use trusted repository automation or rules if that guarantee is required.
 
+The runner marks the triggering comment with reactions: `eyes` once the owner
+check has passed, `+1` after the result comment is posted, and `confused` when
+the run ends with an error. The choice lives in `TRIGGER_REACTIONS` in
+`src/mastra-runner.ts`. A reaction that fails is logged and changes nothing else.
+
 If writing the metadata artifact or step summary fails, the failure is logged
 without sensitive data and does not replace the run's own error or result.
 

@@ -13,6 +13,8 @@ const readableExtensions = new Set([
 ]);
 
 export type Fetcher = typeof fetch;
+/** Every reaction GitHub accepts; there is no check mark among them. */
+export type CommentReaction = "+1" | "-1" | "laugh" | "confused" | "heart" | "hooray" | "rocket" | "eyes";
 
 export function restrictMcpTools<T extends { name: AnyMCPToolName }>(
   tools: readonly T[],
@@ -199,6 +201,26 @@ export async function postIssueComment(
   }, fetcher);
 }
 
+/** Reactions are only a sign for the reader, so a failure is logged and never thrown. */
+export async function reactToComment(
+  token: string,
+  repository: string,
+  commentId: number,
+  reaction: CommentReaction,
+  fetcher: Fetcher = fetch
+): Promise<void> {
+  try {
+    await githubRequest(token, repository, `/issues/comments/${commentId}/reactions`, {
+      method: "POST",
+      body: JSON.stringify({ content: reaction }),
+      signal: AbortSignal.timeout(10_000)
+    }, fetcher);
+  } catch (error) {
+    const reason = error instanceof HarnessError ? error.message : "no usable response";
+    console.error(`The ${reaction} reaction could not be added (${reason}); the run result is unaffected.`);
+  }
+}
+
 export async function readRepositoryFile(
   token: string,
   repository: string,
@@ -284,7 +306,7 @@ async function githubRequest<T = unknown>(
   token: string,
   repository: string,
   path: string,
-  init: { method: string; body?: string },
+  init: { method: string; body?: string; signal?: AbortSignal },
   fetcher: Fetcher
 ): Promise<T> {
   if (!token) throw new HarnessError("GitHub token is unavailable");

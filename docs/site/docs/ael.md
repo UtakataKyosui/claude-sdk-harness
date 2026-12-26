@@ -84,6 +84,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `mcp_allowlist_matches_defined_tools` | 設定の tool 名は github MCP server の定義と一致し、role と server の両方が許可した tool だけを公開する | `config.test.ts`、`mastra-execution.test.ts`、`github-tools.test.ts` |
 | `pinned_repo_owned_skills` | skill は `.github/agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
 | `contents_permission_by_role` | `contents` は reviewer が `read`、他の4 role が `write`。3 permission だけを宣言する | `workflows.test.ts` |
+| `trigger_marks_never_decide_the_run` | 起動した comment へのリアクションは owner の条件を通った後だけに付け、付けられなくても run の結果とエラーを変えない | `mastra-execution.test.ts` |
 | `ci_is_unprivileged` | agent を動かさない workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
 | `issue_label_confirmed` | issue の create request に label を含め、応答で確認する | `github-tools.test.ts` |
 | `pr_label_failure_reported` | PR の label 付与に失敗したら close を試み、失敗を必ず返す（atomic ではない） | `github-tools.test.ts` |
@@ -100,9 +101,9 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
-ael check: 30 entities | 0 active changes | 0 errors, 0 warnings
-coverage:  40/40 public TypeScript symbols covered by component ownership or explicit anchors (100%)
-verified by: 41/41 anchors resolved (not executed; run your test suite)
+ael check: 31 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  42/42 public TypeScript symbols covered by component ownership or explicit anchors (100%)
+verified by: 45/45 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと

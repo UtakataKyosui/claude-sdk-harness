@@ -10,7 +10,9 @@ import { claudeFailure, describeFailure, HarnessError, reportFailure, safeError 
 import {
   createGitHubTools,
   postIssueComment,
+  reactToComment,
   restrictMcpTools,
+  type CommentReaction,
   type Fetcher
 } from "./github-tools.js";
 import { parseCommand } from "./protocol.js";
@@ -25,6 +27,12 @@ import type {
 
 export const SKILLS_DIRECTORY = ".github/agent/skills";
 export const MCP_SERVER_NAME = "github";
+/** Reactions on the comment that triggered the run. */
+export const TRIGGER_REACTIONS = {
+  started: "eyes",
+  completed: "+1",
+  failed: "confused"
+} as const satisfies Record<string, CommentReaction>;
 
 interface RunnerEnvironment extends NodeJS.ProcessEnv {
   AGENT_ROLE?: string;
@@ -43,29 +51,53 @@ export async function runHarness(
   fetcher: Fetcher = fetch,
   queryAgent: typeof query = query
 ): Promise<{ commentUrl: string; artifactPath: string }> {
-  const root = repositoryRoot(undefined, env.GITHUB_WORKSPACE);
   const eventPath = env.GITHUB_EVENT_PATH;
   const repository = env.GITHUB_REPOSITORY;
   const owner = env.GITHUB_REPOSITORY_OWNER;
   const token = env.GITHUB_TOKEN;
-  const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN;
-  const roleName = env.AGENT_ROLE;
-  if (!eventPath || !repository || !owner || !token || !oauthToken || !roleName) {
-    const missing = Object.entries({
-      GITHUB_EVENT_PATH: eventPath,
-      GITHUB_REPOSITORY: repository,
-      GITHUB_REPOSITORY_OWNER: owner,
-      GITHUB_TOKEN: token,
-      CLAUDE_CODE_OAUTH_TOKEN: oauthToken,
-      AGENT_ROLE: roleName
-    }).filter(([, value]) => !value).map(([name]) => name);
-    throw new HarnessError(`Required runner environment is missing: ${missing.join(", ")}`);
-  }
+  if (!eventPath || !repository || !owner || !token) throw missingEnvironment(env);
 
   const event = await readEvent(eventPath);
   if (!isAuthorizedIssueComment(event, repository, owner)) {
     throw new HarnessError("Only an owner-authored issue comment can run this agent");
   }
+  // The gate has passed, so a reaction can only land on the owner's own comment.
+  const react = (reaction: CommentReaction) =>
+    reactToComment(token, repository, event.comment.id, reaction, fetcher);
+  await react(TRIGGER_REACTIONS.started);
+  try {
+    const result = await runAuthorizedComment(env, { event, repository, owner, token }, fetcher, queryAgent);
+    await react(TRIGGER_REACTIONS.completed);
+    return result;
+  } catch (error) {
+    await react(TRIGGER_REACTIONS.failed);
+    throw error;
+  }
+}
+
+function missingEnvironment(env: RunnerEnvironment): HarnessError {
+  const missing = [
+    "GITHUB_EVENT_PATH",
+    "GITHUB_REPOSITORY",
+    "GITHUB_REPOSITORY_OWNER",
+    "GITHUB_TOKEN",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "AGENT_ROLE"
+  ].filter((name) => !env[name]);
+  return new HarnessError(`Required runner environment is missing: ${missing.join(", ")}`);
+}
+
+async function runAuthorizedComment(
+  env: RunnerEnvironment,
+  trigger: { event: IssueCommentEvent; repository: string; owner: string; token: string },
+  fetcher: Fetcher,
+  queryAgent: typeof query
+): Promise<{ commentUrl: string; artifactPath: string }> {
+  const { event, repository, owner, token } = trigger;
+  const root = repositoryRoot(undefined, env.GITHUB_WORKSPACE);
+  const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN;
+  const roleName = env.AGENT_ROLE;
+  if (!oauthToken || !roleName) throw missingEnvironment(env);
   const config = await loadConfig(root);
   validateConfig(config);
   const role = config.roles[roleName];

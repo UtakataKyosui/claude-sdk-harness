@@ -38,7 +38,7 @@ ael.Component("failure") {
 
 ael.Component("github_tools") {
     title = "GitHub MCP tools"
-    statement = "The GitHub API tools offered to the agent (file read, code search, issue and pull request creation, PR change read), the Agent Generated label handling, and the role and server allowlist filter."
+    statement = "The GitHub API tools offered to the agent (file read, code search, issue and pull request creation, PR change read), the Agent Generated label handling, the comment and reaction calls of the runner, and the role and server allowlist filter."
     uses = [
         ael.Use(ref.component("types")) { purpose = "Uses the tool name and MCP policy types." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
@@ -53,6 +53,7 @@ ael.Component("github_tools") {
         ref.invariant("mcp_allowlist_matches_defined_tools")
         ref.invariant("issue_label_confirmed")
         ref.invariant("pr_label_failure_reported")
+        ref.invariant("trigger_marks_never_decide_the_run")
     ]
 }
 
@@ -116,12 +117,12 @@ ael.Component("dispatcher") {
 
 ael.Component("runner") {
     title = "Runner"
-    statement = "Re-verifies the event, loads the pinned skills, exposes the allowed GitHub tools to the Claude Agent SDK through a Mastra workflow, posts the result comment, and writes sanitized run metadata."
+    statement = "Re-verifies the event, loads the pinned skills, exposes the allowed GitHub tools to the Claude Agent SDK through a Mastra workflow, marks the triggering comment, posts the result comment, and writes sanitized run metadata."
     uses = [
         ael.Use(ref.component("dispatcher")) { purpose = "Reuses isAuthorizedIssueComment and resolveSelections for its re-check." }
         ael.Use(ref.component("protocol")) { purpose = "Re-parses the command from the fetched comment." }
         ael.Use(ref.component("config")) { purpose = "Loads and validates the configuration." }
-        ael.Use(ref.component("github_tools")) { purpose = "Builds the MCP tools and posts the result comment." }
+        ael.Use(ref.component("github_tools")) { purpose = "Builds the MCP tools, posts the result comment and marks the triggering comment." }
         ael.Use(ref.component("types")) { purpose = "Uses the config, event and GitHub response types." }
         ael.Use(ref.component("failure")) { purpose = "Replaces SDK and dependency errors with publishable ones and reports the reason." }
     ]
@@ -131,6 +132,7 @@ ael.Component("runner") {
         ref.invariant("pinned_repo_owned_skills")
         ref.invariant("mcp_allowlist_matches_defined_tools")
         ref.invariant("run_metadata_excludes_sensitive_text")
+        ref.invariant("trigger_marks_never_decide_the_run")
     ]
 }
 
@@ -247,6 +249,13 @@ ael.Invariant("contents_permission_by_role") {
     title = "Contents permission by role"
     statement = "Each role workflow declares exactly contents, issues and pull-requests permissions. contents is read for the reviewer role and write for the other four roles, and every role covers the permissions its configured tools need."
     scope = [ref.component("workflows")]
+}
+
+ael.Invariant("trigger_marks_never_decide_the_run") {
+    category = "consistency"
+    title = "Trigger comment marks"
+    statement = "The runner reacts to the triggering comment only after the owner gate has passed: eyes when it starts, +1 after the result comment is posted, confused when the run ends with an error. A reaction that GitHub refuses or does not answer is logged and changes neither the result nor the reported error."
+    scope = [ref.component("runner"), ref.component("github_tools")]
 }
 
 ael.Invariant("ci_is_unprivileged") {
@@ -501,6 +510,15 @@ impl.Bind(ref.invariant("contents_permission_by_role")) {
     verified_by = [
         impl.symbol("role_workflow_permissions_cover_the_configured_tools_and_pin_contents_access")
         impl.symbol("configured_roles_role_workflows_and_dispatcher_jobs_are_the_same_five_roles")
+    ]
+}
+
+impl.Bind(ref.invariant("trigger_marks_never_decide_the_run")) {
+    verified_by = [
+        impl.symbol("the_trigger_comment_is_marked_when_the_run_starts_and_after_the_result_is_posted")
+        impl.symbol("a_failed_run_or_a_failed_result_comment_marks_the_trigger_comment_as_failed")
+        impl.symbol("a_comment_that_does_not_pass_the_owner_gate_gets_no_reaction")
+        impl.symbol("a_failing_reaction_changes_neither_the_result_nor_the_reported_error")
     ]
 }
 
