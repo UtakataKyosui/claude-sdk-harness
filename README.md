@@ -12,17 +12,19 @@ GitHub の issue や PR に comment すると、指定した役割の Claude が
 @claude --role reviewer このissueの内容を1行でまとめて。
 ```
 
-`v1` はまだ公開していません。ワークフロー全体と必要な権限は[導入と配布](docs/site/docs/distribution.md)にあります。このリポジトリは、Claude Agent SDK を使ったハーネスの設計と運用のドキュメントも含みます。実装済みの機能と今後の設計案は区別して書いています。
+ワークフロー全体と必要な権限は[導入と配布](docs/site/docs/distribution.md)にあります。このリポジトリは、Claude Agent SDK を使ったハーネスの設計と運用のドキュメントも含みます。実装済みの機能と今後の設計案は区別して書いています。
 
 ## 未検証のこと
 
-テスト、型チェック、仕様の検査は通っていますが、実際の GitHub Actions では次の点をまだ確かめていません。
+2026年12月26日に、このリポジトリの issue への comment で、起動から結果の投稿、👀 と 👍 の印、実行記録の保存まで動くことを確かめました。使ったのは `reviewer` とサブスクリプションの token です。次の点は、実際の GitHub Actions でまだ確かめていません。
 
-- **起動から完了まで:** 依存パッケージの導入、Claude の実行、結果の投稿、👀・👍・😕 の印、ログの保存。実際の Actions で確かめたのは、Action が読み込まれ、対象外の event で終わるところまでです。
-- **ほかのリポジトリからの呼び出し:** `uses: UtakataKyosui/claude-sdk-harness@<commit SHA>` での実行。
-- **権限の判定:** 許可されていない権限を見分けることは確かめました。許可されている権限を正しく見分けることは確かめていません。判定が外れると、`issues: write` を許可していても 😕 が付いて止まるか、使えるはずの道具が減ります。
+- **ほかのリポジトリからの呼び出し:** `uses: UtakataKyosui/claude-sdk-harness@v1` での実行。
 - **API キーでの実行:** `anthropic_api_key` を渡した場合の動作。
-- **PR への comment で `pull-requests: write` だけを許可した場合:** 結果を投稿できるかどうか。手順どおりに `issues: write` を許可してください。
+- **PR への comment:** 変更内容の読み取りと、結果の投稿。`pull-requests: write` だけでも投稿できるかは分からないので、手順どおりに `issues: write` を許可してください。
+- **道具を使う依頼:** ファイルの読み取り、コード検索、issue や PR の作成。確かめた実行は、issue の要約だけでした。
+- **`reviewer` 以外の役割:** `pull-requests: write` の権限の判定も含みます。判定が外れると、PR を作る道具が使えません。
+- **権限が足りないときの動作:** 使えない道具の案内と、`issues: write` がない場合に Claude を呼ばずに止まること。
+- **失敗したときの 😕:** 印を付ける処理はテストだけで確かめています。
 - **所有者以外による再実行の拒否:** 別のアカウントでの再実行。
 
 うまく動かないときは、[Issue](https://github.com/UtakataKyosui/claude-sdk-harness/issues/new) で知らせてください。Actions のログのエラー、ワークフローの `permissions:` と `with:`、使った comment があると原因を調べやすくなります。token や API キーの値は書かないでください。

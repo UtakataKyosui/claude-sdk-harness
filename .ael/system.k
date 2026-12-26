@@ -396,7 +396,7 @@ ael.Assumption("github_marks_app_comments") {
 
 ael.Assumption("github_checks_permission_before_content") {
     title = "GitHub checks the permission before the content"
-    statement = "GitHub answers a write that the token may not make with 403 or 404 even when the body is invalid, and a write that it may make with 422 when the body is empty. The 403 was observed on 2026-12-26 in GitHub Actions; the 422 is documented behaviour that is still to be confirmed with a job token."
+    statement = "GitHub answers a write that the token may not make with 403 or 404 even when the body is invalid, and a write that it may make with 422 when the body is empty. Both were observed on 2026-12-26 in GitHub Actions, the 422 for issues: write only; for pull-requests: write it is still to be confirmed with a job token."
     if_broken = "If an invalid body were answered with 422 regardless of the permission, tools would be offered that then fail. If a permitted write were answered differently, tools would be missing or the run would stop."
 }
 
