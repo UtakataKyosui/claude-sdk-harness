@@ -3,7 +3,6 @@ import test from "node:test";
 import { DEFAULT_CONFIG } from "./default-config.ts";
 import { dispatch, isAuthorizedIssueComment, resolveSelections } from "./dispatch.ts";
 import { parseCommand, repositoryIdentity } from "./protocol.ts";
-import { repositoryRoot } from "./config.ts";
 import { supportedRoles } from "./types.ts";
 
 test("parses a role command and preserves its instruction as data", () => {
@@ -100,8 +99,7 @@ test("dispatcher writes only the resolved role to GITHUB_OUTPUT", async () => {
     GITHUB_REPOSITORY: "owner/project",
     GITHUB_REPOSITORY_OWNER: "owner",
     GITHUB_TRIGGERING_ACTOR: "owner",
-    GITHUB_EVENT_NAME: "issue_comment",
-    GITHUB_WORKSPACE: repositoryRoot()
+    GITHUB_EVENT_NAME: "issue_comment"
   }, async () => JSON.stringify(event), async (_path, value) => { outputs.push(value); });
 
   assert.equal(selected, "reviewer");
@@ -140,7 +138,6 @@ async function runDispatch(
     GITHUB_REPOSITORY_OWNER: "owner",
     GITHUB_TRIGGERING_ACTOR: "owner",
     GITHUB_EVENT_NAME: "issue_comment",
-    GITHUB_WORKSPACE: repositoryRoot(),
     ...overrides
   }, async () => JSON.stringify(event), async (_path, value) => { outputs.push(value); });
   return { selected, outputs };
@@ -229,8 +226,7 @@ test("unknown stack or MCP selections fail the dispatcher without any output", a
       GITHUB_REPOSITORY: "owner/project",
       GITHUB_REPOSITORY_OWNER: "owner",
       GITHUB_TRIGGERING_ACTOR: "owner",
-      GITHUB_EVENT_NAME: "issue_comment",
-      GITHUB_WORKSPACE: repositoryRoot()
+      GITHUB_EVENT_NAME: "issue_comment"
     }, async () => JSON.stringify(event), async (_path, value) => { outputs.push(value); }), selection);
     assert.deepEqual(outputs, [], selection);
   }

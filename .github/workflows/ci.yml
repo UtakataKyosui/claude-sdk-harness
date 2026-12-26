@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 
-# The privileged workflows restore the pnpm cache of the default branch. CI never writes one.
+# CI neither restores nor saves an Actions cache, so it cannot leave one for a privileged workflow.
 cache-mode: none
 
 concurrency:
@@ -47,6 +47,15 @@ jobs:
 
       - name: Check types
         run: pnpm --dir .github/agent typecheck
+
+  # Loads action.yml on a real runner. The event is not a comment, so the gate ends the action.
+  action:
+    name: Action gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run the action
+        uses: $/
 
   spec:
     name: AEL specification

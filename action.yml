@@ -1,0 +1,81 @@
+name: Claude SDK harness
+description: Runs a Claude agent in the role that the repository owner names in an issue or pull request comment.
+author: UtakataKyosui
+
+inputs:
+  claude_code_oauth_token:
+    description: Claude subscription token, from a repository secret.
+    required: false
+  github_token:
+    description: Token for the GitHub API. Its permissions are the ones the calling job grants.
+    required: false
+    default: ${{ github.token }}
+  roles:
+    description: Comma-separated roles this job may run. Defaults to all five. A comment for another role is skipped.
+    required: false
+  model:
+    description: Model for every role. Defaults to the model bundled with the harness.
+    required: false
+  effort:
+    description: Effort for every role (low, medium, high, xhigh or max). Defaults to the bundled effort.
+    required: false
+
+# Actions are pinned by commit here: actions.lock covers only workflows of this repository, not callers.
+# The code runs from the action's own directory. Nothing in the caller's workspace is read.
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24.11.1
+        package-manager-cache: false
+
+    # Decides whether this run may start at all; the `if` in the calling workflow only saves a job.
+    - name: Check the comment
+      id: gate
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        HARNESS_ROLES: ${{ inputs.roles }}
+        HARNESS_MODEL: ${{ inputs.model }}
+        HARNESS_EFFORT: ${{ inputs.effort }}
+      run: node "$GITHUB_ACTION_PATH/.github/agent/dispatch.ts"
+
+    - name: Install the agent
+      if: steps.gate.outputs.role != ''
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH/.github/agent"
+        corepack pnpm install --frozen-lockfile --prod --ignore-scripts
+
+    - name: Run the agent
+      id: run
+      if: steps.gate.outputs.role != ''
+      shell: bash
+      env:
+        AGENT_ROLE: ${{ steps.gate.outputs.role }}
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude_code_oauth_token }}
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        HARNESS_ROLES: ${{ inputs.roles }}
+        HARNESS_MODEL: ${{ inputs.model }}
+        HARNESS_EFFORT: ${{ inputs.effort }}
+        HARNESS_ARTIFACT_DIRECTORY: ${{ runner.temp }}/claude-sdk-harness
+      run: node "$GITHUB_ACTION_PATH/.github/agent/mastra-runner.ts"
+
+    # always() also covers a failed install and a cancelled run.
+    - name: Mark the comment
+      if: always() && steps.gate.outputs.role != ''
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        HARNESS_RUN_OUTCOME: ${{ steps.run.outcome }}
+      run: node "$GITHUB_ACTION_PATH/.github/agent/finish.ts"
+
+    - name: Upload run metadata
+      if: always() && steps.gate.outputs.role != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: claude-${{ steps.gate.outputs.role }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/claude-sdk-harness/
+        if-no-files-found: warn

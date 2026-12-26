@@ -1,25 +1,17 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
-import { existsSync } from "node:fs";
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { format } from "node:util";
 import type { query } from "@anthropic-ai/claude-agent-sdk";
-import { loadConfig, repositoryRoot } from "./config.ts";
+import { loadConfig } from "./config.ts";
 import { DEFAULT_CONFIG } from "./default-config.ts";
 import { createGitHubTools } from "./github-tools.ts";
 import { reportFailure } from "./failure.ts";
 import { runHarness } from "./mastra-runner.ts";
-import { supportedRoles, type HarnessConfig } from "./types.ts";
+import { githubToolNames, supportedRoles, type HarnessConfig } from "./types.ts";
 
-const sourceRoot = repositoryRoot();
-// A `.github`-only distribution has no root agent.config.ts and uses the bundled default.
-const rootConfigPath = resolve(sourceRoot, "agent.config.ts");
-const sourceConfig = existsSync(rootConfigPath)
-  ? `export { default } from ${JSON.stringify(pathToFileURL(rootConfigPath).href)};`
-  : `export { DEFAULT_CONFIG as default } from ${JSON.stringify(new URL("./default-config.ts", import.meta.url).href)};`;
 const OWNER_REPOSITORY = "owner/repo";
 const ISSUE_NUMBER = 7;
 const COMMENT_ID = 11;
@@ -27,15 +19,10 @@ const COMMENT_ID = 11;
 type QueryParams = Parameters<typeof query>[0];
 type QueryOptions = NonNullable<QueryParams["options"]>;
 
-async function makeWorkspace(
-  t: TestContext,
-  configSource = sourceConfig
-): Promise<string> {
+/** A directory for the event and the output of one test. The harness itself runs from this repository. */
+async function makeWorkspace(t: TestContext): Promise<string> {
   const workspace = await mkdtemp(join(tmpdir(), "harness-workspace-"));
   t.after(() => rm(workspace, { recursive: true, force: true }));
-  await mkdir(join(workspace, ".github/agent"), { recursive: true });
-  await cp(resolve(sourceRoot, ".github/agent/skills"), join(workspace, ".github/agent/skills"), { recursive: true });
-  await writeFile(join(workspace, "agent.config.ts"), configSource);
   return workspace;
 }
 
@@ -66,7 +53,7 @@ function runnerEnv(workspace: string, eventPath: string, role: string, extra: Re
     GITHUB_RUN_ID: "424242",
     GITHUB_TOKEN: "github-test-secret",
     GITHUB_TRIGGERING_ACTOR: "owner",
-    GITHUB_WORKSPACE: workspace,
+    HARNESS_ARTIFACT_DIRECTORY: join(workspace, "artifacts"),
     ...extra
   };
 }
@@ -77,11 +64,8 @@ function fakeGitHub(options: {
   postStatus?: number;
   commentAuthor?: string;
   commentApp?: unknown;
-  reactionStatus?: number | "unreachable";
 }) {
   const posted: string[] = [];
-  // Every write in order, so that a test can tell whether a reaction came after the result comment.
-  const writes: string[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const base = `https://api.github.com/repos/${OWNER_REPOSITORY}`;
@@ -106,17 +90,11 @@ function fakeGitHub(options: {
     }
     if (url === `${base}/issues/${ISSUE_NUMBER}/comments` && init?.method === "POST") {
       posted.push(JSON.parse(String(init.body)).body);
-      writes.push("comment");
       return json(options.postStatus ?? 201, { html_url: `https://github.com/${OWNER_REPOSITORY}/issues/${ISSUE_NUMBER}#issuecomment-99` });
-    }
-    if (url === `${base}/issues/comments/${COMMENT_ID}/reactions` && init?.method === "POST") {
-      writes.push(JSON.parse(String(init.body)).content);
-      if (options.reactionStatus === "unreachable") throw new TypeError("fetch failed: private-network-detail");
-      return json(options.reactionStatus ?? 201, { id: 1 });
     }
     throw new Error(`Unexpected network request: ${url}`);
   }) as typeof fetch;
-  return { fetcher, posted, writes };
+  return { fetcher, posted };
 }
 
 function fakeQuery(behavior: "success" | "throw" = "success") {
@@ -150,8 +128,8 @@ test("skill and MCP configuration reach the Claude SDK call through the Mastra w
   const config = {
     ...DEFAULT_CONFIG,
     skills: {
-      ...DEFAULT_CONFIG.skills,
-      extra: ["local-extra"]
+      pstack: ["principle-prove-it-works"],
+      extra: ["principle-minimize-reader-load"]
     },
     roles: {
       ...DEFAULT_CONFIG.roles,
@@ -164,15 +142,18 @@ test("skill and MCP configuration reach the Claude SDK call through the Mastra w
       }
     }
   };
-  const workspace = await makeWorkspace(t, `export default ${JSON.stringify(config)};`);
-  await mkdir(join(workspace, ".github/agent/skills/local-extra"));
-  await writeFile(join(workspace, ".github/agent/skills/local-extra/SKILL.md"), "# Local Extra Skill\n");
+  const workspace = await makeWorkspace(t);
   const commentBody = "@claude --role reviewer --stack extra --mcp github check it";
   const eventPath = await writeEvent(workspace, commentBody);
   const github = fakeGitHub({ commentBody, pullRequest: false });
   const model = fakeQuery();
 
-  const result = await runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, model.queryAgent);
+  const result = await runHarness(
+    runnerEnv(workspace, eventPath, "reviewer"),
+    github.fetcher,
+    model.queryAgent,
+    { config: config as HarnessConfig }
+  );
 
   assert.equal(model.calls.length, 1);
   const options = model.calls[0].options as QueryOptions;
@@ -186,15 +167,14 @@ test("skill and MCP configuration reach the Claude SDK call through the Mastra w
 
   const systemPrompt = (options.systemPrompt as string[]).join("\n");
   assert.match(systemPrompt, /Configured reviewer instructions\./);
-  assert.match(systemPrompt, /# Minimize Reader Load/);
-  assert.match(systemPrompt, /# Prove It Works/);
-  assert.match(systemPrompt, /# Local Extra Skill/);
+  // The required profile comes first, then the skills selected with --stack.
+  assert.match(systemPrompt, /# Prove It Works[\s\S]*# Minimize Reader Load/);
 
   assert.equal(typeof model.calls[0].prompt, "string");
   assert.match(model.calls[0].prompt as string, /check it/);
   assert.deepEqual(github.posted, ["## Claude reviewer\n\nagent answer"]);
   assert.match(result.commentUrl, /issuecomment-99$/);
-  const artifact = JSON.parse(await readFile(join(workspace, result.artifactPath), "utf8"));
+  const artifact = JSON.parse(await readFile(result.artifactPath, "utf8"));
   assert.equal(artifact.status, "completed");
   assert.equal(artifact.stack, "extra");
 });
@@ -248,76 +228,19 @@ test("a comment posted through a GitHub App, or not confirmed otherwise, never r
   }
 });
 
-test("a missing credential is reported by name and only marked on the trigger comment", async (t) => {
+test("a missing credential is reported by name and before any request", async (t) => {
   const workspace = await makeWorkspace(t);
-  const commentBody = "@claude --role reviewer review";
-  const eventPath = await writeEvent(workspace, commentBody);
-  const github = fakeGitHub({ commentBody, pullRequest: false });
+  const eventPath = await writeEvent(workspace, "@claude --role reviewer review");
   const model = fakeQuery();
   await assert.rejects(
     runHarness(
       runnerEnv(workspace, eventPath, "reviewer", { CLAUDE_CODE_OAUTH_TOKEN: "" }),
-      github.fetcher,
+      (async () => { throw new Error("no request expected"); }) as typeof fetch,
       model.queryAgent
     ),
     { message: "Required runner environment is missing: CLAUDE_CODE_OAUTH_TOKEN" }
   );
   assert.equal(model.calls.length, 0);
-  assert.deepEqual(github.writes, ["eyes", "confused"]);
-});
-
-test("the trigger comment is marked when the run starts and after the result is posted", async (t) => {
-  const workspace = await makeWorkspace(t);
-  const commentBody = "@claude --role reviewer review";
-  const eventPath = await writeEvent(workspace, commentBody);
-  for (const pullRequest of [false, true]) {
-    const github = fakeGitHub({ commentBody, pullRequest });
-    let writesBeforeModel: string[] = [];
-    const queryAgent = ((params: QueryParams) => {
-      writesBeforeModel = [...github.writes];
-      return fakeQuery().queryAgent(params);
-    }) as unknown as typeof query;
-    await runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, queryAgent);
-    assert.deepEqual(writesBeforeModel, ["eyes"]);
-    assert.deepEqual(github.writes, ["eyes", "comment", "+1"]);
-  }
-});
-
-test("a failed run or a failed result comment marks the trigger comment as failed", async (t) => {
-  const workspace = await makeWorkspace(t);
-  const commentBody = "@claude --role reviewer review";
-  const eventPath = await writeEvent(workspace, commentBody);
-
-  const failedModel = fakeGitHub({ commentBody, pullRequest: false });
-  await assert.rejects(
-    runHarness(runnerEnv(workspace, eventPath, "reviewer"), failedModel.fetcher, fakeQuery("throw").queryAgent)
-  );
-  assert.deepEqual(failedModel.writes, ["eyes", "confused"]);
-
-  const failedPost = fakeGitHub({ commentBody, pullRequest: false, postStatus: 500 });
-  await assert.rejects(
-    runHarness(runnerEnv(workspace, eventPath, "reviewer"), failedPost.fetcher, fakeQuery().queryAgent)
-  );
-  assert.deepEqual(failedPost.writes, ["eyes", "comment", "confused"]);
-});
-
-test("a comment that does not pass the owner gate gets no reaction", async (t) => {
-  const workspace = await makeWorkspace(t);
-  const commentBody = "@claude --role reviewer review";
-  const eventPath = await writeEvent(workspace, commentBody);
-  const event = JSON.parse(await readFile(eventPath, "utf8"));
-  for (const comment of [
-    { ...event.comment, user: { login: "someone-else" } },
-    { ...event.comment, performed_via_github_app: { id: 1 } }
-  ]) {
-    await writeFile(eventPath, JSON.stringify({ ...event, comment }));
-    const github = fakeGitHub({ commentBody, pullRequest: false });
-    await assert.rejects(
-      runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, fakeQuery().queryAgent),
-      /Only an owner-authored issue comment/
-    );
-    assert.deepEqual(github.writes, []);
-  }
 });
 
 test("a run that someone other than the owner re-ran stops before any request", async (t) => {
@@ -340,37 +263,8 @@ test("a run that someone other than the owner re-ran stops before any request", 
       reason
     );
     assert.equal(model.calls.length, 0);
-    assert.deepEqual(github.writes, []);
+    assert.deepEqual(github.posted, []);
   }
-});
-
-test("a failing reaction changes neither the result nor the reported error", async (t) => {
-  const workspace = await makeWorkspace(t);
-  const commentBody = "@claude --role reviewer review";
-  const eventPath = await writeEvent(workspace, commentBody);
-  const logged = t.mock.method(console, "error", () => undefined);
-  for (const reactionStatus of [403, "unreachable"] as const) {
-    const github = fakeGitHub({ commentBody, pullRequest: false, reactionStatus });
-    const result = await runHarness(
-      runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, fakeQuery().queryAgent
-    );
-    assert.match(result.commentUrl, /issuecomment-99$/);
-
-    await assert.rejects(
-      runHarness(
-        runnerEnv(workspace, eventPath, "reviewer"),
-        fakeGitHub({ commentBody, pullRequest: false, reactionStatus, postStatus: 500 }).fetcher,
-        fakeQuery().queryAgent
-      ),
-      { message: "GitHub API request failed (500)" }
-    );
-  }
-  const messages = logged.mock.calls.map(({ arguments: args }) => String(args[0]));
-  assert.ok(messages.includes(
-    "The eyes reaction could not be added (GitHub API request failed (403)); the run result is unaffected."
-  ));
-  assert.ok(messages.includes("The eyes reaction could not be added (no usable response); the run result is unaffected."));
-  assert.doesNotMatch(messages.join("\n"), /private-network-detail/);
 });
 
 test("a rejected credential fails the run, posts nothing, and leaks nothing to the log or summary", async (t) => {
@@ -405,10 +299,11 @@ test("a rejected credential fails the run, posts nothing, and leaks nothing to t
   assert.doesNotMatch(logged.join("\n") + summaryText, /raw-api-detail|private-instruction|test-secret/);
 });
 
-test("agent.config.ts MCP allowlist equals the tools defined by the github MCP server", async () => {
-  const config = await loadConfig(sourceRoot);
+test("the MCP allowlist and the tool vocabulary equal the tools defined by the github MCP server", () => {
+  const config = loadConfig({});
   const defined = createGitHubTools("", "").map(({ name }) => name).sort();
   assert.deepEqual([...config.mcps.github.allowed_tools].sort(), defined);
+  assert.deepEqual([...githubToolNames].sort(), defined);
   assert.equal(config.mcps.github.deny_tools, undefined);
   for (const role of supportedRoles) {
     for (const name of config.roles[role].tools) {
@@ -419,9 +314,9 @@ test("agent.config.ts MCP allowlist equals the tools defined by the github MCP s
 
 for (const role of supportedRoles) {
   for (const pullRequest of [false, true]) {
-    test(`tools exposed at runtime match agent.config.ts for ${role} on ${pullRequest ? "a pull request" : "an issue"}`, async (t) => {
+    test(`tools exposed at runtime match the configuration for ${role} on ${pullRequest ? "a pull request" : "an issue"}`, async (t) => {
       const workspace = await makeWorkspace(t);
-      const config = await loadConfig(workspace);
+      const config = loadConfig({});
       const commentBody = `@claude --role ${role} do the work`;
       const eventPath = await writeEvent(workspace, commentBody);
       const github = fakeGitHub({ commentBody, pullRequest });
@@ -443,7 +338,7 @@ test("a failing artifact or summary write does not replace the primary error", a
   const commentBody = "@claude --role reviewer review";
   const eventPath = await writeEvent(workspace, commentBody);
   // A regular file where the artifact directory belongs, and a directory as the summary file.
-  await writeFile(join(workspace, ".github/agent/artifacts"), "blocked");
+  await writeFile(join(workspace, "artifacts"), "blocked");
   const logged = t.mock.method(console, "error", () => undefined);
 
   const github = fakeGitHub({ commentBody, pullRequest: false, postStatus: 500 });
@@ -465,7 +360,7 @@ test("a failing model run keeps its own error when metadata cannot be written", 
   const workspace = await makeWorkspace(t);
   const commentBody = "@claude --role reviewer review";
   const eventPath = await writeEvent(workspace, commentBody);
-  await writeFile(join(workspace, ".github/agent/artifacts"), "blocked");
+  await writeFile(join(workspace, "artifacts"), "blocked");
   t.mock.method(console, "error", () => undefined);
   const github = fakeGitHub({ commentBody, pullRequest: false });
 
@@ -484,7 +379,7 @@ test("a successful run still returns when the metadata artifact cannot be writte
   const workspace = await makeWorkspace(t);
   const commentBody = "@claude --role reviewer review";
   const eventPath = await writeEvent(workspace, commentBody);
-  await writeFile(join(workspace, ".github/agent/artifacts"), "blocked");
+  await writeFile(join(workspace, "artifacts"), "blocked");
   t.mock.method(console, "error", () => undefined);
   const github = fakeGitHub({ commentBody, pullRequest: false });
 

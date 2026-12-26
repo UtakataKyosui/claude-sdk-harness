@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cp, mkdir, mkdtemp, readdir, rm, symlink, unlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { format } from "node:util";
@@ -85,7 +85,7 @@ test("a published failure reason is one annotation line and hides unknown errors
 
 test("always loads the pinned local pstack skill", async () => {
   const root = repositoryRoot();
-  const config = await loadConfig(root);
+  const config = loadConfig({});
   const skill = await loadPinnedSkills(root, config, "pstack");
   assert.match(skill, /# Minimize Reader Load/);
   assert.match(skill, /# Prove It Works/);
@@ -99,13 +99,14 @@ test("redacts exact runtime secrets and known token formats", () => {
   assert.equal(safe, "[REDACTED] [REDACTED]");
 });
 
-test("metadata artifacts contain no prompts or model output", async () => {
-  const root = repositoryRoot();
-  const env = {
+test("metadata artifacts contain no prompts or model output", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "harness-artifacts-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const artifact = await writeRunArtifact(repositoryRoot(), {
     GITHUB_RUN_ID: "999999999999999",
-    GITHUB_RUN_ATTEMPT: "9"
-  };
-  const artifact = await writeRunArtifact(root, env, {
+    GITHUB_RUN_ATTEMPT: "9",
+    HARNESS_ARTIFACT_DIRECTORY: directory
+  }, {
     role: "reviewer",
     repository: "owner/repo",
     issueNumber: 8,
@@ -117,15 +118,10 @@ test("metadata artifacts contain no prompts or model output", async () => {
     outputLength: 25,
     commentUrl: "https://github.com/owner/repo/issues/8#issuecomment-1"
   });
-  assert.equal(artifact, ".github/agent/artifacts/run-999999999999999-9.json");
-  const path = resolve(root, artifact);
-  try {
-    const contents = await (await import("node:fs/promises")).readFile(path, "utf8");
-    assert.match(contents, /"status": "completed"/);
-    assert.doesNotMatch(contents, /GITHUB_TOKEN|instruction|model_output/);
-  } finally {
-    await unlink(path);
-  }
+  assert.equal(artifact, join(directory, "run-999999999999999-9.json"));
+  const contents = await readFile(artifact, "utf8");
+  assert.match(contents, /"status": "completed"/);
+  assert.doesNotMatch(contents, /GITHUB_TOKEN|instruction|model_output/);
 });
 
 async function skillWorkspace(t: import("node:test").TestContext): Promise<string> {
@@ -142,7 +138,7 @@ function configWithSkills(skills: HarnessConfig["skills"]): HarnessConfig {
 
 test("the skills directory contains exactly the configured skills and their license", async () => {
   const root = repositoryRoot();
-  const config = await loadConfig(root);
+  const config = loadConfig({});
   const configured = [...new Set(Object.values(config.skills).flat())];
   const entries = await readdir(resolve(root, ".github/agent/skills"));
   assert.deepEqual(entries.sort(), [...configured, "LICENSE-pstack"].sort());
