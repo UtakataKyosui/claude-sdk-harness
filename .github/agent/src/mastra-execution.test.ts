@@ -76,8 +76,11 @@ function fakeGitHub(options: {
   postStatus?: number;
   commentAuthor?: string;
   commentApp?: unknown;
+  reactionStatus?: number | "unreachable";
 }) {
   const posted: string[] = [];
+  // Every write in order, so that a test can tell whether a reaction came after the result comment.
+  const writes: string[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const base = `https://api.github.com/repos/${OWNER_REPOSITORY}`;
@@ -102,11 +105,17 @@ function fakeGitHub(options: {
     }
     if (url === `${base}/issues/${ISSUE_NUMBER}/comments` && init?.method === "POST") {
       posted.push(JSON.parse(String(init.body)).body);
+      writes.push("comment");
       return json(options.postStatus ?? 201, { html_url: `https://github.com/${OWNER_REPOSITORY}/issues/${ISSUE_NUMBER}#issuecomment-99` });
+    }
+    if (url === `${base}/issues/comments/${COMMENT_ID}/reactions` && init?.method === "POST") {
+      writes.push(JSON.parse(String(init.body)).content);
+      if (options.reactionStatus === "unreachable") throw new TypeError("fetch failed: private-network-detail");
+      return json(options.reactionStatus ?? 201, { id: 1 });
     }
     throw new Error(`Unexpected network request: ${url}`);
   }) as typeof fetch;
-  return { fetcher, posted };
+  return { fetcher, posted, writes };
 }
 
 function fakeQuery(behavior: "success" | "throw" = "success") {
@@ -238,19 +247,105 @@ test("a comment posted through a GitHub App, or not confirmed otherwise, never r
   }
 });
 
-test("a missing credential is reported by name and before any request", async (t) => {
+test("a missing credential is reported by name and only marked on the trigger comment", async (t) => {
   const workspace = await makeWorkspace(t);
-  const eventPath = await writeEvent(workspace, "@claude --role reviewer review");
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const github = fakeGitHub({ commentBody, pullRequest: false });
   const model = fakeQuery();
   await assert.rejects(
     runHarness(
       runnerEnv(workspace, eventPath, "reviewer", { CLAUDE_CODE_OAUTH_TOKEN: "" }),
-      (async () => { throw new Error("no request expected"); }) as typeof fetch,
+      github.fetcher,
       model.queryAgent
     ),
     { message: "Required runner environment is missing: CLAUDE_CODE_OAUTH_TOKEN" }
   );
   assert.equal(model.calls.length, 0);
+  assert.deepEqual(github.writes, ["eyes", "confused"]);
+});
+
+test("the trigger comment is marked when the run starts and after the result is posted", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  for (const pullRequest of [false, true]) {
+    const github = fakeGitHub({ commentBody, pullRequest });
+    let writesBeforeModel: string[] = [];
+    const queryAgent = ((params: QueryParams) => {
+      writesBeforeModel = [...github.writes];
+      return fakeQuery().queryAgent(params);
+    }) as unknown as typeof query;
+    await runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, queryAgent);
+    assert.deepEqual(writesBeforeModel, ["eyes"]);
+    assert.deepEqual(github.writes, ["eyes", "comment", "+1"]);
+  }
+});
+
+test("a failed run or a failed result comment marks the trigger comment as failed", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+
+  const failedModel = fakeGitHub({ commentBody, pullRequest: false });
+  await assert.rejects(
+    runHarness(runnerEnv(workspace, eventPath, "reviewer"), failedModel.fetcher, fakeQuery("throw").queryAgent)
+  );
+  assert.deepEqual(failedModel.writes, ["eyes", "confused"]);
+
+  const failedPost = fakeGitHub({ commentBody, pullRequest: false, postStatus: 500 });
+  await assert.rejects(
+    runHarness(runnerEnv(workspace, eventPath, "reviewer"), failedPost.fetcher, fakeQuery().queryAgent)
+  );
+  assert.deepEqual(failedPost.writes, ["eyes", "comment", "confused"]);
+});
+
+test("a comment that does not pass the owner gate gets no reaction", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const event = JSON.parse(await readFile(eventPath, "utf8"));
+  for (const comment of [
+    { ...event.comment, user: { login: "someone-else" } },
+    { ...event.comment, performed_via_github_app: { id: 1 } }
+  ]) {
+    await writeFile(eventPath, JSON.stringify({ ...event, comment }));
+    const github = fakeGitHub({ commentBody, pullRequest: false });
+    await assert.rejects(
+      runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, fakeQuery().queryAgent),
+      /Only an owner-authored issue comment/
+    );
+    assert.deepEqual(github.writes, []);
+  }
+});
+
+test("a failing reaction changes neither the result nor the reported error", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const logged = t.mock.method(console, "error", () => undefined);
+  for (const reactionStatus of [403, "unreachable"] as const) {
+    const github = fakeGitHub({ commentBody, pullRequest: false, reactionStatus });
+    const result = await runHarness(
+      runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, fakeQuery().queryAgent
+    );
+    assert.match(result.commentUrl, /issuecomment-99$/);
+
+    await assert.rejects(
+      runHarness(
+        runnerEnv(workspace, eventPath, "reviewer"),
+        fakeGitHub({ commentBody, pullRequest: false, reactionStatus, postStatus: 500 }).fetcher,
+        fakeQuery().queryAgent
+      ),
+      { message: "GitHub API request failed (500)" }
+    );
+  }
+  const messages = logged.mock.calls.map(({ arguments: args }) => String(args[0]));
+  assert.ok(messages.includes(
+    "The eyes reaction could not be added (GitHub API request failed (403)); the run result is unaffected."
+  ));
+  assert.ok(messages.includes("The eyes reaction could not be added (no usable response); the run result is unaffected."));
+  assert.doesNotMatch(messages.join("\n"), /private-network-detail/);
 });
 
 test("a rejected credential fails the run, posts nothing, and leaks nothing to the log or summary", async (t) => {

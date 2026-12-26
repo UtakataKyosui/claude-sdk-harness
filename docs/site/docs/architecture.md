@@ -12,7 +12,7 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 | 設定 | ルート `agent.config.ts` | role と effort、skills、hooks、MCP の許可・拒否リスト |
 | Dispatcher | `.github/agent/src/dispatch.ts`、`protocol.ts` | owner-authored issue comment を検証し、role だけを workflow output に選択 |
 | Runner | `.github/agent/src/mastra-runner.ts` | event・設定・skill を検証し、Mastra workflow 内で Claude Agent SDK を実行 |
-| GitHub tools | `.github/agent/src/github-tools.ts` | repo read/search、issue/PR 作成、結果 comment |
+| GitHub tools | `.github/agent/src/github-tools.ts` | repo read/search、issue/PR 作成、結果 comment、起動 comment のリアクション |
 | 失敗理由 | `.github/agent/src/failure.ts` | 公開ログに出してよいエラー文だけを作り、想定外のエラーの詳細を隠す |
 | 起動 | `claude-dispatcher.yml` と5つの `claude-role-*.yml` | dispatcher から role の reusable workflow を呼ぶ |
 | ドキュメント | `docs/site` | Blume による設計・利用者向け説明 |
@@ -26,7 +26,7 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 3. Workflow は選択した role の `workflow_call` を呼び、同じ issue-comment event を渡します。各 reusable workflow は固定の `AGENT_ROLE`、GitHub event/repository 情報、`GITHUB_TOKEN`、`CLAUDE_CODE_OAUTH_TOKEN` を runner に渡します。
 4. Runner は `GITHUB_WORKSPACE` またはソース位置から repository root を求めます。ルート `agent.config.ts` を読み込み、存在しない場合は bundled default config を使います。GitHub API で元 comment と issue/PR を再確認し、issue/comment text は非信頼データとして prompt に渡します。
 5. リポジトリ内の `.github/agent/skills/` にある pstack の Markdown スキルを毎 run で読み込み、Mastra workflow 内で Claude Agent SDK を実行します。SDK built-in tools は空にし、shell/file access は許可せず、設定済み GitHub MCP tools だけを公開します（[実行経路と検証](runtime.md)）。
-6. 最終結果は元 issue/PR に通常の conversation comment として投稿します。非機密 metadata は `.github/agent/artifacts/run-<run-id>-<attempt>.json` と step summary に保存し、role workflow は job が開始された場合に `always()` で Actions artifact upload を試みます。検証の前に失敗した run ではファイルがなく、upload は warning になります（[詳細](dispatcher.md#artifact)）。
+6. 最終結果は元 issue/PR に通常の conversation comment として投稿します。起動した comment には、開始時に 👀、終了時に 👍（失敗時は 😕）を付けます（[詳細](dispatcher.md#起動-comment-のリアクション)）。非機密 metadata は `.github/agent/artifacts/run-<run-id>-<attempt>.json` と step summary に保存し、role workflow は job が開始された場合に `always()` で Actions artifact upload を試みます。検証の前に失敗した run ではファイルがなく、upload は warning になります（[詳細](dispatcher.md#artifact)）。
 
 Dispatcher workflow の入口は `issue_comment` のみ、role workflows は `workflow_call` のみです。手動 `workflow_dispatch` は提供していません。
 

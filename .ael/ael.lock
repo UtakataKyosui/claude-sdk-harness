@@ -212,6 +212,26 @@
         }
       }
     },
+    "invariant.trigger_marks_never_decide_the_run": {
+      "verifier_symbols": {
+        ".github::agent::src::mastra-execution.test::a_comment_that_does_not_pass_the_owner_gate_gets_no_reaction": {
+          "file": ".github/agent/src/mastra-execution.test.ts",
+          "body_hash": "c9704e7ca6261e93a026ef7ba71b9cd10a72024abf2187f90c4806b64ebbf09a"
+        },
+        ".github::agent::src::mastra-execution.test::a_failed_run_or_a_failed_result_comment_marks_the_trigger_comment_as_failed": {
+          "file": ".github/agent/src/mastra-execution.test.ts",
+          "body_hash": "b9aae0f9c5c0702b2b9e24404896f1b99d031db7b381c5564cb2f5369b545ebd"
+        },
+        ".github::agent::src::mastra-execution.test::a_failing_reaction_changes_neither_the_result_nor_the_reported_error": {
+          "file": ".github/agent/src/mastra-execution.test.ts",
+          "body_hash": "ef6f48ea31d2f83488f1426b0e448e5ef4cb278fa1457068b7f9986e0476d5a6"
+        },
+        ".github::agent::src::mastra-execution.test::the_trigger_comment_is_marked_when_the_run_starts_and_after_the_result_is_posted": {
+          "file": ".github/agent/src/mastra-execution.test.ts",
+          "body_hash": "1f4d499113fa0f5827db8a06512ab6ab83fd26783d323b93a7a17fd3d2f2e06e"
+        }
+      }
+    },
     "component.config": {
       "signatures": {
         ".github::agent::src::config::isIdentifier": {

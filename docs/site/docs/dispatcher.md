@@ -79,9 +79,26 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 
 `upload-artifact` v4.4 以降は `.` で始まるファイルとディレクトリを除外します。v7.0.2 の `dist/upload/index.js` を読み、除外の判定が走査された各項目の basename だけに対して行われることを確認しました。upload 対象は `artifacts/` から始まるため、`.github` を含む path でも `run-*.json` は対象になります。実際の GitHub Actions 上での upload は未実行で、この点はコードの読解に基づきます。
 
+## 起動 comment のリアクション
+
+role の実行が始まると、runner は起動した comment に GitHub のリアクションを付けます。どの comment を処理しているか、終わったかを、issue や PR の画面で確かめるための印です。
+
+| リアクション | 付ける時点 |
+| --- | --- |
+| 👀 `eyes` | runner が owner の条件を確認した直後 |
+| 👍 `+1` | 結果 comment を投稿した後 |
+| 😕 `confused` | runner がエラーで終わったとき。理由は run のページで確認します |
+
+- 絵文字は `mastra-runner.ts` の `TRIGGER_REACTIONS` で決めています。GitHub が受け付けるリアクションは8種類で、✅ はありません。
+- 条件を満たさない comment には何も付けません。
+- リアクションを付けられなくても、ログに残すだけで、run の結果とエラーは変わりません。
+- リアクションには `issues: write` が必要です。PR の comment でも同じ API を使います。5つの role workflow はすべてこの権限を持っています。
+- dispatcher の job は `issues` の権限を持たないため、設定にない stack や MCP を指定して dispatcher が失敗したときは、何も付きません。
+- job の取り消しや時間切れでは 👀 だけが残ります。失敗した run を再実行すると、前の 😕 は残ったまま新しい印が加わります。
+
 ## 失敗理由の表示
 
-失敗した run は、理由を1行の error annotation としてログと run のページに出します。role の実行まで進んで失敗した場合は、step summary にも `Failure reason` が残ります。結果 comment は投稿しません。
+失敗した run は、理由を1行の error annotation としてログと run のページに出します。role の実行まで進んで失敗した場合は、step summary にも `Failure reason` が残ります。結果 comment は投稿せず、起動した comment に 😕 を付けます。
 
 公開 repository のログは誰でも読めるため、理由は `src/failure.ts` の `HarnessError` だけから作ります。文面は固定の文章、設定の識別子、環境変数の名前、HTTP status などの番号に限ります。token、comment や issue の本文、model の出力、SDK などの依存ライブラリが返したエラー文は含めません。想定外のエラーは、詳細を省いたことだけを表示します。
 
