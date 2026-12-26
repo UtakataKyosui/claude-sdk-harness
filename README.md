@@ -10,7 +10,7 @@ GitHub の issue や PR に comment すると、指定した役割の Claude が
 
 - **個人アカウントのリポジトリで使います。** organization のリポジトリでは動きません。
 - **書き込める人が所有者だけのリポジトリに限ってください。** ほかに書き込める人がいると、その人は別のワークフローで認証情報を読み出せます。
-- **できるのは、答えることと、issue や PR を作ることです。** 差分の行への review comment はできません。PR は、すでにあるブランチから作ります。Claude の変更案を新しいブランチと draft PR にする [`implement.yml`](docs/site/docs/implementation-design.md) もありますが、未リリースで、実際の GitHub Actions では未検証です。
+- **できるのは、答えることと、issue や PR を作ることです。** 差分の行への review comment はできません。PR は、すでにあるブランチから作ります。Claude の変更案を draft PR にし、その PR に修正を足せる [`implement.yml`](docs/site/docs/implementation-design.md) もありますが、未リリースで、実際の GitHub Actions では未検証です。
 - **覚えているのは、同じ issue か PR の会話だけです。** `implement.yml` が作った PR では、元の Issue の会話も渡ります。Claude に渡るのは、題名と本文、起動した comment、それより前の所有者の comment と Claude の答えです。渡すのは新しいものから20件までで、投稿後に編集した comment とほかの人の comment は渡しません（[詳細](docs/site/docs/dispatcher.md#過去の-comment)）。
 - **読めるファイルは限られます。** 既定のブランチにある 50 KB までのコードや文書を読めます。`.json`、名前が `.` で始まるファイル、名前に `token` や `secret` などを含むファイルは読めません。PR では、これに加えて、その PR の変更後のファイルも同じ制限で読めます。`reviewer` は差分も読めます。名前のために渡さなかったファイルや、読まなかった差分の一覧があれば、結果 comment の最後に書きます。
 - **依頼のたびに費用がかかります。** Claude の利用（API の料金か、サブスクリプションの利用枠）と、GitHub Actions の実行時間を使います。
@@ -177,7 +177,7 @@ Claude が使える道具は、ワークフローの `permissions:` で減らせ
 - **`implementation`、`maintainer`、`designer` の役割:** `pull-requests: write` の権限の判定も含みます。判定が外れると、PR を作る道具が使えません。
 - **既定と違う設定:** `roles`、`model`、`effort`、`max_turns`、`max_budget_usd` を渡した場合の動作。
 - **権限が足りないときの動作:** 使えない道具の案内と、`issues: write` がない場合に Claude を呼ばずに止まること。
-- **`implement.yml`:** 変更案の受け渡し、ブランチと draft PR の作成、CI の承認待ちを含むすべての動作。
+- **`implement.yml`:** 変更案の受け渡し、ブランチと draft PR の作成、その PR の更新、CI の承認待ちを含むすべての動作。
 - **失敗したときの 😕:** 印を付ける処理はテストだけで確かめています。
 - **上限で止まったときの動作:** 途中までの内容の投稿と、費用、やり取りの回数、所要時間の記録。
 - **過去の comment を踏まえた答え:** 前回の答えと所有者の comment が渡ること。取得と選別はテストだけで確かめています。

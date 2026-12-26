@@ -14,6 +14,7 @@ const SOURCE_TREE = "c".repeat(40);
 const NEW_TREE = "d".repeat(40);
 const COMMIT = "e".repeat(40);
 const BRANCH = "claude/issue-7-4242-1";
+const PULL_BRANCH = "claude/issue-3-99-1";
 const COMMAND = "@claude --role implementation Fix it";
 const REPOSITORY = "owner/repo";
 
@@ -88,11 +89,14 @@ interface GitHubOptions {
   truncated?: boolean;
   comment?: Record<string, unknown>;
   branchHead?: string;
+  /** Makes #7 a pull request. Each read of it returns the next entry, and then the last one again. */
+  pulls?: unknown[];
 }
 
 function fakeGitHub(options: GitHubOptions = {}) {
   const writes: Array<{ request: string; body: any }> = [];
   let branch = options.branchHead;
+  const pulls = [...options.pulls ?? []];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
     const path = String(input).replace(`https://api.github.com/repos/${REPOSITORY}`, "");
     const request = `${init?.method ?? "GET"} ${path}`;
@@ -104,6 +108,10 @@ function fakeGitHub(options: GitHubOptions = {}) {
     switch (request) {
       case "GET /issues/comments/11":
         return json({ id: 11, body: COMMAND, user: { login: "owner" }, performed_via_github_app: null, ...options.comment });
+      case "GET /issues/7": return json({ number: 7, ...(options.pulls ? { pull_request: { url: "x" } } : {}) });
+      case "GET /pulls/7": return json(pulls.length > 1 ? pulls.shift() : pulls[0]);
+      case `GET /git/ref/heads/${PULL_BRANCH}`: return branch ? json({ object: { sha: branch } }) : json({}, 500);
+      case `PATCH /git/refs/heads/${PULL_BRANCH}`: return json({ object: { sha: body.sha } });
       case `GET /compare/${BASE}...main?per_page=1`: return json({ status: options.compare ?? "ahead" });
       case "GET /commits?per_page=1": return json([{ sha: BASE }]);
       case `GET /git/commits/${BASE}`: return json({ sha: BASE, tree: { sha: TREE } });
@@ -250,6 +258,90 @@ test("when the label fails, the pull request is closed and its branch is named",
   await assert.rejects(writeProposal(await writerEnv(t), github.fetcher), /#9 created, but label assignment failed/);
   assert.ok(github.requests().includes("PATCH /pulls/9"));
   assert.match(github.comment(), new RegExp(BRANCH));
+});
+
+function ownPull({ head, ...change }: Record<string, unknown> & { head?: object } = {}) {
+  return {
+    state: "open", draft: true, user: { login: "github-actions[bot]" }, base: { ref: "main" },
+    head: { ref: PULL_BRANCH, sha: BASE, repo: { full_name: REPOSITORY }, ...head }, ...change
+  };
+}
+/** Each breaks one condition for updating a pull request. */
+const FOREIGN_PULLS: Array<[unknown, RegExp]> = [
+  [ownPull({ user: { login: "owner" } }), /implement\.yml opened/],
+  [ownPull({ user: null }), /implement\.yml opened/],
+  [ownPull({ head: { repo: { full_name: "fork/repo" } } }), /implement\.yml opened/],
+  [ownPull({ head: { repo: null } }), /implement\.yml opened/],
+  [ownPull({ head: { ref: "main" } }), /implement\.yml opened/],
+  [ownPull({ head: { ref: "claude/other" } }), /implement\.yml opened/],
+  [ownPull({ base: { ref: "release" } }), /does not target the default branch/],
+  [ownPull({ state: "closed" }), /not open/],
+  [ownPull({ draft: false }), /not a draft/],
+  [ownPull({ draft: undefined }), /not a draft/],
+  [ownPull({ head: { sha: "main" } }), /could not be determined/]
+];
+const MOVE = `PATCH /git/refs/heads/${PULL_BRANCH}`;
+
+test("a proposal on a pull request of this job adds one commit to its branch without force", async (t) => {
+  const github = fakeGitHub({ pulls: [ownPull()] });
+  assert.equal(await writeProposal(await writerEnv(t), github.fetcher), `https://github.com/owner/repo/pull/7/commits/${COMMIT}`);
+  assert.deepEqual(github.requests(), ["POST /git/trees", "POST /git/commits", MOVE, "POST /issues/7/comments"]);
+  assert.deepEqual(github.writes[1].body.parents, [BASE]);
+  assert.deepEqual(github.writes[2].body, { sha: COMMIT, force: false });
+  assert.match(github.comment(), /commits\/e+[^]*Fix it[^]*Because\./);
+});
+
+test("a pull request that breaks any condition is not updated", async (t) => {
+  const moved = ownPull({ head: { sha: "f".repeat(40) } });
+  for (const [pull, reason] of [...FOREIGN_PULLS, [moved, /changed after the proposal/] as const]) {
+    const before = fakeGitHub({ pulls: [pull] });
+    await assert.rejects(writeProposal(await writerEnv(t), before.fetcher), reason);
+    assert.deepEqual(before.requests(), ["POST /issues/7/comments"], String(reason));
+    assert.match(before.comment(), /PR は変えていません/);
+
+    // The same change after the first check, while the commit was made.
+    const during = fakeGitHub({ pulls: [ownPull(), pull] });
+    await assert.rejects(writeProposal(await writerEnv(t), during.fetcher), reason);
+    assert.ok(!during.requests().includes(MOVE), String(reason));
+  }
+});
+
+test("when moving the branch fails, the owner learns whether the pull request changed", async (t) => {
+  for (const [branchHead, left] of [
+    [BASE, /PR は変えていません/], ["f".repeat(40), /可能性があります/], [undefined, /可能性があります/]
+  ] as const) {
+    const github = fakeGitHub({ pulls: [ownPull()], branchHead, fail: { [MOVE]: 422 } });
+    await assert.rejects(writeProposal(await writerEnv(t), github.fetcher), /422/);
+    assert.match(github.comment(), left);
+    assert.equal(github.requests().filter((request) => request === MOVE).length, 1);
+  }
+  const lostAnswer = fakeGitHub({ pulls: [ownPull()], branchHead: COMMIT, fail: { [MOVE]: 502 } });
+  assert.match(await writeProposal(await writerEnv(t), lostAnswer.fetcher), /pull\/7\/commits/);
+});
+
+test("on a pull request, propose_changes rests on the head and refuses one that cannot be updated", async () => {
+  const input = { title: "Fix it", body: "", files: [{ path: "src/a.ts", content: "new\n" }] };
+  const setUp = (pull: unknown, head: string | undefined = BASE) => {
+    const github = fakeGitHub({ pulls: [pull] });
+    const draft: ProposalDraft = { protectedPaths: [] };
+    const tools = createGitHubTools("token", REPOSITORY, github.fetcher, "main", 7, newSourceReading(head), draft);
+    const call = async (name: string, value: Record<string, unknown>) =>
+      JSON.stringify(await tools.find((tool) => tool.name === name)!.handler(value, {}));
+    return { github, draft, call };
+  };
+  const { github, draft, call } = setUp(ownPull());
+  assert.match(await call("propose_changes", input), /read_file version head/);
+  await call("read_file", { path: "src/a.ts", version: "head" });
+  assert.doesNotMatch(await call("propose_changes", input), /isError/);
+  assert.equal(draft.proposal?.base, BASE);
+  assert.deepEqual(github.writes, []);
+
+  for (const [pull, reason] of FOREIGN_PULLS) {
+    const foreign = setUp(pull);
+    assert.match(await foreign.call("propose_changes", input), reason);
+    assert.equal(foreign.draft.proposal, undefined);
+  }
+  assert.match(await setUp(ownPull(), "f".repeat(40)).call("propose_changes", input), /changed during the run/);
 });
 
 test("propose_changes writes nothing, wants existing files read first, and forgets a refused proposal", async () => {

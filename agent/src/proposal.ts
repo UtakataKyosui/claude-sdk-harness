@@ -23,7 +23,7 @@ const protectedName = /^(?:action\.ya?ml|(?:claude|claude\.local|agents)\.md|(?:
 const invisible = /[\p{C}\p{Zl}\p{Zp}]/u;
 
 export interface Proposal {
-  /** The commit of the default branch that the files were read from. */
+  /** The commit that the files were read from: of the default branch, or the head of the pull request to update. */
   base: string;
   title: string;
   body: string;
@@ -42,10 +42,46 @@ export function proposalBranch(issueNumber: number, run: { id: string; attempt: 
   return `claude/issue-${issueNumber}-${run.id}-${run.attempt}`;
 }
 
-/** The issue or pull request that a branch of `proposalBranch` was made for. */
-export function issueOfProposalBranch(branch: string): number | undefined {
-  const issueNumber = proposalBranchPattern.exec(branch)?.[1];
+export interface PullRequest {
+  state?: unknown;
+  draft?: unknown;
+  user?: { login?: unknown } | null;
+  base?: { ref?: unknown };
+  head?: { ref?: unknown; sha?: unknown; repo?: { full_name?: unknown } | null };
+}
+
+/**
+ * The issue that the writing job of this harness made the pull request for. The text of a pull request can name
+ * any issue, so only its author and a branch of this repository count. Someone with write access can imitate both.
+ */
+export function sourceIssueOf({ user, head }: PullRequest, repository: string): number | undefined {
+  if (user?.login !== "github-actions[bot]" || head?.repo?.full_name !== repository) return undefined;
+  const issueNumber = typeof head.ref === "string" ? proposalBranchPattern.exec(head.ref)?.[1] : undefined;
   return issueNumber === undefined ? undefined : Number(issueNumber);
+}
+
+/** The branch of a pull request that a proposal may add a commit to, and its head. Throws the reason if there is none. */
+export async function updatableBranch(
+  token: string,
+  repository: string,
+  pullRequest: number,
+  defaultBranch: string,
+  fetcher: Fetcher
+): Promise<{ branch: string; head: string }> {
+  const pull = await githubRequest<PullRequest>(token, repository, `/pulls/${pullRequest}`, { method: "GET" }, fetcher);
+  const branch = pull.head?.ref;
+  const head = pull.head?.sha;
+  if (sourceIssueOf(pull, repository) === undefined || typeof branch !== "string" || branch === defaultBranch) {
+    throw new HarnessError("Only a pull request that implement.yml opened can be updated; ask in an issue for a new one");
+  }
+  if (pull.base?.ref !== defaultBranch) throw new HarnessError("The pull request does not target the default branch");
+  if (pull.state !== "open") throw new HarnessError("The pull request is not open");
+  // A draft cannot be merged, so a reviewed change cannot be replaced just before the merge.
+  if (pull.draft !== true) throw new HarnessError("The pull request is not a draft; convert it to a draft to have it updated");
+  if (typeof head !== "string" || !commitPattern.test(head)) {
+    throw new HarnessError("The head commit of the pull request could not be determined");
+  }
+  return { branch, head };
 }
 
 export function hasReadableExtension(filename: string): boolean {

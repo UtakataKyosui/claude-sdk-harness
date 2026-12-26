@@ -1,5 +1,5 @@
 name: Claude SDK harness, writing job
-description: For implement.yml only. Checks the proposal of the first job and opens a draft pull request. Runs no model.
+description: For implement.yml only. Checks the proposal of the first job and opens a draft pull request or adds a commit to one that it opened. Runs no model.
 author: UtakataKyosui
 
 inputs:

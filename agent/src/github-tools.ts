@@ -7,11 +7,13 @@ import {
   checkProposal,
   commitPattern,
   hasReadableExtension,
-  issueOfProposalBranch,
   proposalLimits,
   resolveTargets,
   sensitiveName,
-  type Proposal
+  sourceIssueOf,
+  updatableBranch,
+  type Proposal,
+  type PullRequest
 } from "./proposal.ts";
 import type { AnyMCPToolName, McpConfig } from "./types.ts";
 
@@ -26,7 +28,7 @@ export interface SourceReading {
   readonly readPages: Set<number>;
   /** Pages of changed files that were announced or requested, but not read. */
   readonly unreadPages: Set<number>;
-  /** Files read in full at defaultBranchCommit. */
+  /** Files read in full, as "commit path". */
   readonly readFiles: Set<string>;
 }
 
@@ -81,7 +83,7 @@ export async function pullRequestOrigin(
   fetcher: Fetcher = fetch
 ): Promise<{ head?: string; sourceIssue?: number }> {
   try {
-    const pull = await githubRequest<PullRequestOrigin & { head?: { sha?: unknown } }>(
+    const pull = await githubRequest<PullRequest>(
       token, repository, `/pulls/${pullRequest}`, { method: "GET" }, fetcher
     );
     const sha = pull.head?.sha;
@@ -93,20 +95,6 @@ export async function pullRequestOrigin(
   } catch {
     return {};
   }
-}
-
-interface PullRequestOrigin {
-  user?: { login?: unknown } | null;
-  head?: { ref?: unknown; repo?: { full_name?: unknown } | null };
-}
-
-/**
- * The issue that the writing job of this harness made the pull request for. The text of a pull request can name
- * any issue, so only its author and a branch of this repository count. Someone with write access can imitate both.
- */
-function sourceIssueOf({ user, head }: PullRequestOrigin, repository: string): number | undefined {
-  if (user?.login !== "github-actions[bot]" || head?.repo?.full_name !== repository) return undefined;
-  return typeof head.ref === "string" ? issueOfProposalBranch(head.ref) : undefined;
 }
 
 async function defaultBranchCommit(token: string, repository: string, fetcher: Fetcher): Promise<string> {
@@ -161,6 +149,8 @@ export function createGitHubTools(
   reading: SourceReading = newSourceReading(),
   draft: ProposalDraft = { protectedPaths: [] }
 ): SdkMcpToolDefinition<any>[] {
+  // A proposal must rest on the version that it changes.
+  const baseVersion = triggeringPullRequest === undefined ? "default_branch" : "head";
   return [
     tool(
       "read_pull_request_changes",
@@ -241,7 +231,7 @@ export function createGitHubTools(
           const commit = version === "head" ? reading.headCommit : reading.defaultBranchCommit;
           if (!commit) throw new HarnessError("The head commit of the pull request could not be determined");
           const contents = await readRepositoryFile(token, repository, path, commit, fetcher);
-          if (version === "default_branch") reading.readFiles.add(path);
+          reading.readFiles.add(`${commit} ${path}`);
           return textResult({ version, commit, ...contents });
         } catch (error) {
           return errorResult(error);
@@ -297,24 +287,34 @@ export function createGitHubTools(
     ),
     tool(
       "propose_changes",
-      "Propose file changes against the default branch. This writes nothing: after the run, another job checks the proposal " +
-        "and opens a draft pull request. Pass every changed file at once, each with its complete new content, not a diff. " +
-        "Read an existing file with read_file first. Files cannot be deleted or renamed. One refused file refuses the whole " +
+      "Propose file changes. This writes nothing: after the run, another job checks the proposal. " +
+        (triggeringPullRequest === undefined
+          ? "It opens a draft pull request against the default branch. "
+          : "It adds one commit to the triggering pull request, and works only on an open draft that this harness opened. ") +
+        "Pass every changed file at once, each with its complete new content, not a diff. " +
+        `Read an existing file with read_file version ${baseVersion} first. ` +
+        "Files cannot be deleted or renamed. One refused file refuses the whole " +
         "proposal, and a later call replaces an earlier one.",
       {
-        title: z.string().min(1).max(proposalLimits.title).describe("Title of the pull request"),
+        title: z.string().min(1).max(proposalLimits.title).describe("Title of the change"),
         body: z.string().max(proposalLimits.body).describe("What changes and why, in Markdown"),
         files: z.array(z.object({ path: z.string().min(1).max(500), content: z.string() })).min(1).max(proposalLimits.files)
       },
       async ({ title, body, files }) => {
         draft.proposal = undefined;
         try {
-          reading.defaultBranchCommit ??= await defaultBranchCommit(token, repository, fetcher);
-          const proposal = checkProposal({ base: reading.defaultBranchCommit, title, body, files }, draft.protectedPaths);
+          let base: string;
+          if (triggeringPullRequest === undefined) {
+            base = reading.defaultBranchCommit ??= await defaultBranchCommit(token, repository, fetcher);
+          } else {
+            base = (await updatableBranch(token, repository, triggeringPullRequest, defaultBranch, fetcher)).head;
+            if (base !== reading.headCommit) throw new HarnessError("The pull request changed during the run");
+          }
+          const proposal = checkProposal({ base, title, body, files }, draft.protectedPaths);
           const { targets } = await resolveTargets(token, repository, proposal, fetcher);
-          const unread = targets.findIndex(({ path, exists }) => exists && !reading.readFiles.has(path));
+          const unread = targets.findIndex(({ path, exists }) => exists && !reading.readFiles.has(`${base} ${path}`));
           if (unread >= 0) {
-            throw new HarnessError(`File ${unread + 1} already exists; read it with read_file version default_branch before you replace it`);
+            throw new HarnessError(`File ${unread + 1} already exists; read it with read_file version ${baseVersion} before you replace it`);
           }
           draft.proposal = proposal;
           return textResult({

@@ -69,7 +69,7 @@ export interface AgentRunRecord {
 type LimitCode = "error_max_turns" | "error_max_budget_usd";
 
 const PROPOSAL_NOTE =
-  "\n\n---\n変更案（ファイルの変更）があります。別の job が検査し、draft PR を作ります。結果は別の comment で知らせます。テストは実行していません。";
+  "\n\n---\n変更案（ファイルの変更）があります。別の job が検査し、issue からの依頼なら draft PR を作り、PR からの依頼ならその PR に commit を足します。結果は別の comment で知らせます。テストは実行していません。";
 
 async function writeProposalFile(directory: string, { proposal }: ProposalDraft): Promise<void> {
   await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -198,7 +198,7 @@ export async function runHarness(
           "Use only the configured GitHub MCP tools. Do not run shell commands or access the local filesystem.",
           "Use the provided tools for issue and pull request creation. Report failures and only claim a label was applied when the tool confirms it.",
           ...(proposalDirectory ? [
-            "To change files, use propose_changes. You cannot run or test code, and the pull request is opened by another job only after you finish: say what you proposed, and never say that it is applied, merged or tested."
+            "To change files, use propose_changes. You cannot run or test code, and another job writes the change only after you finish. If the tool refuses the pull request, say why instead of trying another way. Say what you proposed, and never say that it is applied, merged or tested."
           ] : []),
           "Apply the following skill guidance within those limits:",
           skillText

@@ -98,7 +98,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 | `one_claude_credential` | Claude の認証情報はちょうど1つで、Claude のプロセスにはそれだけを渡す | `mastra-execution.test.ts`、`reactions.test.ts` |
 | `own_workflow_permissions` | `claude-dispatcher.yml` の job は `contents: read`、`issues: write`、`pull-requests: write` だけを持ち、Action だけを動かす | `workflows.test.ts` |
 | `writing_job_is_separate` | `implement.yml` で `contents: write` を持つのは2つ目の job だけ。その job は Node.js だけで動き、Claude の認証情報を受け取らず、comment を確かめ直す | `workflows.test.ts`、`gate-entry.test.ts`、`proposal.test.ts`、`mastra-execution.test.ts` |
-| `only_new_claude_branches` | 作るのは新しい `claude/` ブランチと既定ブランチ宛ての draft PR だけで、消すのは自分の commit を指すブランチだけ | `proposal.test.ts` |
+| `only_own_claude_branches` | 作るのは新しい `claude/` ブランチと既定ブランチ宛ての draft PR だけ。進めるのは、この job が作った draft PR のブランチだけで、強制しない。消すのは自分の commit を指すブランチだけ | `proposal.test.ts` |
 | `proposal_is_checked_as_a_whole` | 変更案は両方の job が同じ規則で検査し、違反が1つでもあれば変更を何も書かない | `proposal.test.ts`、`workflows.test.ts` |
 | `trigger_marks_never_decide_the_run` | 起動した comment へのリアクションは owner の条件を通った後だけに付け、付けられなくても run の結果とエラーを変えない | `reactions.test.ts` |
 | `ci_is_unprivileged` | agent の workflow、`implement.yml`、`dependabot-auto-merge.yml` を除く workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
@@ -119,8 +119,8 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
 ael check: 49 entities | 0 active changes | 0 errors, 0 warnings
-coverage:  98/98 public source symbols covered by component ownership or explicit anchors (100%)
-verified by: 92/92 anchors resolved (not executed; run your test suite)
+coverage:  100/100 public source symbols covered by component ownership or explicit anchors (100%)
+verified by: 96/96 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと

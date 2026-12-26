@@ -188,15 +188,31 @@
         }
       }
     },
-    "invariant.only_new_claude_branches": {
+    "invariant.only_own_claude_branches": {
       "verifier_symbols": {
         "agent::src::proposal.test::a_proposal_becomes_one_commit_on_a_new_branch_and_a_labeled_draft_pull_request": {
           "file": "agent/src/proposal.test.ts",
           "body_hash": "e2e92c661797a17881f15d653c0421fbf396695ee08d66a1d68560dfb9d033b1"
         },
+        "agent::src::proposal.test::a_proposal_on_a_pull_request_of_this_job_adds_one_commit_to_its_branch_without_force": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "e46a9cb641c16f965dc6fcc60cd3fb242a3c34cd8f2263e234bc4734d5efa17c"
+        },
         "agent::src::proposal.test::a_proposal_that_changes_nothing_creates_no_branch": {
           "file": "agent/src/proposal.test.ts",
           "body_hash": "56aebcac94fa58fddb95b93c41cde502ee9cfcd17db09bd17414473208854a42"
+        },
+        "agent::src::proposal.test::a_pull_request_that_breaks_any_condition_is_not_updated": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "4ef76d7f37ad77c9c3f676baa112f23ab538c8b5efa4b8940640c02f8d9bcb19"
+        },
+        "agent::src::proposal.test::on_a_pull_request_propose_changes_rests_on_the_head_and_refuses_one_that_cannot_be_updated": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "57646153880da0a2ac1bdbd808c3f730a77ff5caf8937cace67ad60778e953f7"
+        },
+        "agent::src::proposal.test::when_moving_the_branch_fails_the_owner_learns_whether_the_pull_request_changed": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "e6617d7c110fd90faeb282a6b46da0b60d6352b9b89fb7dcef90188a5226b621"
         },
         "agent::src::proposal.test::when_the_pull_request_fails_only_the_branch_of_this_run_is_deleted": {
           "file": "agent/src/proposal.test.ts",

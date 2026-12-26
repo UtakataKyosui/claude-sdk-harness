@@ -34,7 +34,7 @@ reusable workflow の `implement.yml` を呼ぶと、`implementation` がファ�
 
 1. **モデルの job:** 今と同じ gate を通り、既定ブランチの先頭の commit を基準として記録します。モデルは tool `propose_changes` に、ファイルのパス、変更後の全文、PR の題名と説明を渡します。tool は書き込む job と同じ検査をし、違反があればモデルに返します。すでにあるファイルは、その run で `read_file` で読んでいなければ拒否します。通った案は artifact になります。何も提案しないか、往復や費用の上限で止まった場合、書き込む job は動きません。
 2. **書き込む job:** event と API で、所有者の comment かを最初から確かめ直します。基準の commit が既定ブランチに含まれることも確かめます。artifact は信頼せず、[書き込みの制限](#書き込みの制限)をすべて検査します。1つでも違反があれば、一部だけを書かずに全体を拒否します。
-3. 基準の commit の上に、tree、commit、新しいブランチ、draft PR の順に作り、`Agent Generated` label を付けます。
+3. issue からの依頼では、基準の commit の上に、tree、commit、新しいブランチ、draft PR の順に作り、`Agent Generated` label を付けます。PR からの依頼では、基準は PR の先頭の commit で、[同じ PR に commit を足します](update-design.md)。
 4. 結果を comment し、起動した comment に 👍 か 😕 を付けます。変更案があるときの 👍 は、PR ができたことを示します。
 
 patch ではなく全文を渡すのは、patch の適用に失敗したりずれたりしないようにするためです。その代わり、変更できるのは全文を読めるファイルに限られます。
@@ -46,7 +46,8 @@ artifact には変更案の全文が入ります。public リポジトリでは�
 ### ブランチ
 
 - 名前はコードが決めます（`claude/issue-<番号>-<run id>-<試行回数>`）。モデルは名前も基準も指定できません。
-- ref は新規作成の API だけを使います。更新の API は呼ばないので、既定ブランチと既存ブランチは変わりません。同じ名前があれば失敗にします。
+- issue からの依頼では、ref は新規作成の API だけを使います。同じ名前があれば失敗にします。
+- PR からの依頼では、この job が作った draft PR のブランチだけを、強制せずに commit 1つ分進めます（[条件](update-design.md#案-a-の条件)）。それ以外の既存のブランチは変えません。
 - PR の base は既定ブランチに固定します。マージ、release、タグの操作は実装しません。
 - 導入の前に、既定ブランチと、配布に使うタグを ruleset で守ってください。コードの不具合に備える、2つ目の防御です。
 
@@ -141,7 +142,7 @@ jobs:
 - **入力:** `protected_paths` は、変更させないファイルとディレクトリです。リポジトリ直下からのパスをカンマで区切ります。`*` は使えません。省略できます。`model`、`effort`、`max_turns`、`max_budget_usd` は [Action の入力](architecture.md#入力)と同じです。
 - **必要な設定:** 「Allow GitHub Actions to create and approve pull requests」を有効にします。
 - **使えないリポジトリ:** draft PR に対応していないリポジトリ（プランによっては private リポジトリ）では、PR の作成に失敗します。
-- **PR での修正の依頼:** 作った PR で `implementation` に続きを頼むと、元の Issue の会話も渡ります（[詳細](dispatcher.md#issue-から作った-pr)）。ただし、その PR のブランチは更新しません。既定ブランチを基準にした別の draft PR を作ります。同じ PR を更新する方法は[設計案](update-design.md)の段階です。
+- **PR での修正の依頼:** 作った PR で `implementation` に続きを頼むと、元の Issue の会話も渡ります（[詳細](dispatcher.md#issue-から作った-pr)）。PR が draft の間は、同じ PR に commit を1つ足します（[条件](update-design.md)）。人が作った PR は変更できません。
 - **既存ブランチからの PR:** この workflow の `implementation` は、すでにあるブランチから PR を作れません。それには `maintainer` を使います。
 
 使う側の権限と書き方が変わるので `v2` にします（[版の指定](distribution.md#版の指定)）。Action だけを使う場合、今までの書き方はそのまま動き、ファイルは変更できません。
@@ -153,7 +154,7 @@ jobs:
 | 不変条件 | 内容 |
 | --- | --- |
 | `writing_job_is_separate` | 書き込む job はモデルも依存パッケージも動かさず、Claude の認証情報を受け取らない |
-| `only_new_claude_branches` | 作るのは新しい `claude/` ブランチと draft PR だけ |
+| `only_own_claude_branches` | 作るのは新しい `claude/` ブランチと draft PR だけ。進めるのは、この job が作った draft PR のブランチだけ |
 | `proposal_is_checked_as_a_whole` | 違反が1つでもあれば、変更を何も書かない |
 
 ## GitHub の仕様の確認状況

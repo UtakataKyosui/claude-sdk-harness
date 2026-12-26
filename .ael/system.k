@@ -152,15 +152,16 @@ ael.Component("proposal") {
 
 ael.Component("writer") {
     title = "Writing job"
-    statement = "The second job of implement.yml. Checks the comment and the proposal again and turns the proposal into a commit on a new branch and a draft pull request."
+    statement = "The second job of implement.yml. Checks the comment and the proposal again and turns the proposal into a commit on a new branch and a draft pull request, or on the branch of the triggering pull request that it opened."
     uses = [
         ael.Use(ref.component("dispatcher")) { purpose = "Checks the event and fetches the comment again." }
         ael.Use(ref.component("protocol")) { purpose = "Requires the implementation role in the comment." }
         ael.Use(ref.component("proposal")) { purpose = "Applies the rules again." }
         ael.Use(ref.component("conversation")) { purpose = "Marks its comment as a result of the harness." }
         ael.Use(ref.component("github_writes")) { purpose = "Labels the pull request and posts the result." }
-        ael.Use(ref.component("github_api")) { purpose = "Creates the tree, commit, branch and pull request." }
+        ael.Use(ref.component("github_api")) { purpose = "Creates the tree, commit, branch and pull request, and moves the branch." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError and reports the failure reason." }
+        ael.Use(ref.component("types")) { purpose = "Uses the type of an issue." }
     ]
     forbids = [
         ael.Forbid(ref.component("runner")) { reason = "The job that may write must not load the agent execution path." }
@@ -169,7 +170,7 @@ ael.Component("writer") {
     preserves = [
         ref.invariant("owner_gate")
         ref.invariant("writing_job_is_separate")
-        ref.invariant("only_new_claude_branches")
+        ref.invariant("only_own_claude_branches")
         ref.invariant("proposal_is_checked_as_a_whole")
         ref.invariant("pr_label_failure_reported")
     ]
@@ -444,10 +445,10 @@ ael.Invariant("writing_job_is_separate") {
     scope = [ref.component("workflows"), ref.component("writer")]
 }
 
-ael.Invariant("only_new_claude_branches") {
+ael.Invariant("only_own_claude_branches") {
     category = "security"
-    title = "Only new claude/ branches"
-    statement = "The writing job creates one branch, named by code from the issue, run and attempt, and a draft pull request to the default branch. It calls no API that moves a branch, merges, or creates a tag or release. It deletes a branch only while that branch points to the commit of the same run. The base commit must be part of the default branch."
+    title = "Only its own claude/ branches"
+    statement = "For an issue, the writing job creates one branch, named by code from the issue, run and attempt, and a draft pull request to the default branch; the base commit must be part of the default branch. For a pull request, it adds one commit to the branch of that pull request, without force, only if the pull request is an open draft to the default branch, was opened by github-actions[bot] from a branch of this repository with such a name, and still has the head that the proposal rests on; it checks this before it creates the commit and again before it moves the branch. Neither the model nor the proposal names a branch. It never merges and creates no tag or release. It deletes a branch only while that branch points to the commit of the same run."
     scope = [ref.component("writer")]
 }
 
@@ -461,7 +462,7 @@ ael.Invariant("proposal_is_checked_as_a_whole") {
 ael.Invariant("trigger_marks_never_decide_the_run") {
     category = "consistency"
     title = "Trigger comment marks"
-    statement = "The action reacts to the triggering comment only after the owner check has passed: eyes when the gate selects a role, +1 when the agent step has posted its result or, if it left a proposal, when the writing job has opened the pull request, confused when the gate rejects the selection or one of these steps did not succeed. A reaction that GitHub refuses or does not answer is logged and changes neither the result nor the reported error."
+    statement = "The action reacts to the triggering comment only after the owner check has passed: eyes when the gate selects a role, +1 when the agent step has posted its result or, if it left a proposal, when the writing job has opened or updated the pull request, confused when the gate rejects the selection or one of these steps did not succeed. A reaction that GitHub refuses or does not answer is logged and changes neither the result nor the reported error."
     scope = [ref.component("dispatcher"), ref.component("github_api"), ref.component("workflows")]
 }
 
@@ -768,11 +769,15 @@ impl.Bind(ref.invariant("writing_job_is_separate")) {
     ]
 }
 
-impl.Bind(ref.invariant("only_new_claude_branches")) {
+impl.Bind(ref.invariant("only_own_claude_branches")) {
     verified_by = [
         impl.symbol("a_proposal_becomes_one_commit_on_a_new_branch_and_a_labeled_draft_pull_request")
         impl.symbol("a_proposal_that_changes_nothing_creates_no_branch")
         impl.symbol("when_the_pull_request_fails_only_the_branch_of_this_run_is_deleted")
+        impl.symbol("a_proposal_on_a_pull_request_of_this_job_adds_one_commit_to_its_branch_without_force")
+        impl.symbol("a_pull_request_that_breaks_any_condition_is_not_updated")
+        impl.symbol("when_moving_the_branch_fails_the_owner_learns_whether_the_pull_request_changed")
+        impl.symbol("on_a_pull_request_propose_changes_rests_on_the_head_and_refuses_one_that_cannot_be_updated")
     ]
 }
 
