@@ -18,6 +18,8 @@ build と公開は、Cloudflare の [Workers Builds](https://developers.cloudfla
 
 Cloudflare の dashboard で Worker の Settings > Build を開き、次の値にします。これらの値はリポジトリでは管理できません。
 
+設定は、`main` を build する Production と、ほかの branch を build する Previews Base に分かれています。Root directory と Build command は、両方に設定してください。Previews Base の値は、branch を最初に push したときにその branch の preview へ写されます。後から変えた値は、それより前に作られた preview には反映されません。
+
 | 項目 | 値 |
 | --- | --- |
 | Production branch | `main` |
