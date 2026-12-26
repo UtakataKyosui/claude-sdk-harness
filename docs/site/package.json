@@ -12,7 +12,7 @@
     "doctor": "blume doctor"
   },
   "dependencies": {
-    "blume": "2.3.0"
+    "blume": "2.3.2"
   },
   "devDependencies": {
     "wrangler": "4.177.0"
