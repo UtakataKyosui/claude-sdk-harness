@@ -47,8 +47,10 @@ Nix を使う場合は `nix develop` で開発シェルに入ってから同じ�
 Example:
 
 ```text
-@claude --role reviewer --stack pstack --mcp github PR #42 をレビューして要点を説明してください。
+@claude --role reviewer --stack pstack --mcp github このPRをレビューして要点を説明してください。
 ```
+
+読めるのは comment を付けた PR の差分だけです。レビューしたい PR に投稿してください。
 
 ## 実行入口と結果
 
