@@ -22,10 +22,27 @@ ael.Component("types") {
     ]
 }
 
+ael.Component("failure") {
+    title = "Publishable failures"
+    statement = "HarnessError, the only error whose message may appear in the public Actions log or step summary, and the mapping from Claude SDK codes to fixed text."
+    forbids = [
+        ael.Forbid(ref.component("types")) { reason = "failure is a leaf that every other component may import; it must not depend on harness types." }
+        ael.Forbid(ref.component("config")) { reason = "config imports failure; the reverse import would be a cycle." }
+        ael.Forbid(ref.component("github_tools")) { reason = "github_tools imports failure; the reverse import would be a cycle." }
+        ael.Forbid(ref.component("protocol")) { reason = "The failure text must stay independent of the parser, which handles untrusted comment text." }
+        ael.Forbid(ref.component("dispatcher")) { reason = "dispatcher imports failure; the reverse import would be a cycle." }
+        ael.Forbid(ref.component("runner")) { reason = "runner imports failure; the reverse import would be a cycle." }
+    ]
+    preserves = [ref.invariant("published_failure_reasons_are_safe")]
+}
+
 ael.Component("github_tools") {
     title = "GitHub MCP tools"
     statement = "The GitHub API tools offered to the agent (file read, code search, issue and pull request creation, PR change read), the Agent Generated label handling, and the role and server allowlist filter."
-    uses = [ael.Use(ref.component("types")) { purpose = "Uses the tool name and MCP policy types." }]
+    uses = [
+        ael.Use(ref.component("types")) { purpose = "Uses the tool name and MCP policy types." }
+        ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
+    ]
     forbids = [
         ael.Forbid(ref.component("config")) { reason = "config.ts imports github-tools.ts to learn the tool names; the reverse import would be a cycle." }
         ael.Forbid(ref.component("protocol")) { reason = "github-tools is below the command parser; importing upward creates a cycle." }
@@ -45,6 +62,7 @@ ael.Component("config") {
     uses = [
         ael.Use(ref.component("types")) { purpose = "Uses the role vocabulary and the HarnessConfig type." }
         ael.Use(ref.component("github_tools")) { purpose = "validateConfig derives the set of valid tool names from createGitHubTools." }
+        ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
     ]
     forbids = [
         ael.Forbid(ref.component("protocol")) { reason = "protocol.ts imports config.ts for isIdentifier; the reverse import would be a cycle." }
@@ -79,6 +97,7 @@ ael.Component("dispatcher") {
         ael.Use(ref.component("protocol")) { purpose = "Parses the comment command and checks repository identity." }
         ael.Use(ref.component("config")) { purpose = "Loads and validates the configuration that selections are resolved against." }
         ael.Use(ref.component("types")) { purpose = "Uses the event and config types." }
+        ael.Use(ref.component("failure")) { purpose = "Raises HarnessError and reports the failure reason." }
     ]
     forbids = [
         ael.Forbid(ref.component("runner")) {
@@ -104,8 +123,11 @@ ael.Component("runner") {
         ael.Use(ref.component("config")) { purpose = "Loads and validates the configuration." }
         ael.Use(ref.component("github_tools")) { purpose = "Builds the MCP tools and posts the result comment." }
         ael.Use(ref.component("types")) { purpose = "Uses the config, event and GitHub response types." }
+        ael.Use(ref.component("failure")) { purpose = "Replaces SDK and dependency errors with publishable ones and reports the reason." }
     ]
     preserves = [
+        ref.invariant("owner_gate")
+        ref.invariant("published_failure_reasons_are_safe")
         ref.invariant("pinned_repo_owned_skills")
         ref.invariant("mcp_allowlist_matches_defined_tools")
         ref.invariant("run_metadata_excludes_sensitive_text")
@@ -143,9 +165,9 @@ ael.Operation(ref.component("protocol"), "parse_command") {
 
 ael.Operation(ref.component("dispatcher"), "authorize_comment") {
     title = "Authorize comment"
-    statement = "Accepts only a created issue comment whose author login equals the repository owner login and whose repository identity matches the running repository."
+    statement = "Accepts only a created issue comment whose author login equals the repository owner login, that no GitHub App posted, and whose repository identity matches the running repository."
     pre = ["The event payload comes from GITHUB_EVENT_PATH and is treated as untrusted."]
-    post = ["Returns true only when action, comment id, issue number, owner login, full name and owner identity all match exactly."]
+    post = ["Returns true only when action, comment id, issue number, owner login, full name and owner identity all match exactly and performed_via_github_app is null or absent."]
     errors = {
         not_authorized = "Returns false; the dispatcher then writes no output."
     }
@@ -179,8 +201,9 @@ ael.Operation(ref.component("github_tools"), "create_pull_request") {
 ael.Invariant("owner_gate") {
     category = "security"
     title = "Owner gate"
-    statement = "Only a created issue_comment event whose author login exactly equals the repository owner login, in the running repository, can select a role. The workflow job conditions and the dispatcher code both enforce it. An organization-owned repository therefore cannot be started by an ordinary user comment."
-    scope = [ref.component("dispatcher"), ref.component("workflows")]
+    statement = "Only a created issue_comment event whose author login exactly equals the repository owner login, that was not posted through a GitHub App (performed_via_github_app is null), in the running repository, can select a role. The workflow job conditions and the dispatcher code both enforce it. The runner fetches the comment again before the model call and rejects a changed author or body, and any response that does not state performed_via_github_app as null. A comment posted with the owner's own token, an OAuth app or the gh CLI is indistinguishable from the owner's and passes. An organization-owned repository therefore cannot be started by an ordinary user comment."
+    scope = [ref.component("dispatcher"), ref.component("workflows"), ref.component("runner")]
+    assumes = [ref.assumption("github_marks_app_comments")]
 }
 
 ael.Invariant("strict_command_grammar") {
@@ -248,6 +271,13 @@ ael.Invariant("run_metadata_excludes_sensitive_text") {
     scope = [ref.component("runner")]
 }
 
+ael.Invariant("published_failure_reasons_are_safe") {
+    category = "security"
+    title = "Published failure reasons are safe"
+    statement = "The log annotation and the step summary show only a HarnessError message, built from fixed text, configured identifiers, environment variable names and numeric codes. SDK text and unexpected errors are replaced, so no token, comment text or model output reaches the public log."
+    scope = [ref.component("failure"), ref.component("runner")]
+}
+
 # ---------------------------------------------------------------------------
 # Assumptions (documented in .github/agent/README.md and docs/site/docs/dispatcher.md)
 # ---------------------------------------------------------------------------
@@ -256,6 +286,12 @@ ael.Assumption("github_drops_unsettable_labels") {
     title = "GitHub drops labels the caller may not set"
     statement = "A create-issue request that names a label the actor cannot set succeeds without that label."
     if_broken = "If GitHub applied labels the actor may not set, or failed loudly instead of dropping them, the post-creation confirmation would no longer be what detects a missing label."
+}
+
+ael.Assumption("github_marks_app_comments") {
+    title = "GitHub marks comments posted through a GitHub App"
+    statement = "The issue_comment payload and the issue comment API set performed_via_github_app to a non-null value when a GitHub App posted the comment on a user's behalf."
+    if_broken = "A comment that an app posted under the owner's name would pass the owner gate, because its author login equals the owner login."
 }
 
 ael.Assumption("no_atomic_pr_create_and_label") {
@@ -270,8 +306,8 @@ ael.Assumption("no_atomic_pr_create_and_label") {
 
 ael.Decision("owner_exact_match_gate") {
     title = "Owner exact-match gate"
-    statement = "Authorize by exact equality between the comment author login and the repository owner login, checked in every workflow job condition and again in code. Team membership, collaborator permission and author_association are not consulted."
-    rationale = "A single exact comparison is the safe-side default recorded in docs/site/docs/dispatcher.md. It deliberately excludes organization-owned repositories for ordinary users."
+    statement = "Authorize by exact equality between the comment author login and the repository owner login, and reject comments posted through a GitHub App. Both are checked in every workflow job condition and again in code. Team membership, collaborator permission and author_association are not consulted."
+    rationale = "A single exact comparison is the safe-side default recorded in docs/site/docs/dispatcher.md. It deliberately excludes organization-owned repositories for ordinary users. A login match alone also accepts comments that an AI assistant or another GitHub App posts as the owner, so performed_via_github_app must be null."
     rejected_alternatives = {
         author_association_alone = "MEMBER covers any organization member and COLLABORATOR includes read-only collaborators, so it is not a sufficient authorization signal on its own (docs/site/docs/dispatcher.md)."
         team_membership = "Needs an organization members permission that GITHUB_TOKEN is expected to lack, so it would require a dedicated GitHub App token; recorded as an unimplemented design proposal in docs/site/docs/dispatcher.md, not verified."
@@ -304,6 +340,17 @@ ael.Decision("pinned_repo_owned_skills_only") {
 # ---------------------------------------------------------------------------
 
 impl.Bind(ref.component("types")) { owns = [impl.glob(".github/agent/src/types.ts")] }
+
+impl.Bind(ref.component("failure")) {
+    owns = [impl.glob(".github/agent/src/failure.ts")]
+    code = [
+        impl.symbol("HarnessError")
+        impl.symbol("claudeFailure")
+        impl.symbol("describeFailure")
+        impl.symbol("reportFailure")
+        impl.symbol("safeError")
+    ]
+}
 
 impl.Bind(ref.component("config")) {
     owns = [
@@ -391,6 +438,10 @@ impl.Bind(ref.invariant("owner_gate")) {
         impl.symbol("only_created_issue_comments_by_the_repository_owner_reach_the_output")
         impl.symbol("an_organization_repository_is_not_triggered_by_an_ordinary_user_comment")
         impl.symbol("every_job_that_can_run_the_agent_is_gated_on_an_owner_authored_created_issue_comment")
+        impl.symbol("configured_roles_role_workflows_and_dispatcher_jobs_are_the_same_five_roles")
+        impl.symbol("a_comment_that_a_github_app_posted_as_the_owner_does_not_reach_the_output")
+        impl.symbol("a_comment_whose_author_or_body_differs_on_github_never_reaches_the_sdk")
+        impl.symbol("a_comment_posted_through_a_github_app_or_not_confirmed_otherwise_never_reaches_the_sdk")
     ]
 }
 
@@ -463,5 +514,14 @@ impl.Bind(ref.invariant("run_metadata_excludes_sensitive_text")) {
     verified_by = [
         impl.symbol("metadata_artifacts_contain_no_prompts_or_model_output")
         impl.symbol("redacts_exact_runtime_secrets_and_known_token_formats")
+    ]
+}
+
+impl.Bind(ref.invariant("published_failure_reasons_are_safe")) {
+    verified_by = [
+        impl.symbol("sdk_failures_name_a_known_code_and_never_repeat_sdk_text")
+        impl.symbol("an_unexpected_step_error_is_replaced_before_mastra_logs_it")
+        impl.symbol("a_published_failure_reason_is_one_annotation_line_and_hides_unknown_errors")
+        impl.symbol("a_rejected_credential_fails_the_run_posts_nothing_and_leaks_nothing_to_the_log_or_summary")
     ]
 }

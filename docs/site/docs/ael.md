@@ -9,6 +9,8 @@ description: AEL（Agentic Engineering Language）で .ael/ の仕様を検査�
 
 このリポジトリは [AEL](https://github.com/0xff-ai/ael)（Agentic Engineering Language、サイトは ael.sh）の仕様を `.ael/` に持ち、`ael check` で検査できます。`ael.sh` は AEL のサイトのドメイン名です。
 
+[Issue #6](https://github.com/UtakataKyosui/claude-sdk-harness/issues/6) は、当初 `ael.sh` という名前の shell script を想定して、CLI 契約と実装後のテストを受け入れ条件にしています。このリポジトリに `ael.sh` という script はありません。ここで導入したのは既存の `ael` CLI による仕様検査で、Issue #6 の script に関する条件は満たしていません。
+
 AEL は開発時の検査ツールです。runner、dispatcher、workflow のどれからも呼ばれず、実行時には連携しません。検査は手動のコマンドで、CI にも hook にも組み込んでいません（理由は「CI と hook」を参照）。
 
 ## AEL とは
@@ -51,6 +53,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | コンポーネント | 所有するファイル |
 | --- | --- |
 | `types` | `.github/agent/src/types.ts` |
+| `failure` | `src/failure.ts`（公開ログに出してよいエラー） |
 | `github_tools` | `src/github-tools.ts`、`src/generate-mcp-types.ts` |
 | `config` | `src/config.ts`、`src/default-config.ts`、ルートの `agent.config.ts` |
 | `protocol` | `src/protocol.ts` |
@@ -64,6 +67,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 - `dispatcher` は `runner` と `github_tools` を直接 import してはいけません。
 - `github_tools` と `config` は、上位のコンポーネントへ向かう import を禁止します（`config.ts` が `github-tools.ts` を import するため、逆向きは循環になります）。
 - `types` はどのコンポーネントにも依存しません。
+- `failure` は SDK の型だけを使い、どのコンポーネントにも依存しません。
 
 意図的な違反で検査が失敗することを確認済みです。`protocol.ts` に `mastra-runner.js`、`dispatch.ts` に `github-tools.js` の import を一時的に足すと、いずれも `arch/forbidden-dep` で失敗します（確認後に元へ戻しました）。
 
@@ -73,7 +77,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 | 不変条件 | 内容 | 束縛したテスト |
 | --- | --- | --- |
-| `owner_gate` | `created` の issue comment で、作者 login が repository owner と完全一致するときだけ role を選べる | `protocol.test.ts`、`workflows.test.ts` |
+| `owner_gate` | `created` の issue comment で、作者 login が repository owner と完全一致し、GitHub App 経由の投稿でないときだけ role を選べる。runner は model を呼ぶ前に API で再確認する | `protocol.test.ts`、`workflows.test.ts`、`mastra-execution.test.ts` |
 | `strict_command_grammar` | 未知・重複・値なしの option、空や重複の MCP、識別子でない値を parser が拒否する | `protocol.test.ts` |
 | `dispatch_output_is_role_only` | `GITHUB_OUTPUT` には固定 role の1行だけを書く。workflow の `run:` で式や非信頼テキストを展開しない | `protocol.test.ts`、`workflows.test.ts` |
 | `configured_selections_only` | 設定にない stack や MCP は出力なしで失敗する | `protocol.test.ts` |
@@ -83,6 +87,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `issue_label_confirmed` | issue の create request に label を含め、応答で確認する | `github-tools.test.ts` |
 | `pr_label_failure_reported` | PR の label 付与に失敗したら close を試み、失敗を必ず返す（atomic ではない） | `github-tools.test.ts` |
 | `run_metadata_excludes_sensitive_text` | メタデータに prompt と model 出力を含めず、既知の秘密を伏せる | `mastra-runner.test.ts` |
+| `published_failure_reasons_are_safe` | 公開ログと step summary の失敗理由は `HarnessError` の文面だけから作り、SDK や想定外のエラー文を出さない | `mastra-runner.test.ts`、`mastra-execution.test.ts` |
 
 ### 設計判断
 
@@ -90,13 +95,13 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 ## 検査結果
 
-`2026-12-13` に `@0xff-ai/ael@0.2.0` で実行した出力です。
+`2026-12-26` に `@0xff-ai/ael@0.2.0` で実行した出力です。
 
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
-ael check: 26 entities | 0 active changes | 0 errors, 0 warnings
-coverage:  35/35 public TypeScript symbols covered by component ownership or explicit anchors (100%)
-verified by: 31/31 anchors resolved (not executed; run your test suite)
+ael check: 29 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  40/40 public TypeScript symbols covered by component ownership or explicit anchors (100%)
+verified by: 39/39 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと
@@ -117,7 +122,7 @@ verified by: 31/31 anchors resolved (not executed; run your test suite)
 
 ## CI と hook
 
-CI の job も hook も追加していません。`workflows.test.ts` が、すべての workflow の trigger を `issue_comment`（dispatcher）または `workflow_call`（role）に限定することを検査するため、`pull_request` で `ael check` を走らせる job は、そのテストに反します。CI に組み込む場合は、先にその方針を決めます。AEL の CI gate の例は `npx -y @0xff-ai/ael@0.2.0 doc workflow` で読めます。
+CI の job も hook も追加していません。`workflows.test.ts` は、agent を動かす6つの workflow 以外に、`pull_request` と `push` だけで起動し、secret を使わず `contents: read` だけを持つ workflow を許可しています。`ael check` を CI に組み込む場合はこの範囲で追加します（[Issue #16](https://github.com/UtakataKyosui/claude-sdk-harness/issues/16)）。AEL の CI gate の例は `npx -y @0xff-ai/ael@0.2.0 doc workflow` で読めます。
 
 ## 参照
 
