@@ -48,6 +48,30 @@ jobs:
       - name: Check types
         run: pnpm --dir .github/agent typecheck
 
+  production:
+    name: Production runner smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.11.1
+          package-manager-cache: false
+
+      - name: Install production dependencies
+        run: |
+          cd .github/agent
+          corepack pnpm install --frozen-lockfile --prod --ignore-scripts
+
+      - name: Exercise the runner with mock services
+        run: node --test .github/agent/src/production-smoke.test.ts
+
   # Loads action.yml on a real runner. The event is not a comment, so the gate ends the action.
   action:
     name: Action gate
