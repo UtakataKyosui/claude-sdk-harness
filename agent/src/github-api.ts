@@ -23,7 +23,10 @@ export async function githubRequest<T = unknown>(
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-/** The status of a request whose content does not matter. A write is sent with an empty JSON object. */
+/**
+ * The status of a request whose content does not matter. A write is sent with an empty JSON object.
+ * GitHub answers 403 both for a missing permission and for a rate limit; the latter is returned as 429.
+ */
 export async function githubStatus(
   token: string,
   repository: string,
@@ -38,10 +41,15 @@ export async function githubStatus(
       headers: requestHeaders(token),
       signal: AbortSignal.timeout(10_000)
     });
-    return response.status;
+    return response.status === 403 && await isRateLimited(response) ? 429 : response.status;
   } catch {
     return null;
   }
+}
+
+async function isRateLimited(response: Response): Promise<boolean> {
+  return response.headers.has("retry-after") || response.headers.get("x-ratelimit-remaining") === "0" ||
+    /rate limit/i.test(await response.text());
 }
 
 export function requestHeaders(token: string): HeadersInit {

@@ -408,7 +408,7 @@
         },
         "agent::src::mastra-execution.test::permissions_that_the_job_does_not_grant_remove_tools_and_are_named_in_the_result_comment": {
           "file": "agent/src/mastra-execution.test.ts",
-          "body_hash": "30d3221d481b60586348db4c2b6cf80552e56e48c676ff80e0cabac7d3ed2530"
+          "body_hash": "d9819af2bf9f6434af10d4ede0970a9f1af5e3b19d60ec54d123a51fdf1c4f90"
         },
         "agent::src::permissions.test::any_answer_other_than_the_expected_one_counts_as_not_granted": {
           "file": "agent/src/permissions.test.ts",
@@ -568,7 +568,7 @@
       "signatures": {
         "agent::src::github-tools::createGitHubTools": {
           "file": "agent/src/github-tools.ts",
-          "signature_hash": "62ca098bc640c9e2e5a594659f6a0befb977792b117b05a7812a83b28b70974d"
+          "signature_hash": "96359b4d9664587a2155563e647818d1e101a5368337e94c301b550bf944a7f3"
         },
         "agent::src::github-tools::restrictMcpTools": {
           "file": "agent/src/github-tools.ts",
@@ -580,7 +580,7 @@
       "signatures": {
         "agent::src::github-writes::labelPullRequest": {
           "file": "agent/src/github-writes.ts",
-          "signature_hash": "356f87610d4549eaa4f9dbdab5e774a7f60cd6cbee120ae5e085002fde5c5604"
+          "signature_hash": "d634d843341449f6e46e805dec72fb6af568e6e186e0e15e1da9e5e5c4b6dd41"
         },
         "agent::src::github-writes::postIssueComment": {
           "file": "agent/src/github-writes.ts",
@@ -592,7 +592,7 @@
       "signatures": {
         "agent::src::permissions::probeJobPermissions": {
           "file": "agent/src/permissions.ts",
-          "signature_hash": "3273100959ef48a518c02f5b674697928ff0824483142e91c660332eddacfec8"
+          "signature_hash": "9c2fe674b70d4fcbd2377336c68d51334da933c9bfa4a1fda0997a7f59b71c6b"
         },
         "agent::src::permissions::requireCommentPermission": {
           "file": "agent/src/permissions.ts",
@@ -652,7 +652,7 @@
         },
         "agent::src::mastra-runner::runHarness": {
           "file": "agent/src/mastra-runner.ts",
-          "signature_hash": "08369e1209d1bdd539db0fe90b392104b12c3da46ad14a080e6d316233047b0e"
+          "signature_hash": "6c76637b1eff59a7a5f0909680dcb072993892002e72a76fde21edf0fc8d7afe"
         },
         "agent::src::mastra-runner::selectExposedTools": {
           "file": "agent/src/mastra-runner.ts",
@@ -660,7 +660,7 @@
         },
         "agent::src::mastra-runner::writeRunArtifact": {
           "file": "agent/src/mastra-runner.ts",
-          "signature_hash": "b64205f971b202108370c7445e75cc567ad06bbee76e9e88d52e076fa7e8f90c"
+          "signature_hash": "0f074c6f97132c5e9b4e8d03ce5a2313423f223aed538f68e73d92c2067e21a9"
         }
       }
     },
@@ -692,7 +692,7 @@
       "signatures": {
         "agent::src::github-writes::createIssue": {
           "file": "agent/src/github-writes.ts",
-          "signature_hash": "11381128911fac0f61ae829e88707d0460cf5c397080747f34120c7bebca4df5"
+          "signature_hash": "882d34117226e4a4f404453d96bfff82a838a5672cf0750bbade11d23d09a330"
         }
       }
     },
@@ -700,7 +700,7 @@
       "signatures": {
         "agent::src::github-writes::createPullRequest": {
           "file": "agent/src/github-writes.ts",
-          "signature_hash": "fe7ce1c9c5b4be77d271d36c31cd5a98d8828d820b18276d6f53e91df28af106"
+          "signature_hash": "307873b121cda628c1e6d70255eb6d17967873d3c3e01630314037580760dcc5"
         }
       }
     },

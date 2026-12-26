@@ -12,7 +12,7 @@ import {
 } from "./github-tools.ts";
 import { proposalBranch } from "./proposal.ts";
 import type { Fetcher } from "./github-api.ts";
-import { createIssue, createPullRequest, postIssueComment } from "./github-writes.ts";
+import { createIssue, createPullRequest, postIssueComment, type CreatedItem } from "./github-writes.ts";
 
 test("exposes only registered tools allowed by the role and server with deny taking priority", () => {
   const tools = restrictMcpTools(
@@ -353,4 +353,29 @@ test("limits file reads and keeps search scoped to the configured repository", a
     searchRepositoryCode("unit-test-value", "owner/repo", "repo:other/private", fetcher),
     /qualifiers/
   );
+});
+
+test("confirms the returned PR label or verifies it with a GET before claiming success", async () => {
+  for (const [labels, actual, successful] of [
+    [[{ name: "Agent Generated" }], [], true],
+    [[], [{ name: "Agent Generated" }], true],
+    [[], [], false],
+    [[{ name: "Other" }], [], false],
+    [{ unexpected: true }, [], false]
+  ] as const) {
+    const records: CreatedItem[] = [];
+    const fetcher: Fetcher = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/labels/Agent%20Generated")) return response(200, { name: "Agent Generated" });
+      if (url.endsWith("/pulls")) return response(201, { number: 23, html_url: "https://github.com/owner/repo/pull/23" });
+      if (url.endsWith("/labels")) return response(200, init?.method === "POST" ? labels : actual);
+      if (url.endsWith("/pulls/23")) return response(200, { state: "closed" });
+      throw new Error("Unexpected request");
+    };
+    const result = createPullRequest("test", "owner/repo", { title: "t", body: "b", head: "feature", base: "main" }, fetcher, item => records.push(item));
+    if (successful) await result;
+    else await assert.rejects(result, /label assignment failed/);
+    assert.deepEqual(records[0], { kind: "pull_request", number: 23, label: "unconfirmed", closure: "not_attempted" });
+    assert.deepEqual(records.at(-1), { kind: "pull_request", number: 23, label: successful ? "confirmed" : "unconfirmed", closure: successful ? "not_attempted" : "confirmed" });
+  }
 });

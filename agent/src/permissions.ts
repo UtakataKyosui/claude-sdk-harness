@@ -5,6 +5,12 @@ import type { GitHubToolName } from "./types.ts";
 /** What a tool needs from the `permissions:` of the calling job. */
 export type JobPermission = "contents: read" | "issues: write" | "pull-requests: read" | "pull-requests: write";
 
+export type PermissionCheck = "denied" | "unconfirmed";
+
+function isDenied(status: number | null): boolean {
+  return status === 401 || status === 403 || status === 404;
+}
+
 export const toolPermissions: Record<GitHubToolName, readonly JobPermission[]> = {
   read_file: ["contents: read"],
   search_code: ["contents: read"],
@@ -24,20 +30,22 @@ export async function probeJobPermissions(
   repository: string,
   needed: ReadonlySet<JobPermission>,
   triggeringPullRequest: number | undefined,
-  fetcher: Fetcher
+  fetcher: Fetcher,
+  diagnostics = new Map<JobPermission, PermissionCheck>()
 ): Promise<Set<JobPermission>> {
-  const probes: Record<JobPermission, () => Promise<boolean>> = {
-    "contents: read": () => canRead("/commits?per_page=1"),
-    "issues: write": () => canWrite("/issues"),
-    "pull-requests: read": async () =>
-      triggeringPullRequest !== undefined && await canRead(`/pulls/${triggeringPullRequest}/files?per_page=1`),
-    "pull-requests: write": () => canWrite("/pulls")
+  const probes: Record<JobPermission, { path: string | undefined; method: "GET" | "POST" }> = {
+    "contents: read": { path: "/commits?per_page=1", method: "GET" },
+    "issues: write": { path: "/issues", method: "POST" },
+    "pull-requests: read": { path: triggeringPullRequest === undefined ? undefined : `/pulls/${triggeringPullRequest}/files?per_page=1`, method: "GET" },
+    "pull-requests: write": { path: "/pulls", method: "POST" }
   };
-  const canRead = async (path: string) => await githubStatus(token, repository, path, "GET", fetcher) === 200;
-  const canWrite = async (path: string) => await githubStatus(token, repository, path, "POST", fetcher) === 422;
-
-  const granted = await Promise.all([...needed].map(async (permission) =>
-    await probes[permission]() ? permission : undefined));
+  const granted = await Promise.all([...needed].map(async (permission) => {
+    const { path, method } = probes[permission];
+    const status = path === undefined ? null : await githubStatus(token, repository, path, method, fetcher);
+    if (status === (method === "GET" ? 200 : 422)) return permission;
+    diagnostics.set(permission, isDenied(status) ? "denied" : "unconfirmed");
+    return undefined;
+  }));
   return new Set(granted.filter((permission) => permission !== undefined));
 }
 
@@ -50,7 +58,7 @@ export async function requireCommentPermission(
 ): Promise<void> {
   const status = await githubStatus(token, repository, `/issues/${issueNumber}/comments`, "POST", fetcher);
   if (status === 422) return;
-  throw new HarnessError(status === 403 || status === 404
+  throw new HarnessError(isDenied(status)
     ? "The job may not post the result comment; add `issues: write` to the permissions of the calling job"
     : `The permission to post the result comment could not be confirmed (${status ?? "no answer"})`);
 }
@@ -71,15 +79,16 @@ export function splitByPermission(
 }
 
 /** A note for the result comment about tools that the job does not allow, or an empty string. */
-export function missingPermissionNote(missing: ReadonlyMap<JobPermission, readonly GitHubToolName[]>): string {
+export function missingPermissionNote(missing: ReadonlyMap<JobPermission, readonly GitHubToolName[]>,
+  diagnostics: ReadonlyMap<JobPermission, PermissionCheck> = new Map()): string {
   if (!missing.size) return "";
   return [
     "",
     "",
     "---",
-    "このジョブに許可されていない権限があるため、次の道具は使っていません。",
+    "権限を確認できなかったため、次の道具は使っていません。",
     "",
     ...[...missing].map(([permission, tools]) =>
-      `- \`${permission}\` がない: ${tools.map((tool) => `\`${tool}\``).join("、")}`)
+      `- \`${permission}\` ${diagnostics.get(permission) === "denied" ? "拒否または参照不可" : "確認不能（API の応答や設定を確認）"}: ${tools.map((tool) => `\`${tool}\``).join("、")}`)
   ].join("\n");
 }

@@ -2,7 +2,7 @@ import { tool, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk"
 import { z } from "zod";
 import { HarnessError } from "./failure.ts";
 import { API_ROOT, apiFailure, githubRequest, requestHeaders, type Fetcher } from "./github-api.ts";
-import { createIssue, createPullRequest, LABEL } from "./github-writes.ts";
+import { createIssue, createPullRequest, LABEL, type RecordCreation } from "./github-writes.ts";
 import {
   checkProposal,
   commitPattern,
@@ -147,7 +147,8 @@ export function createGitHubTools(
   defaultBranch = "main",
   triggeringPullRequest?: number,
   reading: SourceReading = newSourceReading(),
-  draft: ProposalDraft = { protectedPaths: [] }
+  draft: ProposalDraft = { protectedPaths: [] },
+  recordCreation?: RecordCreation
 ): SdkMcpToolDefinition<any>[] {
   // A proposal must rest on the version that it changes.
   const baseVersion = triggeringPullRequest === undefined ? "default_branch" : "head";
@@ -261,7 +262,7 @@ export function createGitHubTools(
       },
       async ({ title, body }) => {
         try {
-          const issue = await createIssue(token, repository, { title, body }, fetcher);
+          const issue = await createIssue(token, repository, { title, body }, fetcher, recordCreation);
           return textResult({ number: issue.number, url: issue.html_url, label: LABEL });
         } catch (error) {
           return errorResult(error);
@@ -279,7 +280,7 @@ export function createGitHubTools(
       },
       async ({ title, body, head, base }) => {
         try {
-          const pull = await createPullRequest(token, repository, { title, body, head, base }, fetcher);
+          const pull = await createPullRequest(token, repository, { title, body, head, base }, fetcher, recordCreation);
           return textResult({ number: pull.number, url: pull.html_url, label: LABEL });
         } catch (error) {
           return errorResult(error);

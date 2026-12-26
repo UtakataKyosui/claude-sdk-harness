@@ -136,7 +136,7 @@ function fakeGitHub(options: GitHubOptions = {}) {
       case `GET /git/ref/heads/${BRANCH}`: return branch ? json({ object: { sha: branch } }) : json({}, 404);
       case `DELETE /git/refs/heads/${BRANCH}`: branch = undefined; return new Response(null, { status: 204 });
       case "POST /pulls": return json({ number: 9, html_url: "https://github.com/owner/repo/pull/9" }, 201);
-      case "POST /issues/9/labels": return json([], 200);
+      case "POST /issues/9/labels": return json([{ name: "Agent Generated" }], 200);
       case "PATCH /pulls/9": return json({});
       case "POST /issues/7/comments": return json({ html_url: "x" }, 201);
       default: throw new Error(`Unexpected request: ${request}`);

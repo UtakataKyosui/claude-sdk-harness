@@ -17,9 +17,11 @@ import {
   unseenChangesNote,
   type ProposalDraft
 } from "./github-tools.ts";
-import { postIssueComment } from "./github-writes.ts";
+import { postIssueComment, type CreatedItem } from "./github-writes.ts";
 import {
   missingPermissionNote,
+  type JobPermission,
+  type PermissionCheck,
   probeJobPermissions,
   requireCommentPermission,
   splitByPermission,
@@ -80,7 +82,7 @@ export async function runHarness(
   env: RunnerEnvironment = process.env,
   fetcher: Fetcher = fetch,
   queryAgent: typeof query = query,
-  overrides: { root?: string; config?: HarnessConfig } = {}
+  overrides: { root?: string; config?: HarnessConfig; createServer?: typeof createSdkMcpServer } = {}
 ): Promise<{ commentUrl: string; artifactPath: string }> {
   const eventPath = env.GITHUB_EVENT_PATH;
   const repository = env.GITHUB_REPOSITORY;
@@ -147,10 +149,15 @@ export async function runHarness(
     conversation,
     comment: comment.body
   });
+  const createdItems = new Map<string, CreatedItem>();
+  const recordCreation = (item: CreatedItem) => {
+    createdItems.set(`${item.kind}:${item.number}`, item);
+    console.log(`Created ${item.kind} #${item.number}: label=${item.label}, closure=${item.closure}`);
+  };
   // Fixed before the model starts: a later push to the pull request does not change what the run reads.
   const reading = newSourceReading(origin.head);
   const allowedTools = selectExposedTools(
-    createGitHubTools(token, repository, fetcher, event.repository.default_branch, pullRequest, reading, draft),
+    createGitHubTools(token, repository, fetcher, event.repository.default_branch, pullRequest, reading, draft, recordCreation),
     role,
     selection.mcps[0],
     pullRequest !== undefined
@@ -161,13 +168,14 @@ export async function runHarness(
   const toolNames = githubToolNames.filter((name) =>
     name !== unavailable && allowedTools.some((tool) => tool.name === name));
   const needed = new Set(toolNames.flatMap((name) => toolPermissions[name]));
-  const granted = await probeJobPermissions(token, repository, needed, pullRequest, fetcher);
+  const diagnostics = new Map<JobPermission, PermissionCheck>();
+  const granted = await probeJobPermissions(token, repository, needed, pullRequest, fetcher, diagnostics);
   const { usable, missing } = splitByPermission(toolNames, granted);
   const mcpTools = allowedTools.filter(({ name }) => usable.some((tool) => tool === name));
   if (!mcpTools.length) {
-    throw new HarnessError("No tools are enabled for the selected role, MCP and job permissions");
+    throw new HarnessError("No tools could be enabled for the selected role, MCP and job permissions; check permission verification and GitHub API availability");
   }
-  const server = createSdkMcpServer({
+  const server = (overrides.createServer ?? createSdkMcpServer)({
     name: MCP_SERVER_NAME,
     version: "1.0.0",
     instructions: "Use only these narrow tools to inspect repository source or create labeled issues and pull requests.",
@@ -224,7 +232,7 @@ export async function runHarness(
     const proposed = proposalDirectory !== undefined && draft.proposal !== undefined && !limitError;
     if (proposed) await writeProposalFile(proposalDirectory, draft);
     const commentBody = markResult(
-      `## Claude ${roleName}\n\n${safeOutput}${unseen}${missingPermissionNote(missing)}${proposed ? PROPOSAL_NOTE : ""}`
+      `## Claude ${roleName}\n\n${safeOutput}${unseen}${missingPermissionNote(missing, diagnostics)}${proposed ? PROPOSAL_NOTE : ""}`
     );
     const posted = await postIssueComment(token, repository, issueNumber, commentBody, fetcher);
     outputLength = safeOutput.length;
@@ -251,7 +259,8 @@ export async function runHarness(
       commentUrl,
       costUsd: record.costUsd,
       numTurns: record.numTurns,
-      durationMs: record.durationMs
+      durationMs: record.durationMs,
+      createdItems: [...createdItems.values()]
     };
     artifactPath = await recordRun(root, env, metadata, failureReason);
   }
@@ -498,6 +507,7 @@ async function writeRunSummary(
     costUsd: number | null;
     numTurns: number | null;
     durationMs: number | null;
+    createdItems?: CreatedItem[];
   }
 ): Promise<void> {
   if (!summaryPath) return;
@@ -515,6 +525,7 @@ async function writeRunSummary(
     `- Turns: ${metadata.numTurns ?? "unavailable"}`,
     `- Duration: ${metadata.durationMs === null ? "unavailable" : `${(metadata.durationMs / 1000).toFixed(1)} s`}`,
     `- Metadata artifact: \`${basename(metadata.artifactPath)}\``,
+    ...(metadata.createdItems ?? []).map(item => `- Created ${item.kind} #${item.number}: label=${item.label}, closure=${item.closure}`),
     ...(metadata.commentUrl ? [`- Result comment: ${metadata.commentUrl}`] : [])
   ].join("\n") + "\n";
   await appendFile(summaryPath, body, { encoding: "utf8", mode: 0o600 });
@@ -538,6 +549,7 @@ export async function writeRunArtifact(
     costUsd: number | null;
     numTurns: number | null;
     durationMs: number | null;
+    createdItems?: CreatedItem[];
   }
 ): Promise<string> {
   const runId = safeRunId(env.GITHUB_RUN_ID);

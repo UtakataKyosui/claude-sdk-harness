@@ -69,7 +69,7 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 ## Label の意味
 
 - Issue。`Agent Generated` label の存在確認と作成を試みた後、同じ作成 request に label を含めます。GitHub は呼び出し元が label を設定できない場合に label を黙って落とすことがあるため、応答の `labels` に含まれることを確認し、含まれなければ「issue は作成済みだが label は未確認」として失敗を返します。作成済みの issue は取り消しません。
-- Pull request。GitHub の PR 作成 API には label を含められません。作成後に label を付け、失敗した場合は close を試みます。close も失敗し得るため、label のない open な PR が残る場合があります。close の結果にかかわらず label 付与の失敗を返します。
+- Pull request。GitHub の PR 作成 API には label を含められません。作成後に label を付け、応答に label がなければ一覧を取得し直して確かめます。付与に失敗したか、確かめられない場合は close を試みます。close も失敗し得るため、label のない open な PR が残る場合があります。close の結果にかかわらず label 付与の失敗を返します。
 - いずれも atomic な保証ではありません。API の失敗、crash、権限変更、並行する操作で、期待する label がない成果物が残り得ます。保証が必要な場合は別の repository automation で検証してください。
 
 ## Artifact
@@ -77,7 +77,7 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 | 項目 | 内容 |
 | --- | --- |
 | 生成元 | `mastra-runner.ts` の `writeRunArtifact()`。gate は artifact を作りません |
-| 内容 | `schema_version`、role、repository、issue 番号、comment id、stack、MCP、model、`status`（`completed`/`failed`）、出力の長さ、結果 comment の URL、費用の見積もり（`costUsd`、USD）、往復数（`numTurns`）、所要時間（`durationMs`、ミリ秒）、時刻。費用、往復数、所要時間は SDK の結果から取り、結果が返らなかったときは `null` です。instruction、model の出力、token は含みません |
+| 内容 | `schema_version`、role、repository、issue 番号、comment id、stack、MCP、model、`status`（`completed`/`failed`）、出力の長さ、結果 comment の URL、費用の見積もり（`costUsd`、USD）、往復数（`numTurns`）、所要時間（`durationMs`、ミリ秒）、作成した issue と PR（`createdItems`。種別、番号、label と close の確認状態）、時刻。費用、往復数、所要時間は SDK の結果から取り、結果が返らなかったときは `null` です。instruction、model の出力、token は含みません |
 | 保存場所 | runner 上の `${{ runner.temp }}/claude-sdk-harness/run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>.json`（file 0600、directory 0700）。Actions artifact は `claude-<role>-<試行回数>`（`actions/upload-artifact` v7.0.2）。public repository の artifact は、サインインした人なら取得できます。保持期間は repository の設定に従います |
 | upload 条件 | gate が role を選んだとき、agent の step の成否にかかわらず `always()` で実行します。`if-no-files-found: warn` |
 | 書き込みの時点 | event と設定を検証し、GitHub API で comment と issue を確認した後の `try` の `finally` で書き込みます。agent の実行や結果 comment の投稿が失敗した場合は `status: "failed"` で残ります。上限で止まり、途中の内容を投稿した場合も `failed` で、結果 comment の URL と出力の長さが入ります（`schema_version` 2 から） |
@@ -158,6 +158,7 @@ prompt では、過去の comment を非信頼データとして扱い、起動�
 | `No Claude credential is set` | secret が未登録、名前が違う、または `with:` で渡していない |
 | `Both claude_code_oauth_token and anthropic_api_key are set` | 認証情報を2つ渡している |
 | `The job may not post the result comment` | job の `permissions:` に `issues: write` がない |
+| `The permission to post the result comment could not be confirmed` | GitHub API の一時的な障害か利用制限。時間をおいて再実行する |
 | `authentication_failed` | token か API キーが無効、または期限切れ |
 | `rate_limit`、`billing_error` | Claude の利用上限、または支払い |
 | `model_not_found` | 指定した model が使えない |

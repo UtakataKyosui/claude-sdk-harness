@@ -504,12 +504,12 @@ test("permissions that the job does not grant remove tools and are named in the 
   const workspace = await makeWorkspace(t);
   for (const { role, pullRequest = false, denied, tools, note } of [
     { role: "implementation", denied: ["/pulls"], tools: ["create_issue", "read_file", "search_code"],
-      note: ["- `pull-requests: write` がない: `create_pull_request`"] },
+      note: ["- `pull-requests: write` 拒否または参照不可: `create_pull_request`"] },
     { role: "implementation", denied: ["/commits?per_page=1"], tools: ["create_issue"],
-      note: ["- `contents: read` がない: `read_file`、`search_code`、`create_pull_request`"] },
+      note: ["- `contents: read` 拒否または参照不可: `read_file`、`search_code`、`create_pull_request`"] },
     { role: "reviewer", pullRequest: true, denied: [`/pulls/${ISSUE_NUMBER}/files?per_page=1`, "/issues"],
       tools: ["read_file", "search_code"],
-      note: ["- `pull-requests: read` がない: `read_pull_request_changes`", "- `issues: write` がない: `create_issue`"] },
+      note: ["- `pull-requests: read` 拒否または参照不可: `read_pull_request_changes`", "- `issues: write` 拒否または参照不可: `create_issue`"] },
     // The reviewer has no tool that creates a pull request, whatever the job grants.
     { role: "reviewer", denied: ["/pulls"], tools: ["create_issue", "read_file", "search_code"], note: [] }
   ]) {
@@ -551,7 +551,7 @@ test("the result comment names withheld files even when the answer does not", as
 
   await runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, queryAgent);
 
-  assert.match(github.posted[0], /^<!-- claude-sdk-harness:result -->\n## Claude reviewer\n\nlooks good\n\n---\n.*一部を見ずに[\s\S]*（1 件）: `src\/token\.ts`\n\n---\n[\s\S]*`issues: write` がない/);
+  assert.match(github.posted[0], /^<!-- claude-sdk-harness:result -->\n## Claude reviewer\n\nlooks good\n\n---\n.*一部を見ずに[\s\S]*（1 件）: `src\/token\.ts`\n\n---\n[\s\S]*`issues: write` 拒否または参照不可/);
   assert.doesNotMatch(github.posted[0], /hidden/);
 });
 
