@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { z } from "zod";
 import {
   createGitHubTools,
   createIssue,
   createPullRequest,
+  newSourceReading,
   postIssueComment,
+  pullRequestHead,
   readRepositoryFile,
   restrictMcpTools,
-  searchRepositoryCode
+  searchRepositoryCode,
+  unseenChangesNote
 } from "./github-tools.ts";
 import type { Fetcher } from "./github-api.ts";
 
@@ -27,28 +31,162 @@ function response(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
-test("reads changed files from the triggering PR and bounds returned patches", async () => {
-  const fetcher: Fetcher = async (input) => {
-    assert.equal(String(input), "https://api.github.com/repos/owner/repo/pulls/42/files?per_page=10&page=1");
-    return response(200, [
-      { filename: "src/new.ts", status: "added", patch: "+new code" },
-      { filename: "src/large.ts", status: "modified", patch: "x".repeat(6_001) },
-      { filename: ".env", status: "modified", patch: "+sensitive" }
-    ]);
-  };
-  const tool = createGitHubTools("test-token", "owner/repo", fetcher, "main", 42)
-    .find(({ name }) => name === "read_pull_request_changes");
-  assert.ok(tool);
-  const result = await tool.handler({ page: 1 }, {});
-  assert.equal(result.isError, undefined);
+const HEAD = "a".repeat(40);
+const MAIN = "b".repeat(40);
+const OTHER = "c".repeat(40);
+const API = "https://api.github.com/repos/owner/repo";
+
+function changed(filename: string, more: Record<string, unknown> = {}) {
+  return { filename, status: "modified", changes: 1, contents_url: `${API}/contents/${encodeURIComponent(filename)}?ref=${HEAD}`, ...more };
+}
+
+async function call(name: string, input: unknown, fetcher: Fetcher, reading = newSourceReading(HEAD), pullRequest: number | undefined = 42) {
+  const found = createGitHubTools("test-token", "owner/repo", fetcher, "main", pullRequest, reading)
+    .find((tool) => tool.name === name);
+  assert.ok(found);
+  // The MCP server applies the schema, and with it the defaults, before the handler.
+  const result = await found.handler(z.object(found.inputSchema).parse(input), {});
   const content = result.content?.[0];
   assert.ok(content?.type === "text");
-  const { files, nextPage } = JSON.parse(content.text);
-  assert.equal(nextPage, null);
-  assert.deepEqual(files.map(({ filename }: { filename: string }) => filename), ["src/new.ts", "src/large.ts"]);
-  assert.equal(files[0].patch, "+new code");
-  assert.equal(files[1].patch.length, 6_000);
-  assert.equal(files[1].truncated, true);
+  return { isError: result.isError === true, text: content.text, value: result.isError ? null : JSON.parse(content.text) };
+}
+
+test("reads changed files from the triggering PR, bounds patches and names withheld files", async () => {
+  const reading = newSourceReading(HEAD);
+  const { value, text } = await call("read_pull_request_changes", {}, async (input) => {
+    assert.equal(String(input), `${API}/pulls/42/files?per_page=10&page=1`);
+    return response(200, [
+      changed("src/new.ts", { status: "added", patch: "+new code" }),
+      changed("src/large.ts", { patch: "x".repeat(6_001) }),
+      changed("logo.png", { changes: 0 }),
+      changed(".env", { patch: "+sensitive" }),
+      changed("src/plain.ts", { status: "renamed", previous_filename: "src/token.ts", patch: "+sensitive" }),
+      // A removed file links to the base side.
+      changed("src/old.ts", { status: "removed", patch: "-old", contents_url: `${API}/contents/src%2Fold.ts?ref=${MAIN}` })
+    ]);
+  }, reading);
+  assert.equal(value.nextPage, null);
+  assert.equal(value.headCommit, HEAD);
+  assert.deepEqual(value.files.map(({ filename }: { filename: string }) => filename),
+    ["src/new.ts", "src/large.ts", "logo.png", "src/old.ts"]);
+  assert.equal(value.files[0].patch, "+new code");
+  assert.equal(value.files[0].nextOffset, null);
+  assert.equal(value.files[1].patch.length, 6_000);
+  assert.equal(value.files[1].nextOffset, 6_000);
+  assert.equal(value.files[2].patch, null);
+  assert.match(value.files[2].note, /binary/);
+  assert.equal(value.withheldFiles.count, 2);
+  assert.deepEqual(value.withheldFiles.filenames, [".env", "src/plain.ts"]);
+  assert.doesNotMatch(text, /\+sensitive/);
+  assert.match(unseenChangesNote(reading), /（2 件）: `\.env`、`src\/plain\.ts`$/);
+});
+
+test("continues a long patch by file and offset, but not that of a withheld file", async () => {
+  const patch = "a".repeat(6_000) + "b".repeat(20_000) + "c";
+  const fetcher: Fetcher = async () => response(200, [changed("src/large.ts", { patch }), changed("token.ts", { patch: "+sensitive" })]);
+  const read = (input: unknown) => call("read_pull_request_changes", input, fetcher);
+  const second = await read({ path: "src/large.ts", offset: 6_000 });
+  assert.equal(second.value.file.patch, "b".repeat(20_000));
+  assert.equal(second.value.file.nextOffset, 26_000);
+  const last = await read({ path: "src/large.ts", offset: 26_000 });
+  assert.equal(last.value.file.patch, "c");
+  assert.equal(last.value.file.nextOffset, null);
+  assert.match((await read({ path: "src/large.ts", offset: 26_001 })).text, /past the end/);
+  assert.match((await read({ path: "token.ts" })).text, /withheld/);
+  assert.match((await read({ path: "src/other.ts" })).text, /not on this page/);
+  assert.match((await read({ offset: 6_000 })).text, /needs the path/);
+});
+
+test("refuses patches of another commit than the fixed head and tells the reader", async () => {
+  const reading = newSourceReading(HEAD);
+  const moved = await call("read_pull_request_changes", {}, async () => response(200, [
+    changed("src/a.ts", { patch: "+later push", contents_url: `${API}/contents/src%2Fa.ts?ref=${OTHER}` })
+  ]), reading);
+  assert.equal(moved.isError, true);
+  assert.match(moved.text, /no longer matches commit a{40}/);
+  assert.doesNotMatch(moved.text, /later push/);
+  assert.match(unseenChangesNote(reading), /最後まで読んでいません/);
+
+  const unknown = await call("read_pull_request_changes", {}, async () => { throw new Error("no request expected"); }, newSourceReading());
+  assert.match(unknown.text, /could not be determined/);
+});
+
+test("tells the reader when the list of changed files was not read to the end", async () => {
+  const reading = newSourceReading(HEAD);
+  const fetcher: Fetcher = async (input) => response(200, String(input).endsWith("page=1")
+    ? Array.from({ length: 10 }, (_, index) => changed(`src/${index}.ts`, { patch: "+x" }))
+    : []);
+  assert.equal(unseenChangesNote(reading), "");
+  assert.equal((await call("read_pull_request_changes", {}, fetcher, reading)).value.nextPage, 2);
+  assert.match(unseenChangesNote(reading), /最後まで読んでいません/);
+  await call("read_pull_request_changes", { page: 2 }, fetcher, reading);
+  await call("read_pull_request_changes", { page: 1 }, fetcher, reading);
+  assert.equal(unseenChangesNote(reading), "");
+});
+
+test("a file name cannot break out of the note, and the note stays short", () => {
+  const reading = newSourceReading(HEAD);
+  reading.withheldFiles.add("token`\n\n@someone \u202e.ts");
+  for (let index = 0; index < 11; index += 1) reading.withheldFiles.add(`token-${index}${"x".repeat(500)}`);
+  const note = unseenChangesNote(reading);
+  assert.ok(note.includes("`token???@someone ?.ts`"));
+  assert.match(note, /（12 件）.* ほか 2 件$/);
+  assert.ok(note.length < 3_000);
+});
+
+test("reads a file at the fixed head or default branch commit, and names the commit", async () => {
+  const urls: string[] = [];
+  const fetcher: Fetcher = async (input) => {
+    const url = String(input);
+    urls.push(url.slice(API.length));
+    if (url.endsWith("/commits?per_page=1")) return response(200, [{ sha: MAIN }]);
+    return response(200, { type: "file", size: 4, encoding: "base64", content: Buffer.from("text").toString("base64"), url });
+  };
+  const reading = newSourceReading(HEAD);
+  assert.deepEqual((await call("read_file", { path: "src/a.ts", version: "head" }, fetcher, reading)).value,
+    { version: "head", commit: HEAD, path: "src/a.ts", content: "text" });
+  assert.equal((await call("read_file", { path: "src/a.ts" }, fetcher, reading)).value.commit, MAIN);
+  await call("read_file", { path: "src/a.ts" }, fetcher, reading);
+  assert.deepEqual(urls, [
+    `/contents/src/a.ts?ref=${HEAD}`,
+    "/commits?per_page=1",
+    `/contents/src/a.ts?ref=${MAIN}`,
+    `/contents/src/a.ts?ref=${MAIN}`
+  ]);
+});
+
+test("a head version that cannot be read is an error, never another version", async () => {
+  const read = (body: unknown, status = 200, reading = newSourceReading(HEAD)) =>
+    call("read_file", { path: "src/a.ts", version: "head" }, async (input) => {
+      // The only request is for the head commit, also when it fails, as it could for a fork.
+      assert.equal(String(input), `${API}/contents/src/a.ts?ref=${HEAD}`);
+      return response(status, body);
+    }, reading);
+  const file = { type: "file", size: 4, encoding: "base64", content: "dGV4dA==", url: `${API}/contents/src/a.ts?ref=${HEAD}` };
+  assert.equal((await read(file)).isError, false);
+  assert.match((await read({}, 404)).text, /failed \(404\)/);
+  assert.match((await read({ ...file, url: `${API}/contents/src/a.ts?ref=main` })).text, /did not confirm the commit/);
+  assert.match((await read({ ...file, size: 50_001 })).text, /not a supported small text file/);
+
+  const noRequest: Fetcher = async () => { throw new Error("no request expected"); };
+  const head = (path: string, reading?: ReturnType<typeof newSourceReading>) =>
+    call("read_file", { path, version: "head" }, noRequest, reading);
+  assert.match((await head("src/a.ts", newSourceReading())).text, /could not be determined/);
+  for (const path of [".env", "token.ts", "package.json", "../a.ts"]) assert.match((await head(path)).text, /not allowed/);
+  const [onIssue] = createGitHubTools("test-token", "owner/repo", noRequest).filter(({ name }) => name === "read_file");
+  assert.match(JSON.stringify(await onIssue.handler({ path: "src/a.ts", version: "head" }, {})), /not a pull request/);
+  // The model can only choose between the two versions.
+  assert.throws(() => z.object(onIssue.inputSchema).parse({ path: "src/a.ts", version: OTHER }));
+});
+
+test("takes the head commit from the pull request and accepts only a commit SHA", async () => {
+  const head = (status: number, body: unknown) => pullRequestHead("test-token", "owner/repo", 42, async (input) => {
+    assert.equal(String(input), `${API}/pulls/42`);
+    return response(status, body);
+  });
+  assert.equal(await head(200, { head: { sha: HEAD } }), HEAD);
+  assert.equal(await head(200, { head: { sha: "main" } }), undefined);
+  assert.equal(await head(403, {}), undefined);
 });
 
 test("creates the Agent Generated label if absent and sends it in the issue create request", async () => {
@@ -170,7 +308,7 @@ test("limits file reads and keeps search scoped to the configured repository", a
     return response(200, { items: [{ path: "src/a.ts", html_url: "https://github.com/o/r/blob/main/src/a.ts" }] });
   };
   await assert.rejects(
-    readRepositoryFile("unit-test-value", "owner/repo", "../.env", fetcher),
+    readRepositoryFile("unit-test-value", "owner/repo", "../.env", MAIN, fetcher),
     /not allowed/
   );
   const matches = await searchRepositoryCode("unit-test-value", "owner/repo", "Agent", fetcher);

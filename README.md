@@ -12,7 +12,7 @@ GitHub の issue や PR に comment すると、指定した役割の Claude が
 - **書き込める人が所有者だけのリポジトリに限ってください。** ほかに書き込める人がいると、その人は別のワークフローで認証情報を読み出せます。
 - **できるのは、答えることと、issue や PR を作ることです。** ファイルの変更、commit、ブランチの作成、差分の行への review comment はできません。PR は、すでにあるブランチから作ります。
 - **覚えているのは、同じ issue か PR の会話だけです。** Claude に渡るのは、題名と本文、起動した comment、それより前の所有者の comment と Claude の答えです。渡すのは新しいものから20件までで、投稿後に編集した comment とほかの人の comment は渡しません（[詳細](docs/site/docs/dispatcher.md#過去の-comment)）。
-- **読めるファイルは限られます。** 既定のブランチにある 50 KB までのコードや文書を読めます。`.json`、名前が `.` で始まるファイル、名前に `token` や `secret` などを含むファイルは読めません。PR では、これに加えて差分も読めます。
+- **読めるファイルは限られます。** 既定のブランチにある 50 KB までのコードや文書を読めます。`.json`、名前が `.` で始まるファイル、名前に `token` や `secret` などを含むファイルは読めません。PR では、これに加えて、その PR の変更後のファイルも同じ制限で読めます。`reviewer` は差分も読めます。名前のために渡さなかったファイルや、読まなかった差分の一覧があれば、結果 comment の最後に書きます。
 - **依頼のたびに費用がかかります。** Claude の利用（API の料金か、サブスクリプションの利用枠）と、GitHub Actions の実行時間を使います。
 
 issue や PR の文章に、Claude への指示が仕込まれることもあります。その対策と残る危険は[使う前に知っておくこと](docs/site/docs/distribution.md#使う前に知っておくこと)にあります。
@@ -172,7 +172,7 @@ Claude が使える道具は、ワークフローの `permissions:` で減らせ
 
 - **ほかのリポジトリからの呼び出し:** `uses: UtakataKyosui/claude-sdk-harness@v1` での実行。
 - **API キーでの実行:** `anthropic_api_key` を渡した場合の動作。
-- **PR への comment:** 変更内容の読み取りと、結果の投稿。`pull-requests: write` だけでも投稿できるかは分からないので、手順どおりに `issues: write` を許可してください。
+- **PR への comment:** 変更内容と変更後のファイルの読み取り（fork からの PR を含む）と、結果の投稿。`pull-requests: write` だけでも投稿できるかは分からないので、手順どおりに `issues: write` を許可してください。
 - **ファイルの読み取り以外の道具:** コード検索、issue や PR の作成。
 - **`implementation`、`maintainer`、`designer` の役割:** `pull-requests: write` の権限の判定も含みます。判定が外れると、PR を作る道具が使えません。
 - **既定と違う設定:** `roles`、`model`、`effort`、`max_turns`、`max_budget_usd` を渡した場合の動作。

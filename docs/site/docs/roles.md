@@ -22,6 +22,7 @@ Claude に渡す tool は、「その role に許した tool」と「呼ぶ側�
 | tool | 必要な権限 |
 | --- | --- |
 | `read_file`、`search_code` | `contents: read` |
+| `read_file` で PR の変更後（`head`）を読む場合 | `contents: read` と `pull-requests: read` |
 | `read_pull_request_changes` | `pull-requests: read` |
 | `create_issue` | `issues: write` |
 | `create_pull_request` | `contents: read` と `pull-requests: write` |
@@ -51,8 +52,18 @@ Action は、`issue_comment` の `created` event でコメント作成者の log
 - `skills.pstack` は毎回読み込まれるスキルの一覧です。既定では [pstack の Claude Code 移植版](https://github.com/michael-denyer/pstack-claude/tree/6ebb13ae532cc41940b4b03a1034cb2bcf981fbb/plugins/pstack/skills) から取り込んだ、コードの読みやすさと検証に関する Markdown スキルを、Action に同梱したファイルとして読み込みます。外部の実装との互換性は仮定しません（[詳細](runtime.md)）。
 - 各 role の `effort` は Claude Agent SDK に渡します。
 - 既定の MCP 選択は `github` です。実行時に公開するツールは role の `tools` とサーバーの `allowed_tools` の両方に含まれる登録済みツールです。`deny_tools` に含まれるツールは除外します。
-- `read_file` は許可された拡張子の小さなテキストファイルだけを default branch から読みます。`search_code` は設定済み repository に限定し、qualifier を拒否して最大10件を返します。
-- `read_pull_request_changes` は起動元 PR の変更ファイルと GitHub が提供するパッチを取得します。パッチはファイルごとに最大6,000文字です。
+- `read_file` は許可された拡張子の小さなテキストファイルだけを読みます。引数 `version` は `default_branch`（既定）か `head` です。`head` は起動元が PR のときだけ使え、その PR の変更後のファイルを読みます（[PR の読み取り](#pr-の読み取り)）。結果には読んだ commit が入ります。`search_code` は設定済み repository に限定し、qualifier を拒否して最大10件を返します。
+- `read_pull_request_changes` は起動元 PR の変更ファイルと GitHub が提供するパッチを取得します。パッチは一覧ではファイルごとに最大6,000文字です。続きがあれば `nextOffset` を返し、`path` と `offset` を指定すると1回に最大20,000文字ずつ読めます。GitHub がパッチを返さないファイル（binary、大きすぎる差分、名前だけの変更など）には、その旨を付けます。
 - Issue/PR 作成時は `Agent Generated` label の存在を確認・作成します。Issue create request に label を含め、PR は作成後に label を付けます。PR のラベル付け失敗時は close を試みますが、API の非原子性があるため完全保証ではありません。
+
+### PR の読み取り
+
+- **読む commit:** runner が、Claude を呼ぶ前に起動元の PR から head の commit SHA を取得し、その run の間は固定します。Claude は branch や SHA を指定できません。SHA を取得できなければ、差分も `head` も読めず、エラーになります。
+- **実行中の push:** `head` は固定した commit を読み続けます。差分の API は常に最新の head を返すので、応答の commit が固定した SHA と違えば、差分を渡さずエラーにします。最新の変更を見るには、もう一度起動します。
+- **fork の PR:** base のリポジトリの contents API に head の SHA を渡して読みます。fork のリポジトリは読みに行きません。応答の commit が SHA と一致しなければエラーにし、別の版は返しません。fork の PR で実際に読めるかは未検証です。
+- **渡さないファイル:** 名前（変更前の名前を含む）に `token`、`secret`、`credential`、`password`、`.env` を含むファイルは、差分の内容を渡しません。件数とファイル名は Claude に渡します。ファイル名は PR を読める人には見えているもので、名前がないと何を見ていないかを伝えられないためです。
+- **結果 comment の注記:** 渡さなかったファイルの件数と名前（最大10件）は、Claude の答えに関係なく、runner が最後に書きます。変更ファイルの一覧を途中までしか読んでいない場合も書きます。パッチの続きを読んだかどうかと、GitHub がパッチを返さなかったファイルは注記しません。
+
+PR の差分とファイルは PR の作成者が書けるので、信頼しないデータとして扱います。
 
 Action の最後の step は `always()` で `run-<run-id>-<attempt>.json` の upload を試みます。JSON と step summary は run metadata であり、指示本文や token を記録しません。

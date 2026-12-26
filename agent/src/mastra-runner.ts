@@ -11,8 +11,11 @@ import { claudeFailure, describeFailure, HarnessError, safeError } from "./failu
 import { githubRequest, type Fetcher } from "./github-api.ts";
 import {
   createGitHubTools,
+  newSourceReading,
   postIssueComment,
-  restrictMcpTools
+  pullRequestHead,
+  restrictMcpTools,
+  unseenChangesNote
 } from "./github-tools.ts";
 import {
   missingPermissionNote,
@@ -141,8 +144,12 @@ export async function runHarness(
     comment: comment.body
   });
   const pullRequest = issue.pull_request ? issueNumber : undefined;
+  // Fixed before the model starts: a later push to the pull request does not change what the run reads.
+  const reading = newSourceReading(
+    pullRequest === undefined ? undefined : await pullRequestHead(token, repository, pullRequest, fetcher)
+  );
   const allowedTools = selectExposedTools(
-    createGitHubTools(token, repository, fetcher, event.repository.default_branch, pullRequest),
+    createGitHubTools(token, repository, fetcher, event.repository.default_branch, pullRequest, reading),
     role,
     selection.mcps[0],
     pullRequest !== undefined
@@ -205,7 +212,8 @@ export async function runHarness(
       return `${unfinishedNotice(record.unfinished.limit, role)}\n\n${record.unfinished.text}`;
     });
     const safeOutput = redactSensitiveOutput(output, [token, credential.value]);
-    const commentBody = markResult(`## Claude ${roleName}\n\n${safeOutput}${missingPermissionNote(missing)}`);
+    const unseen = redactSensitiveOutput(unseenChangesNote(reading), [token, credential.value]);
+    const commentBody = markResult(`## Claude ${roleName}\n\n${safeOutput}${unseen}${missingPermissionNote(missing)}`);
     const posted = await postIssueComment(token, repository, issueNumber, commentBody, fetcher);
     outputLength = safeOutput.length;
     commentUrl = posted.html_url;
