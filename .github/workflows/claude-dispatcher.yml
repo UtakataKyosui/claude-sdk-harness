@@ -14,7 +14,8 @@ jobs:
     if: >-
       github.event_name == 'issue_comment' &&
       github.event.action == 'created' &&
-      github.event.comment.user.login == github.repository_owner
+      github.event.comment.user.login == github.repository_owner &&
+      github.event.comment.performed_via_github_app == null
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -24,12 +25,12 @@ jobs:
       role: ${{ steps.dispatch.outputs.role }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24.11.1
 
@@ -39,7 +40,7 @@ jobs:
           corepack prepare pnpm@9.15.4 --activate
 
       - name: Cache pnpm store
-        uses: actions/cache@v4.2.4
+        uses: actions/cache@v6.1.0
         with:
           path: ~/.local/share/pnpm/store
           key: ${{ runner.os }}-${{ runner.arch }}-pnpm-v9-${{ hashFiles('.github/agent/pnpm-lock.yaml') }}
@@ -59,6 +60,7 @@ jobs:
       github.event_name == 'issue_comment' &&
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
+      github.event.comment.performed_via_github_app == null &&
       needs.dispatch.outputs.role == 'implementation'
     uses: ./.github/workflows/claude-role-implementation.yml
     permissions:
@@ -73,6 +75,7 @@ jobs:
       github.event_name == 'issue_comment' &&
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
+      github.event.comment.performed_via_github_app == null &&
       needs.dispatch.outputs.role == 'reviewer'
     uses: ./.github/workflows/claude-role-reviewer.yml
     permissions:
@@ -87,6 +90,7 @@ jobs:
       github.event_name == 'issue_comment' &&
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
+      github.event.comment.performed_via_github_app == null &&
       needs.dispatch.outputs.role == 'designer'
     uses: ./.github/workflows/claude-role-designer.yml
     permissions:
@@ -101,6 +105,7 @@ jobs:
       github.event_name == 'issue_comment' &&
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
+      github.event.comment.performed_via_github_app == null &&
       needs.dispatch.outputs.role == 'architect'
     uses: ./.github/workflows/claude-role-architect.yml
     permissions:
@@ -115,6 +120,7 @@ jobs:
       github.event_name == 'issue_comment' &&
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
+      github.event.comment.performed_via_github_app == null &&
       needs.dispatch.outputs.role == 'maintainer'
     uses: ./.github/workflows/claude-role-maintainer.yml
     permissions:

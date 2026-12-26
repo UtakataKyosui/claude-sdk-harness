@@ -16,11 +16,18 @@ description: コマンド解析、owner 認証の範囲と設計案、label の�
 | `issue_comment` event | `on: issue_comment` と各 job の `if` | `dispatch()` が `GITHUB_EVENT_NAME` を確認 | `protocol.test.ts`、`workflows.test.ts` |
 | action が `created` | 各 job の `if` | `isAuthorizedIssueComment()` | 同上 |
 | comment 作者の login が repository owner と完全一致 | 各 job の `if`（`github.repository_owner`） | 同関数が `GITHUB_REPOSITORY_OWNER` と `===` で比較 | 同上 |
+| comment が GitHub App 経由で投稿されていない（`performed_via_github_app` が null） | 各 job の `if` | 同関数。runner は GitHub API の応答でも確認 | `protocol.test.ts`、`mastra-execution.test.ts`、`workflows.test.ts` |
 | repository の owner と `owner/name` が実行中の repository と一致 | なし | 同関数と `repositoryIdentity()` | `protocol.test.ts` |
 
-Dispatcher と5つの role workflow の `if` は同じ3条件を持ちます。runner はさらに GitHub API で元 comment を取得し、作者と本文が event と一致することを再確認します。条件を満たさない event では dispatcher は何も出力せず、後続の role job は実行されません。`workflow_dispatch` や `pull_request_target` など他の trigger はありません。
+Dispatcher と5つの role workflow の `if` は同じ4条件を持ちます。runner はさらに GitHub API で元 comment を取得し、作者と本文が event と一致することと、`performed_via_github_app` が null であることを再確認します。応答にこの項目がない場合も拒否します。条件を満たさない event では dispatcher は何も出力せず、後続の role job は実行されません。`workflow_dispatch` や `pull_request_target` など他の trigger はありません。
 
 workflow の `==` は大文字小文字を区別しませんが、GitHub の login は大文字小文字を区別せず一意なので、別アカウントが通ることはありません。コードは完全一致で比較するため、大文字小文字の異なる login は拒否されます。
+
+### GitHub App 経由の comment
+
+AI アシスタントなどの GitHub App は、連携した owner の名前で comment を投稿できます。この場合も作者の login は owner になるため、login の一致だけでは本人の投稿と区別できません。GitHub はこの経路の comment に `performed_via_github_app` を設定するので、null でない comment を拒否します。
+
+この条件で区別できるのは GitHub App だけです。owner の personal access token、OAuth App、`gh` コマンドを使って投稿された comment は、本人の投稿と同じ扱いになります。
 
 ### Organization repository の制限
 
@@ -65,9 +72,26 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 | --- | --- |
 | 生成元 | `mastra-runner.ts` の `writeRunArtifact()`。Dispatcher は artifact を作りません |
 | 内容 | `schema_version`、role、repository、issue 番号、comment id、stack、MCP、model、`status`（`completed`/`failed`）、出力の長さ、結果 comment の URL、時刻。instruction、model の出力、token は含みません |
-| 保存場所 | runner 上の `.github/agent/artifacts/run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>.json`（file 0600、directory 0700、git 管理外）。Actions artifact は `claude-role-<role>-artifacts`（`actions/upload-artifact@v4.6.2`）。保持期間は repository の設定に従います |
+| 保存場所 | runner 上の `.github/agent/artifacts/run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>.json`（file 0600、directory 0700、git 管理外）。Actions artifact は `claude-role-<role>-artifacts`（`actions/upload-artifact@v7.0.2`）。保持期間は repository の設定に従います |
 | upload 条件 | role workflow の `run` job が owner 条件を満たして開始されたとき、runner step の成否にかかわらず `if: always()` で実行します。`if-no-files-found: warn` |
 | 書き込みの時点 | event と設定を検証し、GitHub API で comment と issue を確認した後の `try` の `finally` で書き込みます。agent の実行や結果 comment の投稿が失敗した場合は `status: "failed"` で残ります |
 | 失敗時 | 検証の前に失敗した場合（環境変数の欠落、owner/event の不一致、設定の不備、comment の確認失敗、skill の読み込み失敗、有効な tool がない場合）はファイルが作られず、upload は warning を出し、job は runner step の失敗で失敗します。`finally` 内の metadata や step summary の書き込みが失敗した場合は、機密を含まないログだけを残し、元のエラーや結果を置き換えません。upload step 自体の失敗は `continue-on-error` を指定していないため job の失敗になります |
 
-`upload-artifact` v4.4 以降は `.` で始まるファイルとディレクトリを除外します。v4.6.2 の `dist/upload/index.js` を読み、除外の判定が走査された各項目の basename だけに対して行われることを確認しました。upload 対象は `artifacts/` から始まるため、`.github` を含む path でも `run-*.json` は対象になります。実際の GitHub Actions 上での upload は未実行で、この点はコードの読解に基づきます。
+`upload-artifact` v4.4 以降は `.` で始まるファイルとディレクトリを除外します。v7.0.2 の `dist/upload/index.js` を読み、除外の判定が走査された各項目の basename だけに対して行われることを確認しました。upload 対象は `artifacts/` から始まるため、`.github` を含む path でも `run-*.json` は対象になります。実際の GitHub Actions 上での upload は未実行で、この点はコードの読解に基づきます。
+
+## 失敗理由の表示
+
+失敗した run は、理由を1行の error annotation としてログと run のページに出します。role の実行まで進んで失敗した場合は、step summary にも `Failure reason` が残ります。結果 comment は投稿しません。
+
+公開 repository のログは誰でも読めるため、理由は `src/failure.ts` の `HarnessError` だけから作ります。文面は固定の文章、設定の識別子、環境変数の名前、HTTP status などの番号に限ります。token、comment や issue の本文、model の出力、SDK などの依存ライブラリが返したエラー文は含めません。想定外のエラーは、詳細を省いたことだけを表示します。
+
+| 表示 | 主な原因 |
+| --- | --- |
+| `Required runner environment is missing: CLAUDE_CODE_OAUTH_TOKEN` | secret が未登録、または名前が違う |
+| `authentication_failed` | token が無効、または期限切れ |
+| `rate_limit`、`billing_error` | Claude の利用上限、または支払い |
+| `model_not_found` | role に設定した model が使えない |
+| `error_max_turns` | 答えが出る前に turn の上限（8回）に達した |
+| `GitHub API request failed (<status>)` | comment や issue の取得、または結果の投稿に失敗 |
+
+SDK は API のエラーを `subtype: "success"` と `is_error: true` の組で返すことがあります。この結果は失敗として扱い、エラー文を結果 comment に投稿しません。

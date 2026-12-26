@@ -1,8 +1,9 @@
 import { dispatch } from "./src/dispatch.js";
+import { reportFailure } from "./src/failure.js";
 
 dispatch().then((role) => {
   if (role) console.log(`Selected role: ${role}`);
-}).catch(() => {
-  console.error("Dispatcher failed; sensitive event data is omitted.");
+}).catch((error: unknown) => {
+  reportFailure("Dispatcher failed", error);
   process.exitCode = 1;
 });
