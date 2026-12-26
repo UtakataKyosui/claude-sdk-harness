@@ -10,7 +10,8 @@ const workflowDirectory = resolve(root, ".github/workflows");
 const ownerGate = [
   "github.event_name == 'issue_comment'",
   "github.event.action == 'created'",
-  "github.event.comment.user.login == github.repository_owner"
+  "github.event.comment.user.login == github.repository_owner",
+  "github.event.comment.performed_via_github_app == null"
 ].join(" && ");
 const ciTriggers = ["pull_request", "push"];
 const rank = { none: 0, read: 1, write: 2 } as const;
@@ -175,9 +176,24 @@ test("role workflows upload run metadata from the directory the runner writes to
     assert.match(text, /run: mkdir -p \.github\/agent\/artifacts\n/);
     const upload = /- name: Upload agent artifacts\n((?:        .*\n)+)/.exec(text)?.[1] ?? "";
     assert.match(upload, /^        if: always\(\)$/m);
-    assert.match(upload, /^        uses: actions\/upload-artifact@v4\.6\.2$/m);
+    assert.match(upload, /^        uses: actions\/upload-artifact@v7\.0\.2$/m);
     assert.match(upload, new RegExp(`^          name: claude-role-${role}-artifacts$`, "m"));
     assert.match(upload, /^          path: \.github\/agent\/artifacts\/$/m);
     assert.match(upload, /^          if-no-files-found: warn$/m);
   }
+});
+
+test("every action a workflow uses has the same version in actions.lock", async () => {
+  const lock = await workflow("actions.lock");
+  const [workflows, dependencies] = lock.split(/^dependencies:\n/m);
+  const used = new Set<string>();
+  for (const file of ["claude-dispatcher.yml", ...supportedRoles.map((role) => `claude-role-${role}.yml`)]) {
+    const actions = [...(await workflow(file)).matchAll(/^\s+uses: (actions\/\S+)$/gm)].map((match) => match[1]).sort();
+    const locked = new RegExp(`'\\.github/workflows/${file.replace(".", "\\.")}':\\n((?: {8}- .*\\n)+)`).exec(workflows)?.[1] ?? "";
+    assert.deepEqual([...locked.matchAll(/- '(\S+)'/g)].map((match) => match[1]).sort(), actions, file);
+    actions.forEach((action) => used.add(action));
+  }
+  const entries = [...dependencies.matchAll(/^ {4}'(\S+)@(\S+)':\n {8}ref: '(\S+)'\n {8}commit: 'sha1-[0-9a-f]{40}'$/gm)];
+  assert.deepEqual(entries.map((match) => `${match[1]}@${match[2]}`).sort(), [...used].sort());
+  for (const [, name, version, ref] of entries) assert.equal(ref, version, name);
 });

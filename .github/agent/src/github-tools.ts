@@ -1,5 +1,6 @@
 import { tool, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
+import { HarnessError } from "./failure.js";
 import type { AnyMCPToolName, McpConfig } from "./types.js";
 
 const LABEL = "Agent Generated";
@@ -36,7 +37,7 @@ export function createGitHubTools(
       { page: z.number().int().min(1).max(300).default(1) },
       async ({ page }) => {
         try {
-          if (triggeringPullRequest === undefined) throw new Error("The triggering item is not a pull request");
+          if (triggeringPullRequest === undefined) throw new HarnessError("The triggering item is not a pull request");
           const files = await githubRequest<Array<{
             filename: string;
             previous_filename?: string;
@@ -143,7 +144,7 @@ export async function createIssue(
   }, fetcher);
   // GitHub silently drops labels the actor may not set, so confirm the response.
   if (!issue.labels?.some((label) => (typeof label === "string" ? label : label.name) === LABEL)) {
-    throw new Error(`Issue #${issue.number} created, but the Agent Generated label was not confirmed`);
+    throw new HarnessError(`Issue #${issue.number} created, but the Agent Generated label was not confirmed`);
   }
   return issue;
 }
@@ -177,7 +178,7 @@ export async function createPullRequest(
     } catch {
       // Closure is best-effort; do not hide the labeling failure.
     }
-    throw new Error(`Pull request #${pull.number} created, but label assignment failed; closure was attempted and may also have failed`);
+    throw new HarnessError(`Pull request #${pull.number} created, but label assignment failed; closure was attempted and may also have failed`);
   }
 }
 
@@ -190,7 +191,7 @@ export async function postIssueComment(
 ): Promise<{ html_url: string }> {
   if (!Number.isSafeInteger(issueNumber) || issueNumber <= 0 ||
       typeof body !== "string" || body.length === 0 || body.length > 65_536) {
-    throw new Error("Agent result comment is invalid");
+    throw new HarnessError("Agent result comment is invalid");
   }
   return githubRequest(token, repository, `/issues/${issueNumber}/comments`, {
     method: "POST",
@@ -211,7 +212,7 @@ export async function readRepositoryFile(
       segments.some((segment) => !segment || segment === "." || segment === "..") ||
       filename.startsWith(".") || /secret|credential|token|password|\.env/i.test(filename) ||
       !readableExtensions.has(extension)) {
-    throw new Error("Requested file path is not allowed");
+    throw new HarnessError("Requested file path is not allowed");
   }
   const encodedPath = segments.map(encodeURIComponent).join("/");
   const contents = await githubRequest<{
@@ -221,7 +222,7 @@ export async function readRepositoryFile(
     content: string;
   }>(token, repository, `/contents/${encodedPath}`, { method: "GET" }, fetcher);
   if (contents.type !== "file" || contents.size > 50_000 || contents.encoding !== "base64") {
-    throw new Error("Requested file is not a supported small text file");
+    throw new HarnessError("Requested file is not a supported small text file");
   }
   return { path, content: Buffer.from(contents.content, "base64").toString("utf8") };
 }
@@ -233,7 +234,7 @@ export async function searchRepositoryCode(
   fetcher: Fetcher = fetch
 ): Promise<Array<{ path: string; html_url: string }>> {
   if (/\b(?:repo|org|user|path|filename|language|extension|size):/i.test(query)) {
-    throw new Error("Search qualifiers are not allowed");
+    throw new HarnessError("Search qualifiers are not allowed");
   }
   const params = new URLSearchParams({ q: `repo:${repository} ${query}`, per_page: "10" });
   const response = await fetcher(`${API_ROOT}/search/code?${params}`, {
@@ -250,7 +251,7 @@ export async function ensureAgentGeneratedLabel(
   fetcher: Fetcher = fetch
 ): Promise<void> {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
-    throw new Error("Repository identity is invalid");
+    throw new HarnessError("Repository identity is invalid");
   }
   const url = `${API_ROOT}/repos/${repository}/labels/${encodeURIComponent(LABEL)}`;
   const existing = await fetcher(url, { headers: requestHeaders(token) });
@@ -286,9 +287,9 @@ async function githubRequest<T = unknown>(
   init: { method: string; body?: string },
   fetcher: Fetcher
 ): Promise<T> {
-  if (!token) throw new Error("GitHub token is unavailable");
+  if (!token) throw new HarnessError("GitHub token is unavailable");
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
-    throw new Error("Repository identity is invalid");
+    throw new HarnessError("Repository identity is invalid");
   }
   const response = await fetcher(`${API_ROOT}/repos/${repository}${path}`, {
     ...init,
@@ -299,7 +300,7 @@ async function githubRequest<T = unknown>(
 }
 
 function requestHeaders(token: string): HeadersInit {
-  if (!token) throw new Error("GitHub token is unavailable");
+  if (!token) throw new HarnessError("GitHub token is unavailable");
   return {
     accept: "application/vnd.github+json",
     authorization: "Bearer " + token,
@@ -310,11 +311,11 @@ function requestHeaders(token: string): HeadersInit {
 
 async function validateLabelResponse(response: Response): Promise<void> {
   const label = await response.json() as { name?: unknown };
-  if (label.name !== LABEL) throw new Error("Agent Generated label could not be verified");
+  if (label.name !== LABEL) throw new HarnessError("Agent Generated label could not be verified");
 }
 
-function apiFailure(status: number): Error {
-  return new Error(`GitHub API request failed (${status})`);
+function apiFailure(status: number): HarnessError {
+  return new HarnessError(`GitHub API request failed (${status})`);
 }
 
 function textResult(value: unknown) {

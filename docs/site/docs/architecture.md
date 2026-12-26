@@ -18,7 +18,7 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 
 ## イベントから結果まで
 
-1. `claude-dispatcher.yml` は `issue_comment` の `created` のみで起動し、コメント作成者が `github.repository_owner` と一致することを workflow と dispatcher の両方で確認します。この完全一致条件では organization-owned repository を通常の個人アカウントのコメントから起動できません（[詳細と認証の設計案](dispatcher.md)）。
+1. `claude-dispatcher.yml` は `issue_comment` の `created` のみで起動し、コメント作成者が `github.repository_owner` と一致し、GitHub App 経由の投稿でないことを workflow と dispatcher の両方で確認します。この完全一致条件では organization-owned repository を通常の個人アカウントのコメントから起動できません（[詳細と認証の設計案](dispatcher.md)）。
 2. Dispatcher は repository owner/name、event action、comment を検証し、コマンドが設定済み role に解決された場合だけ `role=<name>` を `GITHUB_OUTPUT` に書きます。指示本文を output や shell expression に入れません。
 3. Workflow は選択した role の `workflow_call` を呼び、同じ issue-comment event を渡します。各 reusable workflow は固定の `AGENT_ROLE`、GitHub event/repository 情報、`GITHUB_TOKEN`、`CLAUDE_CODE_OAUTH_TOKEN` を runner に渡します。
 4. Runner は `GITHUB_WORKSPACE` またはソース位置から repository root を求めます。ルート `agent.config.ts` を読み込み、存在しない場合は bundled default config を使います。GitHub API で元 comment と issue/PR を再確認し、issue/comment text は非信頼データとして prompt に渡します。

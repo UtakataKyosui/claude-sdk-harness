@@ -51,6 +51,7 @@ export interface IssueCommentEvent {
   };
   issue: Pick<IssueCommentPayload["issue"], "number">;
   comment: Pick<WebhookComment, "id" | "body"> & {
+    performed_via_github_app?: unknown;
     user: Pick<NonNullable<WebhookComment["user"]>, "login">;
   };
 }
@@ -60,7 +61,7 @@ export type GitHubIssue = Pick<Api["schemas"]["issue"], "number" | "title" | "ht
 };
 
 type ApiComment = Api["schemas"]["issue-comment"];
-export type GitHubComment = Pick<ApiComment, "id"> & {
+export type GitHubComment = Pick<ApiComment, "id" | "performed_via_github_app"> & {
   body: NonNullable<ApiComment["body"]>;
   user: Pick<NonNullable<ApiComment["user"]>, "login"> | null;
 };

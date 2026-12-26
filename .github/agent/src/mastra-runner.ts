@@ -6,6 +6,7 @@ import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
 import { isIdentifier, loadConfig, repositoryRoot, validateConfig } from "./config.js";
 import { resolveSelections, isAuthorizedIssueComment } from "./dispatch.js";
+import { claudeFailure, describeFailure, HarnessError, reportFailure, safeError } from "./failure.js";
 import {
   createGitHubTools,
   postIssueComment,
@@ -50,27 +51,35 @@ export async function runHarness(
   const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN;
   const roleName = env.AGENT_ROLE;
   if (!eventPath || !repository || !owner || !token || !oauthToken || !roleName) {
-    throw new Error("Required runner environment is missing");
+    const missing = Object.entries({
+      GITHUB_EVENT_PATH: eventPath,
+      GITHUB_REPOSITORY: repository,
+      GITHUB_REPOSITORY_OWNER: owner,
+      GITHUB_TOKEN: token,
+      CLAUDE_CODE_OAUTH_TOKEN: oauthToken,
+      AGENT_ROLE: roleName
+    }).filter(([, value]) => !value).map(([name]) => name);
+    throw new HarnessError(`Required runner environment is missing: ${missing.join(", ")}`);
   }
 
   const event = await readEvent(eventPath);
   if (!isAuthorizedIssueComment(event, repository, owner)) {
-    throw new Error("Only an owner-authored issue comment can run this agent");
+    throw new HarnessError("Only an owner-authored issue comment can run this agent");
   }
   const config = await loadConfig(root);
   validateConfig(config);
   const role = config.roles[roleName];
-  if (!role) throw new Error("Configured agent role is unknown");
+  if (!role) throw new HarnessError("Configured agent role is unknown");
 
   const command = parseCommand(event.comment.body);
   if (!command || command.role !== roleName) {
-    throw new Error("Issue comment does not select this fixed role");
+    throw new HarnessError("Issue comment does not select this fixed role");
   }
   const selection = resolveSelections(config, command.stack, command.mcps);
   const issueNumber = event.issue.number;
   if (!Number.isSafeInteger(issueNumber) || issueNumber <= 0 ||
       !Number.isSafeInteger(event.comment.id) || event.comment.id <= 0) {
-    throw new Error("Issue comment identifiers are invalid");
+    throw new HarnessError("Issue comment identifiers are invalid");
   }
 
   const comment = await requestGitHub<GitHubComment>(
@@ -81,7 +90,11 @@ export async function runHarness(
   );
   if (comment.id !== event.comment.id || comment.user?.login !== owner ||
       comment.body !== event.comment.body) {
-    throw new Error("The triggering comment could not be verified");
+    throw new HarnessError("The triggering comment could not be verified");
+  }
+  // Fail closed: the API returns null for a comment that no GitHub App posted.
+  if (comment.performed_via_github_app !== null) {
+    throw new HarnessError("The triggering comment was not confirmed as posted without a GitHub App");
   }
   const issue = await requestGitHub<GitHubIssue>(
     token,
@@ -89,7 +102,7 @@ export async function runHarness(
     `/issues/${issueNumber}`,
     fetcher
   );
-  if (issue.number !== issueNumber) throw new Error("The triggering issue could not be verified");
+  if (issue.number !== issueNumber) throw new HarnessError("The triggering issue could not be verified");
 
   const skillText = await loadPinnedSkills(root, config, command.stack);
   const prompt = buildPrompt({
@@ -103,7 +116,7 @@ export async function runHarness(
     selection.mcps[0],
     Boolean(issue.pull_request)
   );
-  if (!mcpTools.length) throw new Error("No tools are enabled for the selected role and MCP");
+  if (!mcpTools.length) throw new HarnessError("No tools are enabled for the selected role and MCP");
   const server = createSdkMcpServer({
     name: MCP_SERVER_NAME,
     version: "1.0.0",
@@ -115,6 +128,7 @@ export async function runHarness(
   let outputLength = 0;
   let commentUrl = "";
   let artifactPath = "";
+  let failureReason = "";
   try {
     const output = await runMastraWorkflow(prompt, async (input) => {
     const response = queryAgent({
@@ -149,6 +163,9 @@ export async function runHarness(
     outputLength = safeOutput.length;
     commentUrl = posted.html_url;
     status = "completed";
+  } catch (error) {
+    failureReason = describeFailure(error);
+    throw error;
   } finally {
     const metadata = {
       role: roleName,
@@ -162,7 +179,7 @@ export async function runHarness(
       outputLength,
       commentUrl
     };
-    artifactPath = await recordRun(root, env, metadata);
+    artifactPath = await recordRun(root, env, metadata, failureReason);
   }
   return { commentUrl, artifactPath };
 }
@@ -200,16 +217,16 @@ export async function loadPinnedSkills(
   validateConfig(config);
   const required = config.skills.pstack;
   const selected = Object.hasOwn(config.skills, stackName) ? config.skills[stackName] : undefined;
-  if (!required || !selected) throw new Error("Required local pstack skill is not configured");
+  if (!required || !selected) throw new HarnessError("Required local pstack skill is not configured");
   const skillNames = [...new Set([...required, ...selected])];
   const skillRoot = await resolveLocalPath(resolve(root, SKILLS_DIRECTORY));
   const chunks: string[] = [];
   for (const skillName of skillNames) {
-    if (!isIdentifier(skillName)) throw new Error("Invalid local skill identifier");
+    if (!isIdentifier(skillName)) throw new HarnessError("Invalid local skill identifier");
     const expectedPath = resolve(skillRoot, skillName, "SKILL.md");
     const skillPath = await resolveLocalPath(expectedPath);
     if (skillPath !== expectedPath) {
-      throw new Error("Local skill path escapes the configured skills directory");
+      throw new HarnessError("Local skill path escapes the configured skills directory");
     }
     chunks.push(await readFile(skillPath, "utf8"));
   }
@@ -220,7 +237,7 @@ async function resolveLocalPath(path: string): Promise<string> {
   try {
     return await realpath(path);
   } catch (error) {
-    if (errorCode(error) === "ENOENT") throw new Error("Local skill is not available in the repository");
+    if (errorCode(error) === "ENOENT") throw new HarnessError("Local skill is not available in the repository");
     throw error;
   }
 }
@@ -228,7 +245,8 @@ async function resolveLocalPath(path: string): Promise<string> {
 async function recordRun(
   root: string,
   env: RunnerEnvironment,
-  metadata: Parameters<typeof writeRunArtifact>[2]
+  metadata: Parameters<typeof writeRunArtifact>[2],
+  failureReason: string
 ): Promise<string> {
   let artifactPath = "";
   try {
@@ -237,7 +255,7 @@ async function recordRun(
     console.error(`Run metadata artifact could not be written (${errorCode(error)}); the run result is unaffected.`);
   }
   try {
-    await writeRunSummary(env.GITHUB_STEP_SUMMARY, { ...metadata, artifactPath });
+    await writeRunSummary(env.GITHUB_STEP_SUMMARY, { ...metadata, artifactPath, failureReason });
   } catch (error) {
     console.error(`Run step summary could not be written (${errorCode(error)}); the run result is unaffected.`);
   }
@@ -253,11 +271,20 @@ export async function runMastraWorkflow(
   prompt: string,
   executeAgent: (prompt: string) => Promise<string>
 ): Promise<string> {
+  // Mastra logs a step error and does not return the original object, so only a safe error leaves the step.
+  let stepError: HarnessError | undefined;
   const agentStep = createStep({
     id: "claude-agent-execution",
     inputSchema: z.object({ prompt: z.string() }),
     outputSchema: z.object({ text: z.string() }),
-    execute: async ({ inputData }) => ({ text: await executeAgent(inputData.prompt) })
+    execute: async ({ inputData }) => {
+      try {
+        return { text: await executeAgent(inputData.prompt) };
+      } catch (error) {
+        stepError = safeError(error, "The agent step failed with an unexpected error; details are omitted");
+        throw stepError;
+      }
+    }
   });
   const workflow = createWorkflow({
     id: "claude-agent-run",
@@ -266,24 +293,51 @@ export async function runMastraWorkflow(
   }).then(agentStep).commit();
   const run = await workflow.createRun();
   const result = await run.start({ inputData: { prompt } });
-  if (result.status !== "success") throw new Error("Mastra workflow did not complete successfully");
+  if (result.status !== "success") {
+    throw stepError ?? new HarnessError("Mastra workflow did not complete successfully");
+  }
   return result.result.text;
 }
 
 export async function collectAgentResult(messages: AsyncIterable<unknown>): Promise<string> {
   let text: string | null = null;
-  for await (const value of messages) {
-    if (!isRecord(value) || value.type !== "result") continue;
-    if (value.subtype !== "success") {
-      throw new Error("Claude SDK returned an execution error");
+  let apiError: unknown;
+  const guarded = withSafeErrors(messages, () => apiError);
+  for await (const value of guarded) {
+    if (!isRecord(value)) continue;
+    if (value.type === "assistant") {
+      // Keep only the latest message's state: the SDK may recover from an API error.
+      apiError = value.error;
+      continue;
+    }
+    if (value.type !== "result") continue;
+    // An API failure can arrive as subtype "success" with is_error set and the error text as result.
+    if (value.subtype !== "success" || value.is_error === true) {
+      throw claudeFailure([apiError, value.subtype], value.api_error_status);
     }
     if (typeof value.result !== "string") {
-      throw new Error("Claude SDK returned no result text");
+      throw new HarnessError("Claude SDK returned no result text");
     }
     text = value.result;
   }
-  if (text === null || !text.trim()) throw new Error("Claude SDK completed without useful output");
+  if (text === null || !text.trim()) throw new HarnessError("Claude SDK completed without useful output");
   return text;
+}
+
+/** Replaces an error thrown by the SDK, whose message may contain process output. */
+async function* withSafeErrors(
+  messages: AsyncIterable<unknown>,
+  apiError: () => unknown
+): AsyncGenerator<unknown> {
+  try {
+    yield* messages;
+  } catch (error) {
+    if (apiError() !== undefined) throw claudeFailure([apiError()]);
+    const exitCode = error instanceof Error ? /exited with code (\d{1,3})\b/.exec(error.message)?.[1] : undefined;
+    throw new HarnessError(exitCode === undefined
+      ? "Claude SDK stopped before returning a result"
+      : `Claude SDK stopped before returning a result (exit code ${exitCode})`);
+  }
 }
 
 export function redactSensitiveOutput(output: string, secrets: readonly string[]): string {
@@ -321,7 +375,7 @@ async function requestGitHub<T>(
   fetcher: Fetcher
 ): Promise<T> {
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
-    throw new Error("Repository identity is invalid");
+    throw new HarnessError("Repository identity is invalid");
   }
   const response = await fetcher(`https://api.github.com/repos/${repository}${path}`, {
     headers: {
@@ -330,7 +384,7 @@ async function requestGitHub<T>(
       "x-github-api-version": "2022-11-28"
     }
   });
-  if (!response.ok) throw new Error(`GitHub API request failed (${response.status})`);
+  if (!response.ok) throw new HarnessError(`GitHub API request failed (${response.status})`);
   return await response.json() as T;
 }
 
@@ -339,7 +393,7 @@ async function readEvent(path: string): Promise<IssueCommentEvent> {
     const event = JSON.parse(await readFile(path, "utf8")) as IssueCommentEvent;
     return event;
   } catch {
-    throw new Error("GitHub event payload is invalid");
+    throw new HarnessError("GitHub event payload is invalid");
   }
 }
 
@@ -352,6 +406,7 @@ async function writeRunSummary(
     stack: string;
     mcps: string[];
     status: string;
+    failureReason: string;
     artifactPath: string;
     commentUrl: string;
   }
@@ -366,6 +421,7 @@ async function writeRunSummary(
     `- Stack: \`${metadata.stack}\``,
     `- MCP: \`${metadata.mcps.join(",")}\``,
     `- Status: ${metadata.status}`,
+    ...(metadata.failureReason ? [`- Failure reason: ${metadata.failureReason}`] : []),
     `- Metadata artifact: \`${metadata.artifactPath}\``,
     ...(metadata.commentUrl ? [`- Result comment: ${metadata.commentUrl}`] : [])
   ].join("\n") + "\n";
@@ -420,8 +476,8 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  main().catch(() => {
-    console.error("Agent workflow failed; sensitive event data is omitted.");
+  main().catch((error: unknown) => {
+    reportFailure("Agent run failed", error);
     process.exitCode = 1;
   });
 }
