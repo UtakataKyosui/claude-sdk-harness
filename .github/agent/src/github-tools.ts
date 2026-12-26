@@ -1,10 +1,10 @@
 import { tool, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
 import { HarnessError } from "./failure.ts";
+import { API_ROOT, apiFailure, githubRequest, requestHeaders, type Fetcher } from "./github-api.ts";
 import type { AnyMCPToolName, McpConfig } from "./types.ts";
 
 const LABEL = "Agent Generated";
-const API_ROOT = "https://api.github.com";
 const branchPattern = /^(?!\.)(?!.*(?:^|\/)\.\.?\/)[A-Za-z0-9._/-]{1,250}(?<!\/)$/;
 const readableExtensions = new Set([
   ".c", ".cc", ".cpp", ".cs", ".css", ".go", ".h", ".hpp", ".html", ".java", ".js",
@@ -12,9 +12,6 @@ const readableExtensions = new Set([
   ".ts", ".tsx", ".txt", ".vue", ".xml", ".yaml", ".yml"
 ]);
 
-export type Fetcher = typeof fetch;
-/** Every reaction GitHub accepts; there is no check mark among them. */
-export type CommentReaction = "+1" | "-1" | "laugh" | "confused" | "heart" | "hooray" | "rocket" | "eyes";
 
 export function restrictMcpTools<T extends { name: AnyMCPToolName }>(
   tools: readonly T[],
@@ -201,26 +198,6 @@ export async function postIssueComment(
   }, fetcher);
 }
 
-/** Reactions are only a sign for the reader, so a failure is logged and never thrown. */
-export async function reactToComment(
-  token: string,
-  repository: string,
-  commentId: number,
-  reaction: CommentReaction,
-  fetcher: Fetcher = fetch
-): Promise<void> {
-  try {
-    await githubRequest(token, repository, `/issues/comments/${commentId}/reactions`, {
-      method: "POST",
-      body: JSON.stringify({ content: reaction }),
-      signal: AbortSignal.timeout(10_000)
-    }, fetcher);
-  } catch (error) {
-    const reason = error instanceof HarnessError ? error.message : "no usable response";
-    console.error(`The ${reaction} reaction could not be added (${reason}); the run result is unaffected.`);
-  }
-}
-
 export async function readRepositoryFile(
   token: string,
   repository: string,
@@ -302,42 +279,9 @@ export async function ensureAgentGeneratedLabel(
   throw apiFailure(created.status);
 }
 
-async function githubRequest<T = unknown>(
-  token: string,
-  repository: string,
-  path: string,
-  init: { method: string; body?: string; signal?: AbortSignal },
-  fetcher: Fetcher
-): Promise<T> {
-  if (!token) throw new HarnessError("GitHub token is unavailable");
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
-    throw new HarnessError("Repository identity is invalid");
-  }
-  const response = await fetcher(`${API_ROOT}/repos/${repository}${path}`, {
-    ...init,
-    headers: requestHeaders(token)
-  });
-  if (!response.ok) throw apiFailure(response.status);
-  return await response.json() as T;
-}
-
-function requestHeaders(token: string): HeadersInit {
-  if (!token) throw new HarnessError("GitHub token is unavailable");
-  return {
-    accept: "application/vnd.github+json",
-    authorization: "Bearer " + token,
-    "content-type": "application/json",
-    "x-github-api-version": "2022-11-28"
-  };
-}
-
 async function validateLabelResponse(response: Response): Promise<void> {
   const label = await response.json() as { name?: unknown };
   if (label.name !== LABEL) throw new HarnessError("Agent Generated label could not be verified");
-}
-
-function apiFailure(status: number): HarnessError {
-  return new HarnessError(`GitHub API request failed (${status})`);
 }
 
 function textResult(value: unknown) {

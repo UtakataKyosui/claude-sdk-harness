@@ -1,5 +1,5 @@
 # Machine-checked architecture for the Claude Agent SDK harness.
-# Scope: the TypeScript runtime under .github/agent, agent.config.ts, and the
+# Scope: the TypeScript runtime under .github/agent, action.yml, and the
 # GitHub Actions workflows under .github/workflows. See docs/site/docs/ael.md.
 
 import ael
@@ -36,11 +36,28 @@ ael.Component("failure") {
     preserves = [ref.invariant("published_failure_reasons_are_safe")]
 }
 
+ael.Component("github_api") {
+    title = "GitHub API client"
+    statement = "The authenticated GitHub REST request and the reactions that mark the triggering comment. It uses Node.js alone, so the gate and the last step of the action can call it."
+    uses = [
+        ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
+    ]
+    forbids = [
+        ael.Forbid(ref.component("github_tools")) { reason = "github_tools loads the Claude Agent SDK, which is not installed when the gate runs." }
+        ael.Forbid(ref.component("config")) { reason = "The client takes the token and repository as arguments." }
+        ael.Forbid(ref.component("protocol")) { reason = "The client must not handle the untrusted comment text." }
+        ael.Forbid(ref.component("dispatcher")) { reason = "dispatcher imports github_api; the reverse import would be a cycle." }
+        ael.Forbid(ref.component("runner")) { reason = "runner imports github_api; the reverse import would be a cycle." }
+    ]
+    preserves = [ref.invariant("trigger_marks_never_decide_the_run")]
+}
+
 ael.Component("github_tools") {
     title = "GitHub MCP tools"
-    statement = "The GitHub API tools offered to the agent (file read, code search, issue and pull request creation, PR change read), the Agent Generated label handling, the comment and reaction calls of the runner, and the role and server allowlist filter."
+    statement = "The GitHub API tools offered to the agent (file read, code search, issue and pull request creation, PR change read), the Agent Generated label handling, the result comment, and the role and server allowlist filter."
     uses = [
         ael.Use(ref.component("types")) { purpose = "Uses the tool name and MCP policy types." }
+        ael.Use(ref.component("github_api")) { purpose = "Sends the authenticated requests." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
     ]
     forbids = [
@@ -53,13 +70,12 @@ ael.Component("github_tools") {
         ref.invariant("mcp_allowlist_matches_defined_tools")
         ref.invariant("issue_label_confirmed")
         ref.invariant("pr_label_failure_reported")
-        ref.invariant("trigger_marks_never_decide_the_run")
     ]
 }
 
 ael.Component("config") {
     title = "Configuration"
-    statement = "Loads agent.config.ts (or the bundled default) and validates roles, skill profiles and MCP allowlists against the fixed tool vocabulary."
+    statement = "Builds the configuration from the bundled default and the action inputs (roles, model, effort) and validates roles, skill profiles and MCP allowlists against the fixed tool vocabulary."
     uses = [
         ael.Use(ref.component("types")) { purpose = "Uses the role and tool vocabulary, isIdentifier and the HarnessConfig type." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
@@ -93,19 +109,20 @@ ael.Component("protocol") {
 
 ael.Component("dispatcher") {
     title = "Dispatcher"
-    statement = "Reads the issue_comment event, applies the owner gate, parses the command, validates the selection against the config, and writes only the role name to GITHUB_OUTPUT."
+    statement = "The gate and the last step of the action. The gate reads the issue_comment event, applies the owner check, parses the command, validates the selection against the config, marks the comment and writes only the role name to GITHUB_OUTPUT. The last step marks how the run ended."
     uses = [
         ael.Use(ref.component("protocol")) { purpose = "Parses the comment command and checks repository identity." }
         ael.Use(ref.component("config")) { purpose = "Loads and validates the configuration that selections are resolved against." }
+        ael.Use(ref.component("github_api")) { purpose = "Marks the triggering comment." }
         ael.Use(ref.component("types")) { purpose = "Uses the event and config types." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError and reports the failure reason." }
     ]
     forbids = [
         ael.Forbid(ref.component("runner")) {
-            reason = "The dispatcher job runs with read-only permissions (asserted by workflows.test.ts) and must not load the agent execution path, whose packages are not installed in that job."
+            reason = "The gate must not load the agent execution path, whose packages are installed only after it."
         }
         ael.Forbid(ref.component("github_tools")) {
-            reason = "The dispatcher must not reach the GitHub write tools, and github_tools loads the Claude Agent SDK, which is not installed in that job."
+            reason = "The dispatcher must not reach the GitHub write tools, and github_tools loads the Claude Agent SDK, which is installed only after the gate."
         }
     ]
     preserves = [
@@ -113,17 +130,19 @@ ael.Component("dispatcher") {
         ref.invariant("dispatch_output_is_role_only")
         ref.invariant("configured_selections_only")
         ref.invariant("gate_needs_no_packages")
+        ref.invariant("trigger_marks_never_decide_the_run")
     ]
 }
 
 ael.Component("runner") {
     title = "Runner"
-    statement = "Re-verifies the event, loads the pinned skills, exposes the allowed GitHub tools to the Claude Agent SDK through a Mastra workflow, marks the triggering comment, posts the result comment, and writes sanitized run metadata."
+    statement = "Re-verifies the event, loads the pinned skills, exposes the allowed GitHub tools to the Claude Agent SDK through a Mastra workflow, posts the result comment, and writes sanitized run metadata."
     uses = [
         ael.Use(ref.component("dispatcher")) { purpose = "Reuses isAuthorizedIssueComment and resolveSelections for its re-check." }
         ael.Use(ref.component("protocol")) { purpose = "Re-parses the command from the fetched comment." }
         ael.Use(ref.component("config")) { purpose = "Loads and validates the configuration." }
-        ael.Use(ref.component("github_tools")) { purpose = "Builds the MCP tools, posts the result comment and marks the triggering comment." }
+        ael.Use(ref.component("github_tools")) { purpose = "Builds the MCP tools, posts the result comment." }
+        ael.Use(ref.component("github_api")) { purpose = "Fetches the comment and the issue again." }
         ael.Use(ref.component("types")) { purpose = "Uses the config, event and GitHub response types." }
         ael.Use(ref.component("failure")) { purpose = "Replaces SDK and dependency errors with publishable ones and reports the reason." }
     ]
@@ -133,17 +152,18 @@ ael.Component("runner") {
         ref.invariant("pinned_repo_owned_skills")
         ref.invariant("mcp_allowlist_matches_defined_tools")
         ref.invariant("run_metadata_excludes_sensitive_text")
-        ref.invariant("trigger_marks_never_decide_the_run")
     ]
 }
 
 ael.Component("workflows") {
-    title = "Workflows"
-    statement = "claude-dispatcher.yml and the five claude-role-*.yml workflows: the event trigger, the owner condition on every job, and per-role GITHUB_TOKEN permissions. ci.yml: the checks that run on pull requests and on pushes to main, without the agent. YAML is not a language AEL parses, so these files are bound as whole-file anchors and constrained only by tests."
+    title = "Action and workflows"
+    statement = "action.yml: the steps every caller runs. claude-dispatcher.yml: this repository's own call of the action, with the trigger and the permissions a caller sets. ci.yml: the checks that run on pull requests and on pushes to main, without the agent. YAML is not a language AEL parses, so these files are bound as whole-file anchors and constrained only by tests."
     preserves = [
         ref.invariant("owner_gate")
         ref.invariant("dispatch_output_is_role_only")
-        ref.invariant("contents_permission_by_role")
+        ref.invariant("gate_needs_no_packages")
+        ref.invariant("action_uses_only_its_own_files")
+        ref.invariant("own_workflow_permissions")
         ref.invariant("ci_is_unprivileged")
     ]
 }
@@ -205,7 +225,7 @@ ael.Operation(ref.component("github_tools"), "create_pull_request") {
 ael.Invariant("owner_gate") {
     category = "security"
     title = "Owner gate"
-    statement = "Only a created issue_comment event whose author login exactly equals the repository owner login, that was not posted through a GitHub App (performed_via_github_app is null), in the running repository, and only in a run attempt that the owner started (github.triggering_actor equals the owner), can select a role. The workflow job conditions and the dispatcher code both enforce it. The runner fetches the comment again before the model call and rejects a changed author or body, and any response that does not state performed_via_github_app as null. A comment posted with the owner's own token, an OAuth app or the gh CLI is indistinguishable from the owner's and passes. An organization-owned repository therefore cannot be started by an ordinary user comment."
+    statement = "Only a created issue_comment event whose author login exactly equals the repository owner login, that was not posted through a GitHub App (performed_via_github_app is null), in the running repository, and only in a run attempt that the owner started (github.triggering_actor equals the owner), can select a role. The first step of the action enforces it, and every later step runs only for a role that this step selected. The condition in the calling workflow only avoids starting a job. The runner fetches the comment again before the model call and rejects a changed author or body, and any response that does not state performed_via_github_app as null. A comment posted with the owner's own token, an OAuth app or the gh CLI is indistinguishable from the owner's and passes. An organization-owned repository therefore cannot be started by an ordinary user comment."
     scope = [ref.component("dispatcher"), ref.component("workflows"), ref.component("runner")]
     assumes = [ref.assumption("github_marks_app_comments")]
 }
@@ -220,50 +240,57 @@ ael.Invariant("strict_command_grammar") {
 ael.Invariant("dispatch_output_is_role_only") {
     category = "security"
     title = "Role-only dispatcher output"
-    statement = "GITHUB_OUTPUT receives exactly one line naming a fixed role. Instruction text never reaches an output, and workflow shell steps never interpolate expressions or untrusted event text."
+    statement = "GITHUB_OUTPUT receives exactly one line naming a fixed role. Instruction text never reaches an output, and shell steps never interpolate expressions or untrusted event text."
     scope = [ref.component("dispatcher"), ref.component("workflows")]
 }
 
 ael.Invariant("configured_selections_only") {
     category = "security"
     title = "Configured selections only"
-    statement = "A stack or MCP that agent.config.ts does not define fails the dispatcher without writing any output."
+    statement = "A stack or MCP that the configuration does not define, or an invalid action input, fails the gate without writing any output."
     scope = [ref.component("dispatcher")]
 }
 
 ael.Invariant("gate_needs_no_packages") {
     category = "security"
     title = "Gate runs before any package"
-    statement = "The dispatcher runs on Node.js alone: its import graph contains no installed package, and its job installs none. Nothing is therefore downloaded or executed from the registry before the comment has been checked."
+    statement = "The dispatcher runs on Node.js alone: its import graph contains no installed package, and the action installs packages only after the gate has selected a role. Nothing is therefore downloaded or executed from the registry before the comment has been checked."
     scope = [ref.component("dispatcher"), ref.component("config"), ref.component("workflows")]
 }
 
 ael.Invariant("mcp_allowlist_matches_defined_tools") {
     category = "safety"
     title = "MCP allowlist equals defined tools"
-    statement = "Every tool name in agent.config.ts is a tool defined by the github MCP server. A role gets only tools that both the role and the server allow, and deny_tools wins."
+    statement = "Every tool name in the configuration is a tool defined by the github MCP server. A role gets only tools that both the role and the server allow, and deny_tools wins."
     scope = [ref.component("config"), ref.component("github_tools"), ref.component("runner")]
 }
 
 ael.Invariant("pinned_repo_owned_skills") {
     category = "security"
     title = "Pinned repository-owned skills"
-    statement = "Skills load only from .github/agent/skills/<name>/SKILL.md in this repository. The resolved path must be exactly that file (symlinks rejected), the pstack profile is always loaded, and a configured skill that is missing fails the run."
+    statement = "Skills load only from .github/agent/skills/<name>/SKILL.md in the harness itself, never from the calling repository. The resolved path must be exactly that file (symlinks rejected), the pstack profile is always loaded, and a configured skill that is missing fails the run."
     scope = [ref.component("config"), ref.component("runner")]
 }
 
-ael.Invariant("contents_permission_by_role") {
+ael.Invariant("action_uses_only_its_own_files") {
     category = "security"
-    title = "Contents permission by role"
-    statement = "Each role workflow declares exactly contents, issues and pull-requests permissions. contents is read for the reviewer role and write for the other four roles, and every role covers the permissions its configured tools need."
+    title = "Action uses only its own files"
+    statement = "Every shell step of the action works in github.action_path. The action neither checks out nor reads the caller's workspace, restores no cache, installs from its own lockfile without package scripts, pins the actions it uses by commit, and hands the Claude credential only to the agent step."
+    scope = [ref.component("workflows"), ref.component("config")]
+}
+
+ael.Invariant("own_workflow_permissions") {
+    category = "security"
+    title = "Permissions of the harness's own workflow"
+    statement = "claude-dispatcher.yml grants its single job contents: read, issues: write and pull-requests: write, and the job runs the action alone."
     scope = [ref.component("workflows")]
 }
 
 ael.Invariant("trigger_marks_never_decide_the_run") {
     category = "consistency"
     title = "Trigger comment marks"
-    statement = "The runner reacts to the triggering comment only after the owner gate has passed: eyes when it starts, +1 after the result comment is posted, confused when the run ends with an error. A reaction that GitHub refuses or does not answer is logged and changes neither the result nor the reported error."
-    scope = [ref.component("runner"), ref.component("github_tools")]
+    statement = "The action reacts to the triggering comment only after the owner check has passed: eyes when the gate selects a role, +1 when the agent step has posted its result, confused when the gate rejects the selection or the agent step did not succeed. A reaction that GitHub refuses or does not answer is logged and changes neither the result nor the reported error."
+    scope = [ref.component("dispatcher"), ref.component("github_api"), ref.component("workflows")]
 }
 
 ael.Invariant("ci_is_unprivileged") {
@@ -331,7 +358,7 @@ ael.Assumption("no_atomic_pr_create_and_label") {
 
 ael.Decision("owner_exact_match_gate") {
     title = "Owner exact-match gate"
-    statement = "Authorize by exact equality between the comment author login and the repository owner login, and reject comments posted through a GitHub App and run attempts started by anyone else. All are checked in every workflow job condition and again in code. Team membership, collaborator permission and author_association are not consulted."
+    statement = "Authorize by exact equality between the comment author login and the repository owner login, and reject comments posted through a GitHub App and run attempts started by anyone else. All are checked in the first step of the action, and the comment again in the runner; a condition in the calling workflow is not relied on. Team membership, collaborator permission and author_association are not consulted."
     rationale = "A single exact comparison is the safe-side default recorded in docs/site/docs/dispatcher.md. It deliberately excludes organization-owned repositories for ordinary users. A login match alone also accepts comments that an AI assistant or another GitHub App posts as the owner, so performed_via_github_app must be null. Anyone with write access can re-run an old run, which keeps the original event, so the triggering actor is compared as well."
     rejected_alternatives = {
         author_association_alone = "MEMBER covers any organization member and COLLABORATOR includes read-only collaborators, so it is not a sufficient authorization signal on its own (docs/site/docs/dispatcher.md)."
@@ -354,7 +381,7 @@ ael.Decision("label_in_issue_request_pr_best_effort_close") {
 
 ael.Decision("pinned_repo_owned_skills_only") {
     title = "Pinned, repository-owned skills only"
-    statement = "Vendor the skill Markdown under .github/agent/skills and load it by exact path; do not interpret any upstream plugin manifest, hook or frontmatter. Trusted callbacks go through the repository-owned top-level hooks setting."
+    statement = "Vendor the skill Markdown under .github/agent/skills and load it by exact path; do not interpret any upstream plugin manifest, hook or frontmatter. A caller cannot pass code or skills."
     rationale = "The agent receives untrusted issue content, so the instructions it loads must be fixed, reviewable repository files rather than fetched or path-addressed content (.github/agent/README.md)."
     motivated_by = [ref.invariant("pinned_repo_owned_skills")]
     governs = [ref.component("runner"), ref.component("config")]
@@ -384,11 +411,21 @@ impl.Bind(ref.component("config")) {
     owns = [
         impl.glob(".github/agent/src/config.ts")
         impl.glob(".github/agent/src/default-config.ts")
-        impl.glob("agent.config.ts")
     ]
     code = [
         impl.symbol("loadConfig")
         impl.symbol("validateConfig")
+    ]
+}
+
+impl.Bind(ref.component("github_api")) {
+    owns = [
+        impl.glob(".github/agent/src/github-api.ts")
+        impl.glob(".github/agent/src/reactions.ts")
+    ]
+    code = [
+        impl.symbol("githubRequest")
+        impl.symbol("markTriggerComment")
     ]
 }
 
@@ -412,8 +449,11 @@ impl.Bind(ref.component("dispatcher")) {
     owns = [
         impl.glob(".github/agent/src/dispatch.ts")
         impl.glob(".github/agent/dispatch.ts")
+        impl.glob(".github/agent/src/finish.ts")
+        impl.glob(".github/agent/finish.ts")
     ]
     code = [
+        impl.symbol("finish")
         impl.symbol("dispatch")
         impl.symbol("resolveSelections")
     ]
@@ -435,12 +475,8 @@ impl.Bind(ref.component("runner")) {
 
 impl.Bind(ref.component("workflows")) {
     code = [
+        impl.file("action.yml")
         impl.file(".github/workflows/claude-dispatcher.yml")
-        impl.file(".github/workflows/claude-role-implementation.yml")
-        impl.file(".github/workflows/claude-role-reviewer.yml")
-        impl.file(".github/workflows/claude-role-designer.yml")
-        impl.file(".github/workflows/claude-role-architect.yml")
-        impl.file(".github/workflows/claude-role-maintainer.yml")
         impl.file(".github/workflows/ci.yml")
     ]
 }
@@ -465,8 +501,7 @@ impl.Bind(ref.invariant("owner_gate")) {
         impl.symbol("dispatcher_authorization_requires_exact_owner_login_and_repository_identity")
         impl.symbol("only_created_issue_comments_by_the_repository_owner_reach_the_output")
         impl.symbol("an_organization_repository_is_not_triggered_by_an_ordinary_user_comment")
-        impl.symbol("every_job_that_can_run_the_agent_is_gated_on_an_owner_authored_created_issue_comment")
-        impl.symbol("configured_roles_role_workflows_and_dispatcher_jobs_are_the_same_five_roles")
+        impl.symbol("every_step_of_the_action_after_the_gate_depends_on_the_role_that_the_gate_selected")
         impl.symbol("a_comment_that_a_github_app_posted_as_the_owner_does_not_reach_the_output")
         impl.symbol("a_run_that_someone_other_than_the_owner_re_ran_does_not_reach_the_output")
         impl.symbol("a_run_that_someone_other_than_the_owner_re_ran_stops_before_any_request")
@@ -487,7 +522,7 @@ impl.Bind(ref.invariant("dispatch_output_is_role_only")) {
         impl.symbol("dispatcher_writes_only_the_resolved_role_to_github_output")
         impl.symbol("instruction_text_never_reaches_the_output_regardless_of_its_content")
         impl.symbol("every_supported_role_is_written_as_a_single_fixed_output_line")
-        impl.symbol("workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text")
+        impl.symbol("shell_steps_never_interpolate_expressions_or_untrusted_event_text")
     ]
 }
 
@@ -495,19 +530,20 @@ impl.Bind(ref.invariant("configured_selections_only")) {
     verified_by = [
         impl.symbol("resolves_only_configured_stack_and_mcp_selections")
         impl.symbol("unknown_stack_or_mcp_selections_fail_the_dispatcher_without_any_output")
+        impl.symbol("invalid_action_inputs_fail_without_repeating_their_value")
     ]
 }
 
 impl.Bind(ref.invariant("gate_needs_no_packages")) {
     verified_by = [
-        impl.symbol("the_dispatcher_runs_on_node_js_alone_before_any_package_is_installed")
-        impl.symbol("workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text")
+        impl.symbol("the_gate_and_the_last_step_run_on_node_js_alone_before_any_package_is_installed")
+        impl.symbol("shell_steps_never_interpolate_expressions_or_untrusted_event_text")
     ]
 }
 
 impl.Bind(ref.invariant("mcp_allowlist_matches_defined_tools")) {
     verified_by = [
-        impl.symbol("agent_config_ts_mcp_allowlist_equals_the_tools_defined_by_the_github_mcp_server")
+        impl.symbol("the_mcp_allowlist_and_the_tool_vocabulary_equal_the_tools_defined_by_the_github_mcp_server")
         impl.symbol("rejects_names_missing_from_the_actual_mcp_tool_definitions")
         impl.symbol("exposes_only_registered_tools_allowed_by_the_role_and_server_with_deny_taking_priority")
     ]
@@ -525,26 +561,33 @@ impl.Bind(ref.invariant("pinned_repo_owned_skills")) {
     ]
 }
 
-impl.Bind(ref.invariant("contents_permission_by_role")) {
+impl.Bind(ref.invariant("action_uses_only_its_own_files")) {
     verified_by = [
-        impl.symbol("role_workflow_permissions_cover_the_configured_tools_and_pin_contents_access")
-        impl.symbol("configured_roles_role_workflows_and_dispatcher_jobs_are_the_same_five_roles")
+        impl.symbol("the_action_runs_its_own_files_and_never_the_caller_s")
+        impl.symbol("only_the_agent_step_of_the_action_receives_the_claude_credential")
+        impl.symbol("actions_lock_covers_every_action_including_the_ones_inside_the_action_itself")
+        impl.symbol("the_harness_root_comes_from_the_module_location_never_from_the_caller_s_workspace")
     ]
+}
+
+impl.Bind(ref.invariant("own_workflow_permissions")) {
+    verified_by = [impl.symbol("the_harness_s_own_workflow_is_the_file_a_caller_has_with_the_least_permissions")]
 }
 
 impl.Bind(ref.invariant("trigger_marks_never_decide_the_run")) {
     verified_by = [
-        impl.symbol("the_trigger_comment_is_marked_when_the_run_starts_and_after_the_result_is_posted")
-        impl.symbol("a_failed_run_or_a_failed_result_comment_marks_the_trigger_comment_as_failed")
-        impl.symbol("a_comment_that_does_not_pass_the_owner_gate_gets_no_reaction")
-        impl.symbol("a_failing_reaction_changes_neither_the_result_nor_the_reported_error")
+        impl.symbol("the_gate_marks_the_comment_that_it_lets_through_as_started")
+        impl.symbol("a_selection_or_an_input_that_the_gate_rejects_marks_the_comment_as_failed")
+        impl.symbol("a_comment_that_the_gate_skips_gets_no_reaction")
+        impl.symbol("the_last_step_marks_success_only_when_the_agent_step_succeeded")
+        impl.symbol("a_failing_reaction_is_logged_and_changes_no_result")
     ]
 }
 
 impl.Bind(ref.invariant("ci_is_unprivileged")) {
     verified_by = [
         impl.symbol("ci_stays_read_only_secret_free_and_apart_from_the_privileged_workflows")
-        impl.symbol("workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text")
+        impl.symbol("shell_steps_never_interpolate_expressions_or_untrusted_event_text")
     ]
 }
 

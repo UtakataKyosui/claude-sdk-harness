@@ -1,19 +1,16 @@
 import { appendFile, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, resolve } from "node:path";
 import { createSdkMcpServer, query, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
 import { loadConfig, repositoryRoot, validateConfig } from "./config.ts";
-import { resolveSelections, isAuthorizedIssueComment } from "./dispatch.ts";
-import { claudeFailure, describeFailure, HarnessError, reportFailure, safeError } from "./failure.ts";
+import { isAuthorizedIssueComment, readIssueCommentEvent, resolveSelections } from "./dispatch.ts";
+import { claudeFailure, describeFailure, HarnessError, safeError } from "./failure.ts";
+import { githubRequest, type Fetcher } from "./github-api.ts";
 import {
   createGitHubTools,
   postIssueComment,
-  reactToComment,
-  restrictMcpTools,
-  type CommentReaction,
-  type Fetcher
+  restrictMcpTools
 } from "./github-tools.ts";
 import { parseCommand } from "./protocol.ts";
 import { isIdentifier } from "./types.ts";
@@ -22,18 +19,11 @@ import type {
   GitHubComment,
   GitHubIssue,
   HarnessConfig,
-  IssueCommentEvent,
   McpConfig
 } from "./types.ts";
 
 export const SKILLS_DIRECTORY = ".github/agent/skills";
 export const MCP_SERVER_NAME = "github";
-/** Reactions on the comment that triggered the run. */
-export const TRIGGER_REACTIONS = {
-  started: "eyes",
-  completed: "+1",
-  failed: "confused"
-} as const satisfies Record<string, CommentReaction>;
 
 interface RunnerEnvironment extends NodeJS.ProcessEnv {
   AGENT_ROLE?: string;
@@ -45,64 +35,40 @@ interface RunnerEnvironment extends NodeJS.ProcessEnv {
   GITHUB_STEP_SUMMARY?: string;
   GITHUB_TOKEN?: string;
   GITHUB_TRIGGERING_ACTOR?: string;
-  GITHUB_WORKSPACE?: string;
+  HARNESS_ARTIFACT_DIRECTORY?: string;
 }
 
 export async function runHarness(
   env: RunnerEnvironment = process.env,
   fetcher: Fetcher = fetch,
-  queryAgent: typeof query = query
+  queryAgent: typeof query = query,
+  overrides: { root?: string; config?: HarnessConfig } = {}
 ): Promise<{ commentUrl: string; artifactPath: string }> {
   const eventPath = env.GITHUB_EVENT_PATH;
   const repository = env.GITHUB_REPOSITORY;
   const owner = env.GITHUB_REPOSITORY_OWNER;
   const triggeringActor = env.GITHUB_TRIGGERING_ACTOR;
   const token = env.GITHUB_TOKEN;
-  if (!eventPath || !repository || !owner || !triggeringActor || !token) throw missingEnvironment(env);
+  const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN;
+  const roleName = env.AGENT_ROLE;
+  if (!eventPath || !repository || !owner || !triggeringActor || !token || !oauthToken || !roleName) {
+    const missing = Object.entries({
+      GITHUB_EVENT_PATH: eventPath,
+      GITHUB_REPOSITORY: repository,
+      GITHUB_REPOSITORY_OWNER: owner,
+      GITHUB_TRIGGERING_ACTOR: triggeringActor,
+      GITHUB_TOKEN: token,
+      CLAUDE_CODE_OAUTH_TOKEN: oauthToken,
+      AGENT_ROLE: roleName
+    }).filter(([, value]) => !value).map(([name]) => name);
+    throw new HarnessError(`Required runner environment is missing: ${missing.join(", ")}`);
+  }
 
-  const event = await readEvent(eventPath);
+  const event = await readIssueCommentEvent(eventPath, (path) => readFile(path, "utf8"));
   if (!isAuthorizedIssueComment(event, repository, owner, triggeringActor)) {
     throw new HarnessError("Only an owner-authored issue comment, run by the owner, can run this agent");
   }
-  // The gate has passed, so a reaction can only land on the owner's own comment.
-  const react = (reaction: CommentReaction) =>
-    reactToComment(token, repository, event.comment.id, reaction, fetcher);
-  await react(TRIGGER_REACTIONS.started);
-  try {
-    const result = await runAuthorizedComment(env, { event, repository, owner, token }, fetcher, queryAgent);
-    await react(TRIGGER_REACTIONS.completed);
-    return result;
-  } catch (error) {
-    await react(TRIGGER_REACTIONS.failed);
-    throw error;
-  }
-}
-
-function missingEnvironment(env: RunnerEnvironment): HarnessError {
-  const missing = [
-    "GITHUB_EVENT_PATH",
-    "GITHUB_REPOSITORY",
-    "GITHUB_REPOSITORY_OWNER",
-    "GITHUB_TRIGGERING_ACTOR",
-    "GITHUB_TOKEN",
-    "CLAUDE_CODE_OAUTH_TOKEN",
-    "AGENT_ROLE"
-  ].filter((name) => !env[name]);
-  return new HarnessError(`Required runner environment is missing: ${missing.join(", ")}`);
-}
-
-async function runAuthorizedComment(
-  env: RunnerEnvironment,
-  trigger: { event: IssueCommentEvent; repository: string; owner: string; token: string },
-  fetcher: Fetcher,
-  queryAgent: typeof query
-): Promise<{ commentUrl: string; artifactPath: string }> {
-  const { event, repository, owner, token } = trigger;
-  const root = repositoryRoot(undefined, env.GITHUB_WORKSPACE);
-  const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN;
-  const roleName = env.AGENT_ROLE;
-  if (!oauthToken || !roleName) throw missingEnvironment(env);
-  const config = await loadConfig(root);
+  const { root = repositoryRoot(), config = loadConfig(env) } = overrides;
   validateConfig(config);
   const role = config.roles[roleName];
   if (!role) throw new HarnessError("Configured agent role is unknown");
@@ -118,10 +84,11 @@ async function runAuthorizedComment(
     throw new HarnessError("Issue comment identifiers are invalid");
   }
 
-  const comment = await requestGitHub<GitHubComment>(
+  const comment = await githubRequest<GitHubComment>(
     token,
     repository,
     `/issues/comments/${event.comment.id}`,
+    { method: "GET" },
     fetcher
   );
   if (comment.id !== event.comment.id || comment.user?.login !== owner ||
@@ -132,10 +99,11 @@ async function runAuthorizedComment(
   if (comment.performed_via_github_app !== null) {
     throw new HarnessError("The triggering comment was not confirmed as posted without a GitHub App");
   }
-  const issue = await requestGitHub<GitHubIssue>(
+  const issue = await githubRequest<GitHubIssue>(
     token,
     repository,
     `/issues/${issueNumber}`,
+    { method: "GET" },
     fetcher
   );
   if (issue.number !== issueNumber) throw new HarnessError("The triggering issue could not be verified");
@@ -172,7 +140,6 @@ async function runAuthorizedComment(
       options: {
         model: role.model,
         effort: role.effort,
-        hooks: config.hooks,
         strictMcpConfig: true,
         cwd: root,
         settingSources: [],
@@ -239,8 +206,8 @@ export function selectExposedTools<T extends SdkMcpToolDefinition<any>>(
 }
 
 /**
- * Loads skills only from `.github/agent/skills/<name>/SKILL.md` in this
- * repository. Each file must resolve to exactly that path (no symlinks), and
+ * Loads skills only from `.github/agent/skills/<name>/SKILL.md` in the
+ * harness itself, never from the calling repository. Each file must resolve to exactly that path (no symlinks), and
  * a skill that is missing from the directory is an error. The content is
  * passed to the model as plain Markdown; no upstream plugin format, manifest,
  * or frontmatter semantics are interpreted.
@@ -404,35 +371,6 @@ export function buildPrompt(input: {
   ].join("\n");
 }
 
-async function requestGitHub<T>(
-  token: string,
-  repository: string,
-  path: string,
-  fetcher: Fetcher
-): Promise<T> {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
-    throw new HarnessError("Repository identity is invalid");
-  }
-  const response = await fetcher(`https://api.github.com/repos/${repository}${path}`, {
-    headers: {
-      accept: "application/vnd.github+json",
-      authorization: "Bearer " + token,
-      "x-github-api-version": "2022-11-28"
-    }
-  });
-  if (!response.ok) throw new HarnessError(`GitHub API request failed (${response.status})`);
-  return await response.json() as T;
-}
-
-async function readEvent(path: string): Promise<IssueCommentEvent> {
-  try {
-    const event = JSON.parse(await readFile(path, "utf8")) as IssueCommentEvent;
-    return event;
-  } catch {
-    throw new HarnessError("GitHub event payload is invalid");
-  }
-}
-
 async function writeRunSummary(
   summaryPath: string | undefined,
   metadata: {
@@ -458,7 +396,7 @@ async function writeRunSummary(
     `- MCP: \`${metadata.mcps.join(",")}\``,
     `- Status: ${metadata.status}`,
     ...(metadata.failureReason ? [`- Failure reason: ${metadata.failureReason}`] : []),
-    `- Metadata artifact: \`${metadata.artifactPath}\``,
+    `- Metadata artifact: \`${basename(metadata.artifactPath)}\``,
     ...(metadata.commentUrl ? [`- Result comment: ${metadata.commentUrl}`] : [])
   ].join("\n") + "\n";
   await appendFile(summaryPath, body, { encoding: "utf8", mode: 0o600 });
@@ -483,7 +421,7 @@ export async function writeRunArtifact(
   const runId = safeRunId(env.GITHUB_RUN_ID);
   const attempt = safeRunId(env.GITHUB_RUN_ATTEMPT) || "1";
   const filename = `run-${runId}-${attempt}.json`;
-  const artifactDirectory = resolve(root, ".github/agent/artifacts");
+  const artifactDirectory = resolve(env.HARNESS_ARTIFACT_DIRECTORY || resolve(root, ".github/agent/artifacts"));
   const path = resolve(artifactDirectory, filename);
   const payload = {
     schema_version: 1,
@@ -495,7 +433,7 @@ export async function writeRunArtifact(
     encoding: "utf8",
     mode: 0o600
   });
-  return `.github/agent/artifacts/${filename}`;
+  return path;
 }
 
 function safeRunId(value: string | undefined): string {
@@ -504,16 +442,4 @@ function safeRunId(value: string | undefined): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
-}
-
-async function main(): Promise<void> {
-  const result = await runHarness();
-  console.log(`Agent workflow completed. Result comment: ${result.commentUrl}`);
-}
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  main().catch((error: unknown) => {
-    reportFailure("Agent run failed", error);
-    process.exitCode = 1;
-  });
 }

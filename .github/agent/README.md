@@ -1,6 +1,6 @@
 # Agent harness runtime
 
-This directory is distributed with the repository and has its own package
+This is the code behind the repository's `action.yml`. It has its own package
 manifest and requires Node.js 22.18 or newer. Install and validate it with:
 
 ```sh
@@ -16,7 +16,7 @@ The issue-comment dispatcher accepts:
 ```
 
 The stack and comma-separated MCP list default to `pstack` and `github`; if
-supplied, every entry must resolve to `agent.config.ts`. The dispatcher reads the
+supplied, every entry must be configured. The dispatcher reads the
 GitHub event payload and writes only the validated role to `GITHUB_OUTPUT`.
 Before doing so it requires an `issue_comment` `created` event, checks that
 `comment.user.login` exactly equals `GITHUB_REPOSITORY_OWNER`, rejects a comment
@@ -37,45 +37,38 @@ are not consulted. An authentication design proposal for this case, and the
 label/artifact failure semantics below, are documented in
 [`docs/site/docs/dispatcher.md`](../../docs/site/docs/dispatcher.md).
 
-The dispatcher workflow is expected to call the selected role workflow with
-`workflow_call` and pass through the same issue-comment event. Each role
-workflow runs:
+`action.yml` runs three entry points, all with plain Node.js:
 
-```sh
-pnpm --dir .github/agent exec tsx mastra-runner.ts
-```
+1. `dispatch.ts` checks the comment, marks it as started and selects the role.
+2. `mastra-runner.ts` runs the agent and posts the result. It is the only one that
+   needs the installed packages, and the only one that receives the Claude token.
+3. `finish.ts` marks the comment as completed or failed from the outcome of step 2.
 
-with its fixed `AGENT_ROLE`, `GITHUB_EVENT_PATH`, `GITHUB_REPOSITORY`,
-`GITHUB_REPOSITORY_OWNER`, `GITHUB_TOKEN`, and `CLAUDE_CODE_OAUTH_TOKEN`.
-Because `pnpm --dir` sets the working directory to `.github/agent`, runtime
-paths are derived from `GITHUB_WORKSPACE` or the source module location, never
-the current working directory. Workflows grant the permissions
-declared per role (`issues: write` and `pull-requests: write` for all roles;
-`contents: read` for `reviewer` and `contents: write` for the other four, although
-no configured tool writes repository contents yet) and upload
-`.github/agent/artifacts/` as an Actions artifact. `src/workflows.test.ts`
-checks that configured roles, role workflows, dispatcher jobs, and their
-permissions stay consistent.
+`src/default-config.ts` holds the roles, tools, skills and default model. `src/config.ts`
+applies the action inputs, which arrive as `HARNESS_ROLES`, `HARNESS_MODEL` and
+`HARNESS_EFFORT`. Paths are derived from the source module location, never from
+`GITHUB_WORKSPACE`: the workspace belongs to the calling repository. Run metadata goes
+to `HARNESS_ARTIFACT_DIRECTORY`, which the action uploads as an Actions artifact.
+`src/workflows.test.ts` checks `action.yml` and the workflows.
 
 The `skills` map defines named skill profiles. The runner always loads the
 `pstack` profile and adds any skills selected with `--stack`. The default
 profile contains two Markdown skills from the
 [pstack Claude Code port](https://github.com/michael-denyer/pstack-claude/tree/6ebb13ae532cc41940b4b03a1034cb2bcf981fbb/plugins/pstack/skills).
 Their [MIT license](skills/LICENSE-pstack) accompanies the vendored files.
-Skills are read only from `.github/agent/skills/<name>/SKILL.md` in this
-repository. The resolved path must be exactly that file (symlinks are
+Skills are read only from `.github/agent/skills/<name>/SKILL.md` in the
+harness itself. The resolved path must be exactly that file (symlinks are
 rejected), and a configured skill that is missing from the directory fails the
 run. The loader passes the Markdown text through and does not interpret any
-upstream plugin manifest, hook, or frontmatter. Use the top-level `hooks`
-setting for trusted repository-owned SDK callbacks.
+upstream plugin manifest, hook, or frontmatter. A caller cannot pass skills or code.
 
 `src/mastra-execution.test.ts` mocks the model and network and checks the path
 from the skill and MCP configuration to the arguments of the Claude SDK call,
-including that the tools exposed at runtime equal the `agent.config.ts`
+including that the tools exposed at runtime equal the configured
 allowlists for every role. Mods are not implemented; their contract is
 unagreed (see [`docs/site/docs/runtime.md`](../../docs/site/docs/runtime.md)).
 
-Each role can set `effort` and its own tool allowlist. The bundled roles use
+Each role sets `effort` and its own tool allowlist. The bundled roles use
 Claude Sonnet 5.6 with `medium` effort. A selected MCP server
 exposes only registered tools allowed both by the role and by that server's
 `allowed_tools`. The server's `deny_tools` takes precedence. `github` is the
@@ -84,8 +77,10 @@ TypeScript tool names from the current server definitions, run
 `pnpm --dir .github/agent --silent mcp:types` from the repository root.
 
 The [workflow dependency lockfile](../workflows/actions.lock) records the
-resolved Action commits. Run `gh actions-lock` after changing workflow
-dependencies and use `gh actions-lock --verify-local` to check coverage.
+resolved Action commits, including the ones that `action.yml` pins by commit.
+Run `gh actions-lock` after changing them and use `gh actions-lock --verify-local`
+to check coverage. Callers do not have this lockfile, so keep the commit pins in
+`action.yml`.
 
 The Claude Agent SDK is orchestrated through a Mastra workflow. SDK built-in
 tools, including Bash and local file access, are disabled; the model receives
@@ -100,7 +95,7 @@ write/commit files, generate a code-change branch, or submit inline PR review
 comments. Consequently `implementation` cannot autonomously implement and
 submit a code change, and `reviewer` cannot attach findings to diff lines. PR
 creation only works when a suitable branch already exists. Those capabilities
-require additional carefully scoped GitHub tools/workflow permissions; this
+require additional carefully scoped GitHub tools and job permissions; this
 runtime does not grant arbitrary Bash or general repository write access.
 
 The harness creates the `Agent Generated` label if it is missing, and tolerates
@@ -114,10 +109,10 @@ process crash, permission change, or concurrent action can still leave an
 unlabeled PR, so this runtime cannot guarantee every created PR is labeled.
 Use trusted repository automation or rules if that guarantee is required.
 
-The runner marks the triggering comment with reactions: `eyes` once the owner
-check has passed, `+1` after the result comment is posted, and `confused` when
-the run ends with an error. The choice lives in `TRIGGER_REACTIONS` in
-`src/mastra-runner.ts`. A reaction that fails is logged and changes nothing else.
+The triggering comment is marked with reactions: `eyes` once the gate has selected
+a role, `+1` after the agent step succeeded, and `confused` when the gate rejects the
+selection or a later step fails. The choice lives in `TRIGGER_REACTIONS` in
+`src/reactions.ts`. A reaction that fails is logged and changes nothing else.
 
 If writing the metadata artifact or step summary fails, the failure is logged
 without sensitive data and does not replace the run's own error or result.

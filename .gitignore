@@ -12,7 +12,7 @@ result-*
 # Local tooling used only for offline validation
 .nix-check/
 
-# Runtime-generated artifacts
+# Runtime-generated artifacts of a local run
 .github/agent/artifacts/
 
 # Lean/Lake build output

@@ -250,10 +250,10 @@ structure Config where
 def defaultConfig : Config :=
   { roles := supportedRoles, skills := [lit "pstack"], mcps := [lit "github"] }
 
-/-- Key checks of `validateConfig` in config.ts. -/
+/-- Key checks of `validateConfig` in config.ts. A calling job may offer only some of the roles. -/
 def validateConfig (c : Config) : Bool :=
   c.roles.all (fun r => supportedRoles.contains r) &&
-  supportedRoles.all (fun r => c.roles.contains r) &&
+  !c.roles.isEmpty &&
   c.skills.all isIdentifier &&
   c.skills.contains (lit "pstack") &&
   c.mcps.all (fun m => m == lit "github")

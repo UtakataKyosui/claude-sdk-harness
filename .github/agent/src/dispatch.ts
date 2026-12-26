@@ -1,15 +1,17 @@
 import { appendFile, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
-import { loadConfig, repositoryRoot, validateConfig } from "./config.ts";
-import { HarnessError, reportFailure } from "./failure.ts";
+import { loadConfig, validateConfig } from "./config.ts";
+import { HarnessError } from "./failure.ts";
+import type { Fetcher } from "./github-api.ts";
 import { parseCommand, repositoryIdentity } from "./protocol.ts";
+import { markTriggerComment } from "./reactions.ts";
 import type { HarnessConfig, IssueCommentEvent } from "./types.ts";
 
 export async function dispatch(
   env: NodeJS.ProcessEnv = process.env,
   readEvent: (path: string) => Promise<string> = (path) => readFile(path, "utf8"),
   writeOutput: (path: string, value: string) => Promise<void> = (path, value) =>
-    appendFile(path, value, { encoding: "utf8", mode: 0o600 })
+    appendFile(path, value, { encoding: "utf8", mode: 0o600 }),
+  fetcher: Fetcher = fetch
 ): Promise<string | null> {
   const eventPath = env.GITHUB_EVENT_PATH;
   const outputPath = env.GITHUB_OUTPUT;
@@ -22,25 +24,39 @@ export async function dispatch(
 
   if (env.GITHUB_EVENT_NAME !== "issue_comment") return null;
 
-  let event: IssueCommentEvent;
-  try {
-    event = JSON.parse(await readEvent(eventPath)) as IssueCommentEvent;
-  } catch {
-    throw new HarnessError("GitHub event payload is invalid");
-  }
-
+  const event = await readIssueCommentEvent(eventPath, readEvent);
   if (!isAuthorizedIssueComment(event, repository, owner, triggeringActor)) return null;
   const command = parseCommand(event.comment.body);
   if (!command) return null;
 
-  const configRoot = env.GITHUB_WORKSPACE ? resolve(env.GITHUB_WORKSPACE) : repositoryRoot();
-  const config = await loadConfig(configRoot);
-  validateConfig(config);
-  if (!config.roles[command.role]) return null;
-  resolveSelections(config, command.stack, command.mcps);
+  // The owner check has passed, so a mark can only land on the owner's own comment.
+  const mark = async (state: "started" | "failed") => {
+    if (env.GITHUB_TOKEN) await markTriggerComment(env.GITHUB_TOKEN, repository, event.comment.id, state, fetcher);
+  };
+  try {
+    const config = loadConfig(env);
+    // Another job of the calling workflow may handle this role.
+    if (!config.roles[command.role]) return null;
+    resolveSelections(config, command.stack, command.mcps);
+  } catch (error) {
+    await mark("failed");
+    throw error;
+  }
+  await mark("started");
 
   await writeOutput(outputPath, `role=${command.role}\n`);
   return command.role;
+}
+
+export async function readIssueCommentEvent(
+  path: string,
+  readEvent: (path: string) => Promise<string>
+): Promise<IssueCommentEvent> {
+  try {
+    return JSON.parse(await readEvent(path)) as IssueCommentEvent;
+  } catch {
+    throw new HarnessError("GitHub event payload is invalid");
+  }
 }
 
 export function isAuthorizedIssueComment(
@@ -79,16 +95,4 @@ export function resolveSelections(
     return selected;
   });
   return { stack: selectedStack, mcps: selectedMcps };
-}
-
-async function main(): Promise<void> {
-  const role = await dispatch();
-  if (role) console.log(`Dispatched configured role: ${role}`);
-}
-
-if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
-  main().catch((error: unknown) => {
-    reportFailure("Dispatcher failed", error);
-    process.exitCode = 1;
-  });
 }

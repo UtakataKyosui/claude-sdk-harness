@@ -1,36 +1,21 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { resolve } from "node:path";
 import test from "node:test";
-import { loadConfig, repositoryRoot } from "./config.ts";
-import { supportedRoles } from "./types.ts";
+import { repositoryRoot } from "./config.ts";
 
 const root = repositoryRoot();
 const workflowDirectory = resolve(root, ".github/workflows");
-const ownerGate = [
-  "github.event_name == 'issue_comment'",
-  "github.event.action == 'created'",
-  "github.event.comment.user.login == github.repository_owner",
-  "github.event.comment.performed_via_github_app == null",
-  "github.triggering_actor == github.repository_owner"
-].join(" && ");
-const agentFiles = ["claude-dispatcher.yml", ...supportedRoles.map((role) => `claude-role-${role}.yml`)];
+const agentFile = "claude-dispatcher.yml";
 const ciTriggers = ["pull_request", "push"];
-const ciActions = ["actions/checkout", "actions/setup-node"];
+// `$/` runs the action of the tested commit. Its gate ends it, because no CI event is a comment.
+const ciActions = ["actions/checkout", "actions/setup-node", "$/"];
 const ciExpressions = ["github.ref", "github.event_name == 'pull_request'"];
-const rank = { none: 0, read: 1, write: 2 } as const;
-type Level = keyof typeof rank;
-type Permissions = Record<string, Level>;
+type Permissions = Record<string, string>;
 
-// Permission each configured tool needs; every role also posts a result comment.
-const toolPermissions: Record<string, Permissions> = {
-  read_file: { contents: "read" },
-  search_code: { contents: "read" },
-  read_pull_request_changes: { "pull-requests": "read" },
-  create_issue: { issues: "write" },
-  create_pull_request: { contents: "read", "pull-requests": "write" }
-};
-const resultCommentPermissions: Permissions = { issues: "write" };
+async function actionFile(): Promise<string> {
+  return readFile(resolve(root, "action.yml"), "utf8");
+}
 
 async function workflow(name: string): Promise<string> {
   return readFile(resolve(workflowDirectory, name), "utf8");
@@ -50,7 +35,7 @@ function permissionsAt(text: string, indent: number): Permissions {
     if (!line.startsWith(`${pad}  `)) break;
     const match = new RegExp(`^${pad}  ([a-z-]+): (none|read|write)$`).exec(line);
     assert.ok(match, `unexpected permission line: ${line}`);
-    result[match[1]] = match[2] as Level;
+    result[match[1]] = match[2];
   }
   return result;
 }
@@ -65,10 +50,20 @@ function jobs(text: string): Map<string, string> {
   return result;
 }
 
-function condition(block: string): string {
-  const match = /^    if: >-\n((?:      .*\n)+)/m.exec(block);
-  assert.ok(match, "job condition is missing");
-  return match[1].trim().replace(/\s+/g, " ");
+interface Step {
+  name: string;
+  text: string;
+  condition: string | undefined;
+}
+
+/** The steps of action.yml. */
+function actionSteps(text: string): Step[] {
+  const section = text.split(/^  steps:\n/m)[1] ?? "";
+  return section.split(/^(?=    - )/m).filter((block) => block.startsWith("    - ")).map((block) => ({
+    name: /^    - name: (.+)$/m.exec(block)?.[1] ?? "",
+    text: block,
+    condition: /^      if: (.+)$/m.exec(block)?.[1]
+  }));
 }
 
 function triggers(text: string): string[] {
@@ -128,83 +123,74 @@ function assertReadOnlyCi(text: string, file: string): void {
   }
 }
 
-test("configured roles, role workflows and dispatcher jobs are the same five roles", async () => {
-  const config = await loadConfig(root);
-  const roles = Object.keys(config.roles).sort();
-  assert.deepEqual(roles, [...supportedRoles].sort());
-  assert.equal(roles.length, 5);
-
-  const files = (await readdir(workflowDirectory)).filter((file) => /^claude-role-.*\.yml$/.test(file));
-  assert.deepEqual(files.sort(), roles.map((role) => `claude-role-${role}.yml`));
-
-  const dispatcherJobs = jobs(await workflow("claude-dispatcher.yml"));
-  for (const role of roles) {
-    assert.equal(config.roles[role].workflow, `.github/workflows/claude-role-${role}.yml`);
-    const text = await workflow(basename(config.roles[role].workflow));
-    assert.match(text, /^on:\n  workflow_call:\n/m, role);
-    assert.match(text, new RegExp(`^          AGENT_ROLE: ${role}$`, "m"), role);
-
-    const job = dispatcherJobs.get(role);
-    assert.ok(job, `dispatcher job for ${role}`);
-    assert.match(job, new RegExp(`^    uses: \\./\\.github/workflows/claude-role-${role}\\.yml$`, "m"));
-    assert.equal(condition(job), `${ownerGate} && needs.dispatch.outputs.role == '${role}'`, role);
-    assert.deepEqual(permissionsAt(job, 4), permissionsAt(text, 0), `${role} caller and callee permissions`);
-  }
-  assert.deepEqual([...dispatcherJobs.keys()].sort(), ["dispatch", ...roles].sort());
+test("the harness's own workflow is the file a caller has, with the least permissions", async () => {
+  const text = await workflow(agentFile);
+  assert.deepEqual(triggers(text), ["issue_comment"]);
+  assert.match(text, /^    types: \[created\]$/m);
+  assert.match(text, /^permissions: \{\}$/m);
+  assert.deepEqual([...jobs(text).keys()], ["claude"]);
+  const job = jobs(text).get("claude") ?? "";
+  assert.match(job, /^    if: github\.event\.comment\.user\.login == github\.repository_owner$/m);
+  assert.deepEqual(permissionsAt(job, 4), { contents: "read", issues: "write", "pull-requests": "write" });
+  assert.match(job, /^    timeout-minutes: 30$/m);
+  // The action alone: another step in the job could change the environment it runs in.
+  assert.deepEqual(job.split(/^    steps:\n/m)[1], [
+    "      - uses: $/",
+    "        with:",
+    "          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
+    ""
+  ].join("\n"));
 });
 
-test("role workflow permissions cover the configured tools and pin contents access", async () => {
-  const config = await loadConfig(root);
-  for (const [role, value] of Object.entries(config.roles)) {
-    const declared = permissionsAt(await workflow(basename(value.workflow)), 0);
-    const required: Permissions = { ...resultCommentPermissions };
-    for (const tool of value.tools) {
-      for (const [scope, level] of Object.entries(toolPermissions[tool])) {
-        if (rank[level] > rank[required[scope] ?? "none"]) required[scope] = level;
-      }
-    }
-    for (const [scope, level] of Object.entries(required)) {
-      assert.ok(rank[declared[scope] ?? "none"] >= rank[level], `${role} needs ${scope}: ${level}`);
-    }
-    assert.deepEqual(Object.keys(declared).sort(), ["contents", "issues", "pull-requests"], role);
-    assert.equal(declared.contents, role === "reviewer" ? "read" : "write", `${role} contents permission`);
+test("every step of the action after the gate depends on the role that the gate selected", async () => {
+  const text = await actionFile();
+  assert.match(text, /^  using: composite$/m);
+  const steps = actionSteps(text);
+  assert.deepEqual(steps.map(({ name, condition }) => [name, condition]), [
+    ["Set up Node.js", undefined],
+    ["Check the comment", undefined],
+    ["Install the agent", "steps.gate.outputs.role != ''"],
+    ["Run the agent", "steps.gate.outputs.role != ''"],
+    ["Mark the comment", "always() && steps.gate.outputs.role != ''"],
+    ["Upload run metadata", "always() && steps.gate.outputs.role != ''"]
+  ]);
+  const [, gate, , agent, mark] = steps;
+  assert.match(gate.text, /^      id: gate$/m);
+  assert.deepEqual(runScripts(gate.text), ['node "$GITHUB_ACTION_PATH/.github/agent/dispatch.ts"']);
+  assert.match(agent.text, /^      id: run$/m);
+  assert.match(agent.text, /^        AGENT_ROLE: \$\{\{ steps\.gate\.outputs\.role \}\}$/m);
+  assert.match(mark.text, /^        HARNESS_RUN_OUTCOME: \$\{\{ steps\.run\.outcome \}\}$/m);
+  assert.doesNotMatch(text, /continue-on-error/);
+});
+
+test("only the agent step of the action receives the Claude credential", async () => {
+  for (const { name, text } of actionSteps(await actionFile())) {
+    assert.equal(/claude_code_oauth_token/i.test(text), name === "Run the agent", name);
+    assert.equal(/github_token/i.test(text), ["Check the comment", "Run the agent", "Mark the comment"].includes(name), name);
   }
 });
 
-test("every job that can run the agent is gated on an owner-authored created issue comment", async () => {
-  const dispatcherJobs = jobs(await workflow("claude-dispatcher.yml"));
-  // Compare whole expressions: an added `|| ...` would otherwise open the gate unnoticed.
-  // The role jobs in the dispatcher are compared in the role consistency test above.
-  assert.equal(condition(dispatcherJobs.get("dispatch") ?? ""), ownerGate);
-  for (const role of supportedRoles) {
-    const roleJobs = jobs(await workflow(`claude-role-${role}.yml`));
-    assert.deepEqual([...roleJobs.keys()], ["run"], role);
-    assert.equal(condition(roleJobs.get("run") ?? ""), ownerGate, role);
+test("the action runs its own files and never the caller's", async () => {
+  const text = await actionFile();
+  for (const script of runScripts(text)) {
+    assert.match(script, /\$GITHUB_ACTION_PATH\/\.github\/agent/);
+    assert.doesNotMatch(script, /GITHUB_WORKSPACE/);
   }
-  assert.deepEqual(permissionsAt(dispatcherJobs.get("dispatch") ?? "", 4), {
-    contents: "read",
-    issues: "none",
-    "pull-requests": "none"
-  });
+  assert.doesNotMatch(text, /github\.workspace|hashFiles|actions\/cache|actions\/checkout/);
+  assert.match(text, /corepack pnpm install --frozen-lockfile --prod --ignore-scripts$/m);
+  assert.match(text, /^        package-manager-cache: false$/m);
+  const manifest = JSON.parse(await readFile(resolve(root, ".github/agent/package.json"), "utf8"));
+  assert.match(manifest.packageManager, /^pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/);
 });
 
-test("workflow shell steps never interpolate expressions or untrusted event text", async () => {
+test("shell steps never interpolate expressions or untrusted event text", async () => {
   const files = await workflowFiles();
-  for (const file of agentFiles) assert.ok(files.includes(file), file);
-  for (const file of files) {
-    const text = await workflow(file);
-    for (const script of runScripts(text)) assert.doesNotMatch(script, /\$\{\{/, file);
-    assert.doesNotMatch(text, /github\.event\.(?:comment\.body|issue\.(?:title|body)|pull_request\.(?:title|body))/, file);
-    if (agentFiles.includes(file)) {
-      assert.deepEqual(triggers(text), [file === "claude-dispatcher.yml" ? "issue_comment" : "workflow_call"], file);
-      continue;
-    }
-    assertReadOnlyCi(text, file);
+  assert.ok(files.includes(agentFile));
+  for (const text of [await actionFile(), ...await Promise.all(files.map(workflow))]) {
+    for (const script of runScripts(text)) assert.doesNotMatch(script, /\$\{\{/);
+    assert.doesNotMatch(text, /github\.event\.(?:comment\.body|issue\.(?:title|body)|pull_request\.(?:title|body))/);
   }
-  const dispatcher = await workflow("claude-dispatcher.yml");
-  assert.match(dispatcher, /^    outputs:\n      role: \$\{\{ steps\.dispatch\.outputs\.role \}\}\n/m);
-  assert.deepEqual(runScripts(dispatcher), ["node .github/agent/dispatch.ts"], "the gate installs nothing");
-  assert.deepEqual([...dispatcher.matchAll(/steps\.dispatch\.outputs\.(\w+)/g)].map((match) => match[1]), ["role"]);
+  for (const file of files) if (file !== agentFile) assertReadOnlyCi(await workflow(file), file);
 });
 
 test("CI stays read-only, secret-free and apart from the privileged workflows", async () => {
@@ -231,7 +217,7 @@ test("CI stays read-only, secret-free and apart from the privileged workflows", 
     ["job cache access", "    timeout-minutes: 10\n", "    timeout-minutes: 10\n    cache-mode: read\n"],
     ["cache action", "uses: actions/setup-node@v7.2.0", "uses: actions/cache@v6.1.0"],
     ["third-party action", "uses: actions/setup-node@v7.2.0", "uses: someone/setup-node@v1"],
-    ["role workflow", "uses: actions/setup-node@v7.2.0", "uses: ./.github/workflows/claude-role-reviewer.yml"],
+    ["role workflow", "uses: actions/setup-node@v7.2.0", "uses: ./.github/workflows/claude-dispatcher.yml"],
     ["self-hosted runner", "runs-on: ubuntu-latest", "runs-on: self-hosted"],
     ["no timeout", "    timeout-minutes: 10\n", ""],
     ["ignored failure", "    timeout-minutes: 10\n", "    timeout-minutes: 10\n    continue-on-error: true\n"]
@@ -243,33 +229,41 @@ test("CI stays read-only, secret-free and apart from the privileged workflows", 
   }
 });
 
-test("role workflows upload run metadata from the directory the runner writes to", async () => {
-  for (const role of supportedRoles) {
-    const text = await workflow(`claude-role-${role}.yml`);
-    assert.match(text, /run: mkdir -p \.github\/agent\/artifacts\n/);
-    const upload = /- name: Upload agent artifacts\n((?:        .*\n)+)/.exec(text)?.[1] ?? "";
-    assert.match(upload, /^        if: always\(\)$/m);
-    assert.match(upload, /^        uses: actions\/upload-artifact@v7\.0\.2$/m);
-    assert.match(upload, new RegExp(`^          name: claude-role-${role}-artifacts$`, "m"));
-    assert.match(upload, /^          path: \.github\/agent\/artifacts\/$/m);
-    assert.match(upload, /^          if-no-files-found: warn$/m);
-  }
+test("the action uploads run metadata from the directory the runner writes to", async () => {
+  const steps = actionSteps(await actionFile());
+  const upload = steps.find(({ name }) => name === "Upload run metadata")?.text ?? "";
+  const agent = steps.find(({ name }) => name === "Run the agent")?.text ?? "";
+  assert.match(agent, /^        HARNESS_ARTIFACT_DIRECTORY: \$\{\{ runner\.temp \}\}\/claude-sdk-harness$/m);
+  assert.match(upload, /^        path: \$\{\{ runner\.temp \}\}\/claude-sdk-harness\/$/m);
+  assert.match(upload, /^        if-no-files-found: warn$/m);
 });
 
-test("every action a workflow uses has the same version in actions.lock", async () => {
-  const lock = await workflow("actions.lock");
-  const [workflows, dependencies] = lock.split(/^dependencies:\n/m);
-  const used = new Set<string>();
+test("actions.lock covers every action, including the ones inside the action itself", async () => {
+  // Callers do not have this lockfile, so action.yml pins by commit and names the version in a comment.
+  const nested = [...(await actionFile()).matchAll(/^\s+(?:- )?uses: (\S+)@(\S+)(.*)$/gm)].map(([, name, ref, comment]) => {
+    assert.match(ref, /^[0-9a-f]{40}$/, name);
+    assert.match(comment, /^ # v\d+\.\d+\.\d+$/, name);
+    return { key: `${name}@${ref}`, commit: ref, version: comment.slice(3) };
+  });
+  assert.equal(nested.length, 2);
+
+  const [workflows, dependencies] = (await workflow("actions.lock")).split(/^dependencies:\n/m);
   const files = await workflowFiles();
   assert.deepEqual([...workflows.matchAll(/^ {4}'\.github\/workflows\/(\S+)':$/gm)].map((match) => match[1]).sort(), files);
+  const used = new Set<string>();
   for (const file of files) {
-    const uses = [...(await workflow(file)).matchAll(/^\s+(?:- )?uses: (?!\.\/)(\S+)$/gm)].map((match) => match[1]);
-    const actions = [...new Set(uses)].sort();
+    const uses = [...(await workflow(file)).matchAll(/^\s+(?:- )?uses: (\S+)$/gm)].map((match) => match[1]);
+    const actions = [...new Set(uses.flatMap((use) => use === "$/" ? nested.map(({ key }) => key) : [use]))].sort();
     const locked = new RegExp(`'\\.github/workflows/${file.replace(".", "\\.")}':\\n((?: {8}- .*\\n)+)`).exec(workflows)?.[1] ?? "";
     assert.deepEqual([...locked.matchAll(/- '(\S+)'/g)].map((match) => match[1]).sort(), actions, file);
     actions.forEach((action) => used.add(action));
   }
-  const entries = [...dependencies.matchAll(/^ {4}'(\S+)@(\S+)':\n {8}ref: '(\S+)'\n {8}commit: 'sha1-[0-9a-f]{40}'$/gm)];
-  assert.deepEqual(entries.map((match) => `${match[1]}@${match[2]}`).sort(), [...used].sort());
-  for (const [, name, version, ref] of entries) assert.equal(ref, version, name);
+
+  const entries = [...dependencies.matchAll(/^ {4}'(\S+)':\n {8}ref: '(\S+)'\n {8}commit: 'sha1-([0-9a-f]{40})'$/gm)];
+  assert.deepEqual(entries.map((match) => match[1]).sort(), [...used].sort());
+  for (const [, key, ref, commit] of entries) {
+    const pinned = nested.find((action) => action.key === key);
+    assert.equal(ref, pinned?.version ?? key.split("@")[1], key);
+    if (pinned) assert.equal(commit, pinned.commit, key);
+  }
 });

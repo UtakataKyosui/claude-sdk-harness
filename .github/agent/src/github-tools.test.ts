@@ -7,9 +7,9 @@ import {
   postIssueComment,
   readRepositoryFile,
   restrictMcpTools,
-  searchRepositoryCode,
-  type Fetcher
+  searchRepositoryCode
 } from "./github-tools.ts";
+import type { Fetcher } from "./github-api.ts";
 
 test("exposes only registered tools allowed by the role and server with deny taking priority", () => {
   const tools = restrictMcpTools(

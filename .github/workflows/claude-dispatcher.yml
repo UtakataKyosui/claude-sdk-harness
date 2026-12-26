@@ -1,122 +1,22 @@
-name: Claude dispatch
+# The same file a calling repository has, except that it runs the action of this commit (`$/`).
+name: Claude
 
 on:
   issue_comment:
     types: [created]
 
-permissions:
-  contents: write
-  issues: write
-  pull-requests: write
+permissions: {}
 
 jobs:
-  dispatch:
-    if: >-
-      github.event_name == 'issue_comment' &&
-      github.event.action == 'created' &&
-      github.event.comment.user.login == github.repository_owner &&
-      github.event.comment.performed_via_github_app == null &&
-      github.triggering_actor == github.repository_owner
+  claude:
+    if: github.event.comment.user.login == github.repository_owner
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
-      issues: none
-      pull-requests: none
-    outputs:
-      role: ${{ steps.dispatch.outputs.role }}
+      issues: write
+      pull-requests: write
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7.0.1
+      - uses: $/
         with:
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7.2.0
-        with:
-          node-version: 24.11.1
-          package-manager-cache: false
-
-      # The gate uses only Node.js, so nothing is installed before the comment has been checked.
-      - name: Dispatch comment
-        id: dispatch
-        run: node .github/agent/dispatch.ts
-
-  implementation:
-    needs: dispatch
-    if: >-
-      github.event_name == 'issue_comment' &&
-      github.event.action == 'created' &&
-      github.event.comment.user.login == github.repository_owner &&
-      github.event.comment.performed_via_github_app == null &&
-      github.triggering_actor == github.repository_owner &&
-      needs.dispatch.outputs.role == 'implementation'
-    uses: ./.github/workflows/claude-role-implementation.yml
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-    secrets: inherit
-
-  reviewer:
-    needs: dispatch
-    if: >-
-      github.event_name == 'issue_comment' &&
-      github.event.action == 'created' &&
-      github.event.comment.user.login == github.repository_owner &&
-      github.event.comment.performed_via_github_app == null &&
-      github.triggering_actor == github.repository_owner &&
-      needs.dispatch.outputs.role == 'reviewer'
-    uses: ./.github/workflows/claude-role-reviewer.yml
-    permissions:
-      contents: read
-      issues: write
-      pull-requests: write
-    secrets: inherit
-
-  designer:
-    needs: dispatch
-    if: >-
-      github.event_name == 'issue_comment' &&
-      github.event.action == 'created' &&
-      github.event.comment.user.login == github.repository_owner &&
-      github.event.comment.performed_via_github_app == null &&
-      github.triggering_actor == github.repository_owner &&
-      needs.dispatch.outputs.role == 'designer'
-    uses: ./.github/workflows/claude-role-designer.yml
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-    secrets: inherit
-
-  architect:
-    needs: dispatch
-    if: >-
-      github.event_name == 'issue_comment' &&
-      github.event.action == 'created' &&
-      github.event.comment.user.login == github.repository_owner &&
-      github.event.comment.performed_via_github_app == null &&
-      github.triggering_actor == github.repository_owner &&
-      needs.dispatch.outputs.role == 'architect'
-    uses: ./.github/workflows/claude-role-architect.yml
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-    secrets: inherit
-
-  maintainer:
-    needs: dispatch
-    if: >-
-      github.event_name == 'issue_comment' &&
-      github.event.action == 'created' &&
-      github.event.comment.user.login == github.repository_owner &&
-      github.event.comment.performed_via_github_app == null &&
-      github.triggering_actor == github.repository_owner &&
-      needs.dispatch.outputs.role == 'maintainer'
-    uses: ./.github/workflows/claude-role-maintainer.yml
-    permissions:
-      contents: write
-      issues: write
-      pull-requests: write
-    secrets: inherit
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

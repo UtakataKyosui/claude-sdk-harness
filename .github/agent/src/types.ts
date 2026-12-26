@@ -27,7 +27,6 @@ export function isIdentifier(value: unknown): value is string {
 export type AnyMCPToolName = SdkMcpToolDefinition["name"];
 
 export interface AgentRoleConfig {
-  workflow: string;
   model: string;
   effort?: Options["effort"];
   instructions: string;
@@ -42,7 +41,6 @@ export interface McpConfig {
 export interface HarnessConfig {
   roles: Record<string, AgentRoleConfig>;
   skills: Record<string, readonly string[]>;
-  hooks?: Options["hooks"];
   mcps: Record<string, McpConfig>;
 }
 

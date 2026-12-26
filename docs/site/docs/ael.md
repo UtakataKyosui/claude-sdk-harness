@@ -11,7 +11,7 @@ description: AEL（Agentic Engineering Language）で .ael/ の仕様を検査�
 
 [Issue #6](https://github.com/UtakataKyosui/claude-sdk-harness/issues/6) は、当初 `ael.sh` という名前の shell script を想定して、CLI 契約と実装後のテストを受け入れ条件にしています。このリポジトリに `ael.sh` という script はありません。ここで導入したのは既存の `ael` CLI による仕様検査で、Issue #6 の script に関する条件は満たしていません。
 
-AEL は開発時の検査ツールです。runner、dispatcher、role workflow のどれからも呼ばれず、実行時には連携しません。検査は手元のコマンドと [CI](ci.md) で実行します。hook には組み込んでいません。
+AEL は開発時の検査ツールです。Action からは呼ばれず、実行時には連携しません。検査は手元のコマンドと [CI](ci.md) で実行します。hook には組み込んでいません。
 
 ## AEL とは
 
@@ -54,18 +54,20 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | --- | --- |
 | `types` | `.github/agent/src/types.ts` |
 | `failure` | `src/failure.ts`（公開ログに出してよいエラー） |
+| `github_api` | `src/github-api.ts`、`src/reactions.ts` |
 | `github_tools` | `src/github-tools.ts`、`src/generate-mcp-types.ts` |
-| `config` | `src/config.ts`、`src/default-config.ts`、ルートの `agent.config.ts` |
+| `config` | `src/config.ts`、`src/default-config.ts` |
 | `protocol` | `src/protocol.ts` |
-| `dispatcher` | `src/dispatch.ts`、`.github/agent/dispatch.ts` |
+| `dispatcher` | `src/dispatch.ts`、`src/finish.ts` と、`.github/agent` 直下の同名の entrypoint |
 | `runner` | `src/mastra-runner.ts`、`.github/agent/mastra-runner.ts` |
-| `workflows` | `.github/workflows/*.yml`（全文ファイルの anchor のみ。所有はしない） |
+| `workflows` | `action.yml`、`.github/workflows/*.yml`（全文ファイルの anchor のみ。所有はしない） |
 
 宣言した `uses` は現在の import と一致します（`ael reconcile` で divergence 0、absence 0）。主な禁止境界は次のとおりです。
 
 - `protocol` は `runner`、`github_tools`、`dispatcher`、`config` を import してはいけません。
-- `dispatcher` と、それが読む `config` は、`runner` と `github_tools` を import してはいけません。どちらも Claude Agent SDK を読み込みますが、dispatcher の job には依存パッケージを入れないためです。
+- `dispatcher` と、それが読む `config` は、`runner` と `github_tools` を import してはいけません。どちらも Claude Agent SDK を読み込みますが、dispatcher は依存パッケージを入れる前に動くためです。
 - `github_tools` は、上位のコンポーネントと `config` へ向かう import を禁止します。
+- `github_api` は `failure` だけに依存します。
 - `types` はどのコンポーネントにも依存しません。
 - `failure` は SDK の型だけを使い、どのコンポーネントにも依存しません。
 
@@ -79,13 +81,14 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | --- | --- | --- |
 | `owner_gate` | `created` の issue comment で、作者 login が repository owner と完全一致し、GitHub App 経由の投稿でなく、その実行を始めた人も owner であるときだけ role を選べる。runner は model を呼ぶ前に API で再確認する | `protocol.test.ts`、`workflows.test.ts`、`mastra-execution.test.ts` |
 | `strict_command_grammar` | 未知・重複・値なしの option、空や重複の MCP、識別子でない値を parser が拒否する | `protocol.test.ts` |
-| `dispatch_output_is_role_only` | `GITHUB_OUTPUT` には固定 role の1行だけを書く。workflow の `run:` で式や非信頼テキストを展開しない | `protocol.test.ts`、`workflows.test.ts` |
-| `configured_selections_only` | 設定にない stack や MCP は出力なしで失敗する | `protocol.test.ts` |
+| `dispatch_output_is_role_only` | `GITHUB_OUTPUT` には固定 role の1行だけを書く。Action と workflow の `run:` で式や非信頼テキストを展開しない | `protocol.test.ts`、`workflows.test.ts` |
+| `configured_selections_only` | 設定にない stack や MCP、不正な Action の入力は、出力なしで失敗する | `protocol.test.ts`、`config.test.ts` |
 | `gate_needs_no_packages` | dispatcher は Node.js だけで動き、comment の確認が済むまで依存パッケージを入れない | `gate-entry.test.ts`、`workflows.test.ts` |
 | `mcp_allowlist_matches_defined_tools` | 設定の tool 名は github MCP server の定義と一致し、role と server の両方が許可した tool だけを公開する | `config.test.ts`、`mastra-execution.test.ts`、`github-tools.test.ts` |
 | `pinned_repo_owned_skills` | skill は `.github/agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
-| `contents_permission_by_role` | `contents` は reviewer が `read`、他の4 role が `write`。3 permission だけを宣言する | `workflows.test.ts` |
-| `trigger_marks_never_decide_the_run` | 起動した comment へのリアクションは owner の条件を通った後だけに付け、付けられなくても run の結果とエラーを変えない | `mastra-execution.test.ts` |
+| `action_uses_only_its_own_files` | Action は自身の場所のファイルだけを使い、使う側の workspace と cache を読まない。中の action は commit で固定し、Claude の認証情報は agent の step だけに渡す | `workflows.test.ts`、`config.test.ts` |
+| `own_workflow_permissions` | `claude-dispatcher.yml` の job は `contents: read`、`issues: write`、`pull-requests: write` だけを持ち、Action だけを動かす | `workflows.test.ts` |
+| `trigger_marks_never_decide_the_run` | 起動した comment へのリアクションは owner の条件を通った後だけに付け、付けられなくても run の結果とエラーを変えない | `reactions.test.ts` |
 | `ci_is_unprivileged` | agent を動かさない workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
 | `issue_label_confirmed` | issue の create request に label を含め、応答で確認する | `github-tools.test.ts` |
 | `pr_label_failure_reported` | PR の label 付与に失敗したら close を試み、失敗を必ず返す（atomic ではない） | `github-tools.test.ts` |
@@ -102,9 +105,9 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
-ael check: 32 entities | 0 active changes | 0 errors, 0 warnings
-coverage:  42/42 public TypeScript symbols covered by component ownership or explicit anchors (100%)
-verified by: 49/49 anchors resolved (not executed; run your test suite)
+ael check: 34 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  46/46 public TypeScript symbols covered by component ownership or explicit anchors (100%)
+verified by: 53/53 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと
@@ -114,8 +117,8 @@ verified by: 49/49 anchors resolved (not executed; run your test suite)
 - **間接的な依存。** `forbids` は直接の import だけを検出します。dispatcher が外部パッケージに間接的にも依存しないことは、`gate-entry.test.ts` が `node_modules` のない場所で実際に動かして確かめます。
 - **ランタイム固有のテスト。** `mastra-execution.test.ts` のうち、role ごとに title を組み立てるテスト（`tools exposed at runtime match ...`）は AEL が索引化できず、束縛していません。tool 名の一致は同じファイルの別のテストで束縛しています。
 - **ドキュメントと skill の Markdown。** `docs/**` は AEL の既定で検査対象外です。`.github/agent/skills` の Markdown はソースとして解析されません。
-- **設定値のモデル化。** `agent.config.ts` の設定値（role ごとの tool など）を `Config` として表していません。
-- **実行時の連携。** AEL は runner や role workflow から呼ばれません。
+- **設定値のモデル化。** 設定値（role ごとの tool など）を `Config` として表していません。
+- **実行時の連携。** AEL は Action から呼ばれません。
 
 ## 仕様を変えるとき
 

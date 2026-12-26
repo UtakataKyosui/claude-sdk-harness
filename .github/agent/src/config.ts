@@ -1,47 +1,46 @@
-import { access } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_CONFIG } from "./default-config.ts";
 import { HarnessError } from "./failure.ts";
-import { githubToolNames, isIdentifier, supportedRoles, type HarnessConfig } from "./types.ts";
+import { githubToolNames, isIdentifier, supportedRoles, type AgentRoleConfig, type HarnessConfig } from "./types.ts";
 
-export function repositoryRoot(
-  moduleUrl = import.meta.url,
-  workspace = process.env.GITHUB_WORKSPACE
-): string {
-  return workspace
-    ? resolve(workspace)
-    : resolve(dirname(fileURLToPath(moduleUrl)), "../../..");
+const effortLevels = ["low", "medium", "high", "xhigh", "max"];
+
+/** Root of the harness itself. GITHUB_WORKSPACE belongs to the calling repository and is never read. */
+export function repositoryRoot(moduleUrl = import.meta.url): string {
+  return resolve(dirname(fileURLToPath(moduleUrl)), "../../..");
 }
 
-export async function loadConfig(
-  root = repositoryRoot(),
-  configPath = resolve(root, "agent.config.ts"),
-  bundledConfigPath = resolve(root, ".github/agent/src/default-config.ts")
-): Promise<HarnessConfig> {
-  let useBundledDefault = false;
-  try {
-    await access(configPath);
-  } catch (error) {
-    if (isMissingFile(error)) useBundledDefault = true;
-    else throw new HarnessError("Unable to read agent configuration");
+/** The bundled configuration, narrowed and overridden by the inputs of the action. */
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): HarnessConfig {
+  const model = env.HARNESS_MODEL?.trim();
+  const effort = env.HARNESS_EFFORT?.trim();
+  if (model && /\s/.test(model)) throw new HarnessError("The model input must be one model name");
+  if (effort && !effortLevels.includes(effort)) {
+    throw new HarnessError(`The effort input must be one of: ${effortLevels.join(", ")}`);
   }
-  const modulePath = useBundledDefault
-    ? bundledConfigPath
-    : configPath;
-  const loaded = await import(pathToFileURL(modulePath).href) as {
-    default?: unknown;
-    DEFAULT_CONFIG?: unknown;
-  };
-  const configuration = useBundledDefault ? loaded.DEFAULT_CONFIG : loaded.default;
-  if (!configuration || typeof configuration !== "object") {
-    throw new HarnessError("agent.config.ts must export a default configuration object");
+
+  const roles: Record<string, AgentRoleConfig> = {};
+  for (const role of selectedRoles(env.HARNESS_ROLES)) {
+    roles[role] = {
+      ...DEFAULT_CONFIG.roles[role],
+      ...(model ? { model } : {}),
+      ...(effort ? { effort: effort as AgentRoleConfig["effort"] } : {})
+    };
   }
-  return configuration as HarnessConfig;
+  const config: HarnessConfig = { ...DEFAULT_CONFIG, roles };
+  validateConfig(config);
+  return config;
 }
 
-function isMissingFile(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
+function selectedRoles(input: string | undefined): (typeof supportedRoles)[number][] {
+  if (!input?.trim()) return [...supportedRoles];
+  const names = input.split(",").map((name) => name.trim());
+  const roles = supportedRoles.filter((role) => names.includes(role));
+  if (roles.length !== names.length) {
+    throw new HarnessError(`The roles input must list different roles out of: ${supportedRoles.join(", ")}`);
+  }
+  return roles;
 }
 
 export function validateConfig(config: HarnessConfig): void {
@@ -56,17 +55,17 @@ export function validateConfig(config: HarnessConfig): void {
   for (const [role, value] of Object.entries(config.roles)) {
     if (!isIdentifier(role) ||
         !supportedRoles.includes(role as (typeof supportedRoles)[number]) ||
-        !value || !isWorkflowPath(value.workflow) ||
+        !value ||
         typeof value.model !== "string" || !value.model ||
         typeof value.instructions !== "string" || !value.instructions ||
-        (value.effort !== undefined && !["low", "medium", "high", "xhigh", "max"].includes(value.effort)) ||
+        (value.effort !== undefined && !effortLevels.includes(value.effort)) ||
         !isToolList(value.tools)) {
       throw new HarnessError(`Invalid role configuration: ${role}`);
     }
   }
 
-  if (supportedRoles.some((role) => !config.roles[role])) {
-    throw new HarnessError("All fixed agent roles must be configured");
+  if (!Object.keys(config.roles).length) {
+    throw new HarnessError("At least one agent role must be configured");
   }
 
   for (const [profile, skills] of Object.entries(config.skills)) {
@@ -85,10 +84,6 @@ export function validateConfig(config: HarnessConfig): void {
       throw new HarnessError(`Invalid MCP configuration: ${mcp}`);
     }
   }
-}
-
-function isWorkflowPath(value: unknown): value is string {
-  return typeof value === "string" && /^\.github\/workflows\/[a-zA-Z0-9._-]+\.ya?ml$/.test(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
