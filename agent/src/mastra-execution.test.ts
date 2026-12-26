@@ -401,7 +401,7 @@ test("a run stopped by a limit posts its redacted text as unfinished and still f
     assert.equal(github.posted.length, notice ? 1 : 0);
     if (notice) {
       const [body] = github.posted;
-      assert.ok(body.startsWith(`## Claude reviewer\n\n> **未完了:** ${notice}に達したため`), body.slice(0, 200));
+      assert.ok(body.startsWith(`<!-- claude-sdk-harness:result -->\n## Claude reviewer\n\n> **未完了:** ${notice}に達したため`), body.slice(0, 200));
       assert.ok(body.includes(`\`${limit}\``));
       assert.match(body, /partial finding \[REDACTED\] \[REDACTED\] \[REDACTED\] x+\n\n\[Response truncated by harness\.\]$/);
       assert.ok(body.length < 61_000);
