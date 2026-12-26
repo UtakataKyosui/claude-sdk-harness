@@ -13,17 +13,18 @@ jobs:
     if: >-
       github.event_name == 'issue_comment' &&
       github.event.action == 'created' &&
-      github.event.comment.user.login == github.repository_owner
+      github.event.comment.user.login == github.repository_owner &&
+      github.event.comment.performed_via_github_app == null
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4.2.2
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 24.11.1
 
@@ -33,7 +34,7 @@ jobs:
           corepack prepare pnpm@9.15.4 --activate
 
       - name: Cache pnpm store
-        uses: actions/cache@v4.2.4
+        uses: actions/cache@v6.1.0
         with:
           path: ~/.local/share/pnpm/store
           key: ${{ runner.os }}-${{ runner.arch }}-pnpm-v9-${{ hashFiles('.github/agent/pnpm-lock.yaml') }}
@@ -58,7 +59,7 @@ jobs:
 
       - name: Upload agent artifacts
         if: always()
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: claude-role-maintainer-artifacts
           path: .github/agent/artifacts/

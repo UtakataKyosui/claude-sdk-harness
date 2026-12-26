@@ -19,7 +19,7 @@ role 名・workflow・model・tools はルートの `agent.config.ts` と `.gith
 
 ## 起動と信頼境界
 
-Dispatcher と role workflows は、`issue_comment` の `created` event でコメント作成者の login が `GITHUB_REPOSITORY_OWNER` と完全一致することを要求します。通常のユーザーは organization login と一致しないため、現状の条件では organization-owned repository を通常のユーザーコメントから起動できません。手動 `workflow_dispatch` もありません。issue title/body、comment、repository content は非信頼データとして扱い、role/tool selection を上書きできません。
+Dispatcher と role workflows は、`issue_comment` の `created` event でコメント作成者の login が `GITHUB_REPOSITORY_OWNER` と完全一致し、GitHub App 経由の投稿でないことを要求します。通常のユーザーは organization login と一致しないため、現状の条件では organization-owned repository を通常のユーザーコメントから起動できません。手動 `workflow_dispatch` もありません。issue title/body、comment、repository content は非信頼データとして扱い、role/tool selection を上書きできません。
 
 ## スキルと MCP
 

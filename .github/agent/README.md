@@ -19,7 +19,8 @@ The stack and comma-separated MCP list default to `pstack` and `github`; if
 supplied, every entry must resolve to `agent.config.ts`. The dispatcher reads the
 GitHub event payload and writes only the validated role to `GITHUB_OUTPUT`.
 Before doing so it requires an `issue_comment` `created` event, checks that
-`comment.user.login` exactly equals `GITHUB_REPOSITORY_OWNER`, validates the
+`comment.user.login` exactly equals `GITHUB_REPOSITORY_OWNER`, rejects a comment
+that a GitHub App posted on the owner's behalf (`performed_via_github_app`), validates the
 repository identity, and rejects malformed, unknown, and duplicate options. The
 instruction is never placed in a workflow output, shell command, or workflow
 expression; the only output is `role=<one of the five fixed roles>`.
@@ -110,6 +111,11 @@ Use trusted repository automation or rules if that guarantee is required.
 
 If writing the metadata artifact or step summary fails, the failure is logged
 without sensitive data and does not replace the run's own error or result.
+
+A failed run prints its reason as one error annotation, and in the step summary
+once the agent has started. Only `HarnessError` messages from `src/failure.ts` are
+published; an error from a dependency is replaced because its text may contain
+sensitive data.
 
 Issue/comment text is untrusted prompt data even when authored by the owner.
 The runner rechecks the owner, event action, repository, role, stack, and MCP;

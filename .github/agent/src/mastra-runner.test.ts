@@ -3,8 +3,10 @@ import test from "node:test";
 import { cp, mkdir, mkdtemp, readdir, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { format } from "node:util";
 import { collectAgentResult, loadPinnedSkills, redactSensitiveOutput, runMastraWorkflow, writeRunArtifact } from "./mastra-runner.js";
 import { loadConfig, repositoryRoot } from "./config.js";
+import { describeFailure, HarnessError, reportFailure } from "./failure.js";
 import { DEFAULT_CONFIG } from "./default-config.js";
 import type { HarnessConfig } from "./types.js";
 
@@ -22,6 +24,63 @@ test("SDK execution errors and missing results fail instead of being discarded",
   }
   await assert.rejects(collectAgentResult(errorResult()), /execution error/);
   await assert.rejects(collectAgentResult(emptyResult()), /useful output/);
+});
+
+async function failureOf(messages: unknown[], thrown?: Error): Promise<string> {
+  const stream = (async function* () {
+    yield* messages;
+    if (thrown) throw thrown;
+  })();
+  return collectAgentResult(stream).then(() => "resolved", describeFailure);
+}
+
+test("SDK failures name a known code and never repeat SDK text", async () => {
+  const prefix = "Claude SDK returned an execution error";
+  assert.equal(
+    await failureOf([{ type: "result", subtype: "error_max_turns", errors: ["raw detail"] }]),
+    `${prefix}: the turn limit was reached before an answer (error_max_turns)`
+  );
+  assert.equal(
+    await failureOf([{ type: "assistant", error: "raw detail" }, { type: "result", subtype: "raw detail", api_error_status: "raw" }]),
+    prefix
+  );
+  assert.match(await failureOf([{ type: "assistant", error: "rate_limit" }], new Error("raw detail")), /\(rate_limit\)$/);
+  assert.equal(
+    await failureOf([], new Error("Claude Code process exited with code 1: raw detail")),
+    "Claude SDK stopped before returning a result (exit code 1)"
+  );
+  assert.equal(await failureOf([], new Error("raw detail")), "Claude SDK stopped before returning a result");
+});
+
+test("an API error that the SDK recovered from does not fail the run", async () => {
+  async function* recovered() {
+    yield { type: "assistant", error: "overloaded" };
+    yield { type: "assistant" };
+    yield { type: "result", subtype: "success", is_error: false, result: "answer" };
+  }
+  assert.equal(await collectAgentResult(recovered()), "answer");
+});
+
+test("an unexpected step error is replaced before Mastra logs it", async (t) => {
+  const logged: string[] = [];
+  for (const method of ["log", "info", "warn", "error"] as const) {
+    t.mock.method(console, method, (...args: unknown[]) => { logged.push(format(...args)); });
+  }
+  await assert.rejects(
+    runMastraWorkflow("task", async () => { throw new Error("raw detail"); }),
+    /unexpected error; details are omitted/
+  );
+  assert.doesNotMatch(logged.join("\n"), /raw detail/);
+});
+
+test("a published failure reason is one annotation line and hides unknown errors", (t) => {
+  const logged = t.mock.method(console, "error", () => undefined);
+  reportFailure("Run failed", new HarnessError("100%\r\n::warning::x"));
+  reportFailure("Run failed", new Error("raw detail"));
+  assert.deepEqual(logged.mock.calls.map(({ arguments: args }) => args), [
+    ["::error title=Run failed::100%25%0D%0A::warning::x"],
+    ["::error title=Run failed::Unexpected error; details are omitted because they may contain sensitive data"]
+  ]);
 });
 
 test("always loads the pinned local pstack skill", async () => {
