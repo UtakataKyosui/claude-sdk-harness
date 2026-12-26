@@ -3,8 +3,6 @@ title: 導入と配布
 description: ほかのリポジトリから uses で呼ぶ手順、必要な権限と認証情報、版の指定と固定、リリースの作り方
 ---
 
-# 導入と配布
-
 ハーネスは1つの Action です。使う側のリポジトリに置くのは、ワークフローのファイル1つだけです。
 
 > ほかのリポジトリからの呼び出しや API キーでの実行など、実際の GitHub Actions で確かめていない点があります。一覧と問題の知らせ方は [README の「未検証のこと」](https://github.com/UtakataKyosui/claude-sdk-harness#未検証のこと)にあります。

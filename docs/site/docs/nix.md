@@ -3,8 +3,6 @@ title: Nix とキャッシュ
 description: 開発シェルの固定とバイナリキャッシュの範囲
 ---
 
-# Nix とキャッシュ
-
 ## 開発シェル
 
 リポジトリルートの `flake.nix` と `flake.lock` は、Nix 開発シェルで使う nixpkgs、Node.js 22 系、Lean 4 を固定します。Nix が利用可能な環境では次を実行します。

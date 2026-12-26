@@ -3,8 +3,6 @@ title: アーキテクチャ
 description: ハーネスの責任分界、イベント経路、実装範囲
 ---
 
-# アーキテクチャ
-
 ハーネス全体が、リポジトリ直下の `action.yml` で定義した1つの composite action です。使う側のリポジトリは、`issue_comment` で起動するワークフローからこの Action を呼びます。
 
 ## コンポーネント

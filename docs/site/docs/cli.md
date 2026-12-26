@@ -1,9 +1,7 @@
 ---
-title: CLI
+title: CLI と起動方法
 description: Blume の利用コマンドと issue comment 経由の Agent 起動方法
 ---
-
-# CLI と起動方法
 
 ## ドキュメントサイト (Blume)
 
