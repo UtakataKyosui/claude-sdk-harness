@@ -33,7 +33,7 @@ Build watch paths を設定すると、`docs/site` を変えない push では b
 
 ## 設定ファイル
 
-- `wrangler.jsonc`: Worker の名前と配信の設定です。名前は dashboard の Worker 名と一致させます。違うと build が失敗します。
+- `wrangler.jsonc`: Worker の名前と配信の設定です。名前は dashboard の Worker 名と一致させます。違うと build が失敗します。 このファイルがない branch では、Wrangler が自動設定を始め、`packages field missing or empty` で失敗します。自動設定が作る `pnpm-workspace.yaml` を、pnpm 9 が受け付けないためです。`main` を取り込むと直ります。
 - `blume.config.ts` の `deployment.site`: canonical、sitemap、Open Graph 画像に使う公開先のアドレスです。Workers では Blume が自動で判定できないため、書いておきます。Worker の名前やドメインを変えるときは、ここも変えます。
 - `blume.config.ts` の `i18n`: ページの言語を日本語にします。この指定がないと、検索が英数字だけを対象にし、日本語の語句では見つかりません。
 
