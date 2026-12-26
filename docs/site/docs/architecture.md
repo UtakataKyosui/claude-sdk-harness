@@ -16,7 +16,8 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 | 失敗理由 | `.github/agent/src/failure.ts` | 公開ログに出してよいエラー文だけを作り、想定外のエラーの詳細を隠す |
 | 起動 | `claude-dispatcher.yml` と5つの `claude-role-*.yml` | dispatcher から role の reusable workflow を呼ぶ |
 | ドキュメント | `docs/site` | Blume による設計・利用者向け説明 |
-| 開発時の検査 | `.ael/`、`proofs/` | AEL の仕様検査と Lean のモデルの証明。手動で実行し、実行時には使わない |
+| 開発時の検査 | `.ael/`、`proofs/` | AEL の仕様検査と Lean のモデルの証明。実行時には使わない |
+| CI | `ci.yml` | PR と `main` への push で、テスト、型、AEL、Lean、ドキュメントを検査。Claude と secret は使わない（[詳細](ci.md)） |
 
 ## イベントから結果まで
 
@@ -39,4 +40,4 @@ GitHub API tool は `Agent Generated` label がないときに作成を試し、
 
 ## 将来の拡張点
 
-Mod は意味・API・権限境界が未合意で、実装していません（[契約の状態](runtime.md)）。degit によるテンプレート配布は計画上の検討対象で、現在の設定・workflow にその接続はありません。Lean は `proofs/` に dispatcher の parser と認可 gate のモデルと証明があり、開発時に手動で検証します（[Lean による形式検証](lean.md)）が、runner や workflow からは呼ばれず、agent が Lean を操作する連携は未実装です。AEL は開発時に手動で実行する仕様検査として `.ael/` に導入済みです（[AEL による機械検査](ael.md)）が、runner や workflow からは呼ばれません。既存の adapter や command を仮定せず、実装前に契約・権限・失敗時の挙動を定義します。進め方と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) の子 Issue に記載しています。
+Mod は意味・API・権限境界が未合意で、実装していません（[契約の状態](runtime.md)）。degit によるテンプレート配布は計画上の検討対象で、現在の設定・workflow にその接続はありません。Lean は `proofs/` に dispatcher の parser と認可 gate のモデルと証明があり、CI で検証します（[Lean による形式検証](lean.md)）が、runner や role workflow からは呼ばれず、agent が Lean を操作する連携は未実装です。AEL は開発時と CI で実行する仕様検査として `.ael/` に導入済みです（[AEL による機械検査](ael.md)）が、runner や role workflow からは呼ばれません。既存の adapter や command を仮定せず、実装前に契約・権限・失敗時の挙動を定義します。進め方と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) の子 Issue に記載しています。

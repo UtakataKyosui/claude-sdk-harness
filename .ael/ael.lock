@@ -1,5 +1,17 @@
 {
   "entities": {
+    "invariant.ci_is_unprivileged": {
+      "verifier_symbols": {
+        ".github::agent::src::workflows.test::ci_stays_read_only_secret_free_and_apart_from_the_privileged_workflows": {
+          "file": ".github/agent/src/workflows.test.ts",
+          "body_hash": "f54c2bbc676838c98628d7b5d4b73837eb9f2c1a5d3c49480498d51c75872559"
+        },
+        ".github::agent::src::workflows.test::workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
+          "file": ".github/agent/src/workflows.test.ts",
+          "body_hash": "1fed62c1c838867eb07da0c6741dcde56eb4d575de5625fd5c9b5d2407b93e34"
+        }
+      }
+    },
     "invariant.configured_selections_only": {
       "verifier_symbols": {
         ".github::agent::src::protocol.test::resolves_only_configured_stack_and_mcp_selections": {
@@ -40,7 +52,7 @@
         },
         ".github::agent::src::workflows.test::workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "59fe66fd06aebaa5942c6007ac233c4980dcecc8577d7cce5270efb7b081553f"
+          "body_hash": "1fed62c1c838867eb07da0c6741dcde56eb4d575de5625fd5c9b5d2407b93e34"
         }
       }
     },

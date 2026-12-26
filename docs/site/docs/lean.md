@@ -7,7 +7,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 
 ## 状態
 
-`proofs/` に Lean 4 の project があり、`.github/agent/src/protocol.ts` と `dispatch.ts` の安全性に関わる論理を **モデル化して証明** しています。Lean は開発時に手動で実行する検証で、AEL と同じく runner、dispatcher、workflow のどれからも呼ばれず、CI にも組み込んでいません（[AEL による機械検査](ael.md)）。
+`proofs/` に Lean 4 の project があり、`.github/agent/src/protocol.ts` と `dispatch.ts` の安全性に関わる論理を **モデル化して証明** しています。Lean は開発時の検証で、[CI](ci.md) では関係するファイルを変えた PR と `main` への push で実行します。AEL と同じく、runner、dispatcher、role workflow からは呼ばれません（[AEL による機械検査](ael.md)）。
 
 次は実装していません。
 
@@ -137,5 +137,4 @@ checked 177 declarations under 'Proofs'; axioms used: [propext, Quot.sound, Clas
 
 - 証明の対象は上の「モデルと実装の差」の範囲だけです。TypeScript から Lean への自動の対応づけ（コード生成や精密化の証明）はありません。
 - `protocol.ts` や `dispatch.ts` を変更したら、`proofs/Proofs/Protocol.lean` と `fixtures/protocol-cases.json` を同じ変更で更新します。表の評価は `pnpm test` と `lake build` の両方にあるため、片方だけを変えると、どちらかが失敗します。ただし、表が網羅していない変更は検出できません。
-- Lean と CI の接続は未決定です。接続する場合は、Nix のキャッシュ（[Nix とキャッシュ](nix.md)）と build 時間を測ってから決めます。
 - agent に Lean を操作させる場合は、任意の shell を渡さない専用ツール、role ごとの allowlist、GitHub 書き込み権限のない隔離環境、`sorry` と追加 `axiom` の拒否を、先に合意する必要があります。現在の設計案はありません。
