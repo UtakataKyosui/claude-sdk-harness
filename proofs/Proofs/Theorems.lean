@@ -155,15 +155,17 @@ theorem parse_only_known_options {b : Str} {c : Command} {seen : List Str}
 /-! ## Authorization gate -/
 
 /-- (T9) The gate accepts only a `created` `issue_comment` event whose author login is exactly
-the repository owner (and whose repository identity is consistent with that owner). -/
+the repository owner, that no GitHub App posted, and whose repository identity is consistent
+with that owner. -/
 theorem gate_sound {en : Str} {e : Event} {repository owner : Str}
     (h : gate en e repository owner = true) :
     en = lit "issue_comment" ∧ e.action = lit "created" ∧ e.commentLogin = some owner ∧
-    e.repoOwnerLogin = some owner ∧ e.repoFullName = some repository ∧
+    e.commentViaApp = false ∧ e.repoOwnerLogin = some owner ∧ e.repoFullName = some repository ∧
     repositoryIdentity repository owner = true := by
-  simp only [gate, isAuthorizedIssueComment, Bool.and_eq_true, beq_iff_eq] at h
-  obtain ⟨hen, ⟨⟨⟨⟨⟨ha, hl⟩, _⟩, _⟩, ho⟩, hf⟩, hr⟩ := h
-  exact ⟨hen, ha, hl, ho, hf, hr⟩
+  simp only [gate, isAuthorizedIssueComment, Bool.and_eq_true, beq_iff_eq,
+    Bool.not_eq_true'] at h
+  obtain ⟨hen, ⟨⟨⟨⟨⟨⟨ha, hl⟩, hv⟩, _⟩, _⟩, ho⟩, hf⟩, hr⟩ := h
+  exact ⟨hen, ha, hl, hv, ho, hf, hr⟩
 
 /-- (T10) A different action (`edited`, `deleted`, ...) is rejected. -/
 theorem gate_rejects_other_action {en : Str} {e : Event} {repository owner : Str}
@@ -186,6 +188,15 @@ theorem gate_rejects_other_author {en : Str} {e : Event} {repository owner : Str
   cases hg : gate en e repository owner
   · rfl
   · exact absurd (gate_sound hg).2.2.1 h
+
+/-- (T20) A comment that a GitHub App posted is rejected, even when its author login is the owner. -/
+theorem gate_rejects_app_comment {en : Str} {e : Event} {repository owner : Str}
+    (h : e.commentViaApp = true) : gate en e repository owner = false := by
+  cases hg : gate en e repository owner
+  · rfl
+  · have hv := (gate_sound hg).2.2.2.1
+    rw [h] at hv
+    cases hv
 
 /-- (T13) Organization-owned repositories: if the owner is an organization login, and GitHub
 user logins and organization logins are disjoint, then no comment written by a user passes the
@@ -294,5 +305,15 @@ theorem dispatch_wrong_event_never_emits {cfg : Config} {env : Env} {p : Option 
   intro r hd
   obtain ⟨_, _, _, _, _, hg, _⟩ := dispatch_emitted_sound hd
   exact absurd (gate_sound hg).1 h
+
+/-- (T21) A comment that a GitHub App posted never emits an output. -/
+theorem dispatch_app_comment_never_emits {cfg : Config} {env : Env} {e : Event}
+    (h : e.commentViaApp = true) : ∀ r, dispatch cfg env (some e) ≠ .emitted r := by
+  intro r hd
+  obtain ⟨_, e', _, _, hp, hg, _⟩ := dispatch_emitted_sound hd
+  have he : e' = e := (Option.some.inj hp).symm
+  subst he
+  rw [gate_rejects_app_comment h] at hg
+  cases hg
 
 end Proofs

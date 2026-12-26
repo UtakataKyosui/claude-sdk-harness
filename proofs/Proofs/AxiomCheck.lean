@@ -50,8 +50,9 @@ end Proofs
   Proofs.opts_unknown_rejected Proofs.opts_missing_value_rejected
   Proofs.opts_malformed_mcp_rejected
   Proofs.gate_sound Proofs.gate_rejects_other_action Proofs.gate_rejects_other_event
-  Proofs.gate_rejects_other_author Proofs.gate_org_never_accepts
+  Proofs.gate_rejects_other_author Proofs.gate_rejects_app_comment Proofs.gate_org_never_accepts
   Proofs.dispatch_emitted_sound Proofs.dispatch_output_fixed Proofs.dispatch_outputs_single_line
   Proofs.gate_ignores_body Proofs.dispatch_org_never_emits Proofs.dispatch_wrong_event_never_emits
+  Proofs.dispatch_app_comment_never_emits
 
 #check_all_axioms Proofs

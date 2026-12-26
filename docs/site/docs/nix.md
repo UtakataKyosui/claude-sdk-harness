@@ -14,6 +14,8 @@ nix develop
 node --version
 ```
 
+Lean 4 は別の devShell `lean` に分けています。約 2.6 GiB を取得するため、`proofs/` を検査するときだけ `nix develop .#lean` を使います。
+
 Blume は Node.js 22.19 以上を要求します。flake を更新するときは `flake.lock` の差分をレビューし、新しい開発環境がこの要件を満たすことを確認してください。Nix がない場合は Node.js 22.19 以上を直接インストールできます。依存関係は `packageManager` で固定した pnpm 9.15.4 と `pnpm-lock.yaml` で管理します。
 
 ## 固定対象
@@ -22,7 +24,7 @@ Blume は Node.js 22.19 以上を要求します。flake を更新するとき�
 | --- | --- | --- |
 | nixpkgs | `flake.nix` の `inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-25.11"` と `flake.lock` | rev `10e7ad5bbcb421fe07e3a4ad53a634b0cd57ffac`、narHash `sha256-vl3dkhlE5gzsItuHoEMVe+DlonsK+0836LIRDnm6MXQ=` |
 | Node.js | `flake.nix` の `pkgs.nodejs_22` | 上記 nixpkgs の Node.js 22 系 |
-| Lean 4 / Lake | `flake.nix` の `pkgs.lean4` と `proofs/lean-toolchain` | 上記 nixpkgs の Lean 4.25.0（`proofs/` の形式検証だけが使う。[Lean による形式検証](lean.md)） |
+| Lean 4 / Lake | `flake.nix` の devShell `lean`（`pkgs.lean4`）と `proofs/lean-toolchain` | 上記 nixpkgs の Lean 4.25.0（`proofs/` の形式検証だけが使う。[Lean による形式検証](lean.md)） |
 | pnpm の依存 | `packageManager` と各 `pnpm-lock.yaml` | Nix では固定しない |
 
 `nixos-25.11` は追従先のブランチ名で、実際の入力は `flake.lock` の rev で決まります。`flake.lock` の hash は手で編集せず、Nix のコマンドで生成・検証します。
@@ -35,6 +37,8 @@ Nix 2.35.1（aarch64-darwin）で次を確認しました。
 - `nix flake prefetch github:nixos/nixpkgs/10e7ad5bbcb421fe07e3a4ad53a634b0cd57ffac` が計算した narHash は、`flake.lock` の値と一致しました。
 - `nix flake check --no-build` は aarch64-darwin の `devShells` で成功しました。他のシステム（aarch64-linux、x86_64-darwin、x86_64-linux）は評価対象外だったため、この環境では未検証です。
 - `nix develop -c node --version` の出力は `v22.22.2` で、Blume の要件（22.19 以上）を満たします。
+
+2026年12月26日には x86_64-linux でも、`nix flake check --no-build --all-systems` が4つのシステムの devShell を評価できること、`nix develop -c node --version` が `v22.22.2` を返すこと、devShell `lean` で `proofs/` の build が成功することを確認しました。
 
 この確認は一度の実行結果です。lock を更新したら、下の validation を再実行してください。
 
