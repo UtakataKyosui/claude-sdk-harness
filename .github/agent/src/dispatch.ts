@@ -18,6 +18,8 @@ export async function dispatch(
     throw new Error("Required GitHub Actions environment is missing");
   }
 
+  if (env.GITHUB_EVENT_NAME !== "issue_comment") return null;
+
   let event: IssueCommentEvent;
   try {
     event = JSON.parse(await readEvent(eventPath)) as IssueCommentEvent;

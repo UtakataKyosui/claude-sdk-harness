@@ -55,6 +55,7 @@ test("metadata artifacts contain no prompts or model output", async () => {
     outputLength: 25,
     commentUrl: "https://github.com/owner/repo/issues/8#issuecomment-1"
   });
+  assert.equal(artifact, ".github/agent/artifacts/run-999999999999999-9.json");
   const path = resolve(root, artifact);
   try {
     const contents = await (await import("node:fs/promises")).readFile(path, "utf8");

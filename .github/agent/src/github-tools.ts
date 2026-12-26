@@ -133,10 +133,19 @@ export async function createIssue(
   fetcher: Fetcher = fetch
 ): Promise<{ number: number; html_url: string }> {
   await ensureAgentGeneratedLabel(token, repository, fetcher);
-  return githubRequest(token, repository, "/issues", {
+  const issue = await githubRequest<{
+    number: number;
+    html_url: string;
+    labels?: Array<string | { name?: string }>;
+  }>(token, repository, "/issues", {
     method: "POST",
     body: JSON.stringify({ ...input, labels: [LABEL] })
   }, fetcher);
+  // GitHub silently drops labels the actor may not set, so confirm the response.
+  if (!issue.labels?.some((label) => (typeof label === "string" ? label : label.name) === LABEL)) {
+    throw new Error(`Issue #${issue.number} created, but the Agent Generated label was not confirmed`);
+  }
+  return issue;
 }
 
 export async function createPullRequest(
@@ -168,7 +177,7 @@ export async function createPullRequest(
     } catch {
       // Closure is best-effort; do not hide the labeling failure.
     }
-    throw new Error("Pull request created, but label assignment failed; closure was attempted and may also have failed");
+    throw new Error(`Pull request #${pull.number} created, but label assignment failed; closure was attempted and may also have failed`);
   }
 }
 
