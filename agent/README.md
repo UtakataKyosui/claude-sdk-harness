@@ -44,6 +44,10 @@ label/artifact failure semantics below, are documented in
    needs the installed packages, and the only one that receives the Claude credential.
 3. `finish.ts` marks the comment as completed or failed from the outcome of step 2.
 
+`implement.yml` adds a second job, which runs `write/action.yml`. Its entry point `write.ts`
+turns the change that `propose_changes` left into a branch and a draft pull request. It uses
+Node.js alone and gets no Claude credential. The rules are in `src/proposal.ts`; both jobs apply them.
+
 `src/default-config.ts` holds the roles, tools, skills and default model. `src/config.ts`
 applies the action inputs, which arrive as `HARNESS_ROLES`, `HARNESS_MODEL`,
 `HARNESS_EFFORT`, `HARNESS_MAX_TURNS` and `HARNESS_MAX_BUDGET_USD`. Paths are derived from the source module location, never from

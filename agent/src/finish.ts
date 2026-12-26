@@ -14,6 +14,8 @@ export async function finish(
   if (!isAuthorizedIssueComment(event, repository, env.GITHUB_REPOSITORY_OWNER ?? "", env.GITHUB_TRIGGERING_ACTOR ?? "")) {
     return;
   }
+  // The job that writes the proposal marks the comment once the pull request exists.
+  if (env.HARNESS_RUN_OUTCOME === "success" && env.HARNESS_PROPOSAL === "true") return;
   const state = env.HARNESS_RUN_OUTCOME === "success" ? "completed" : "failed";
   await markTriggerComment(env.GITHUB_TOKEN ?? "", repository, event.comment.id, state, fetcher);
 }

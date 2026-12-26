@@ -1,5 +1,9 @@
 import { HarnessError } from "./failure.ts";
 
+/** Known formats of GitHub, Anthropic and Slack tokens. */
+export const tokenPattern =
+  /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g;
+
 type ClaudeCredential = { name: "CLAUDE_CODE_OAUTH_TOKEN" | "ANTHROPIC_API_KEY"; value: string };
 
 /**

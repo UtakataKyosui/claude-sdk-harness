@@ -17,7 +17,8 @@ export const githubToolNames = [
   "read_file",
   "search_code",
   "create_issue",
-  "create_pull_request"
+  "create_pull_request",
+  "propose_changes"
 ] as const;
 export type GitHubToolName = (typeof githubToolNames)[number];
 

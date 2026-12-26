@@ -2,17 +2,19 @@ import { tool, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk"
 import { z } from "zod";
 import { HarnessError } from "./failure.ts";
 import { API_ROOT, apiFailure, githubRequest, requestHeaders, type Fetcher } from "./github-api.ts";
+import { createIssue, createPullRequest, LABEL } from "./github-writes.ts";
+import {
+  checkProposal,
+  commitPattern,
+  hasReadableExtension,
+  proposalLimits,
+  resolveTargets,
+  sensitiveName,
+  type Proposal
+} from "./proposal.ts";
 import type { AnyMCPToolName, McpConfig } from "./types.ts";
 
-const LABEL = "Agent Generated";
 const branchPattern = /^(?!\.)(?!.*(?:^|\/)\.\.?\/)[A-Za-z0-9._/-]{1,250}(?<!\/)$/;
-const readableExtensions = new Set([
-  ".c", ".cc", ".cpp", ".cs", ".css", ".go", ".h", ".hpp", ".html", ".java", ".js",
-  ".jsx", ".md", ".mdx", ".php", ".py", ".rb", ".rs", ".sh", ".sql", ".swift", ".toml",
-  ".ts", ".tsx", ".txt", ".vue", ".xml", ".yaml", ".yml"
-]);
-const sensitiveName = /secret|credential|token|password|\.env/i;
-const commitPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 
 /** The commits that a run reads, fixed once, and what its answer may not cover. */
 export interface SourceReading {
@@ -23,10 +25,18 @@ export interface SourceReading {
   readonly readPages: Set<number>;
   /** Pages of changed files that were announced or requested, but not read. */
   readonly unreadPages: Set<number>;
+  /** Files read in full at defaultBranchCommit. */
+  readonly readFiles: Set<string>;
+}
+
+/** Filled by propose_changes. A later call replaces the earlier proposal. */
+export interface ProposalDraft {
+  readonly protectedPaths: readonly string[];
+  proposal?: Proposal;
 }
 
 export function newSourceReading(headCommit?: string): SourceReading {
-  return { headCommit, withheldFiles: new Set(), readPages: new Set(), unreadPages: new Set() };
+  return { headCommit, withheldFiles: new Set(), readPages: new Set(), unreadPages: new Set(), readFiles: new Set() };
 }
 
 interface ChangedFile {
@@ -129,7 +139,8 @@ export function createGitHubTools(
   fetcher: Fetcher = fetch,
   defaultBranch = "main",
   triggeringPullRequest?: number,
-  reading: SourceReading = newSourceReading()
+  reading: SourceReading = newSourceReading(),
+  draft: ProposalDraft = { protectedPaths: [] }
 ): SdkMcpToolDefinition<any>[] {
   return [
     tool(
@@ -211,6 +222,7 @@ export function createGitHubTools(
           const commit = version === "head" ? reading.headCommit : reading.defaultBranchCommit;
           if (!commit) throw new HarnessError("The head commit of the pull request could not be determined");
           const contents = await readRepositoryFile(token, repository, path, commit, fetcher);
+          if (version === "default_branch") reading.readFiles.add(path);
           return textResult({ version, commit, ...contents });
         } catch (error) {
           return errorResult(error);
@@ -263,80 +275,41 @@ export function createGitHubTools(
           return errorResult(error);
         }
       }
+    ),
+    tool(
+      "propose_changes",
+      "Propose file changes against the default branch. This writes nothing: after the run, another job checks the proposal " +
+        "and opens a draft pull request. Pass every changed file at once, each with its complete new content, not a diff. " +
+        "Read an existing file with read_file first. Files cannot be deleted or renamed. One refused file refuses the whole " +
+        "proposal, and a later call replaces an earlier one.",
+      {
+        title: z.string().min(1).max(proposalLimits.title).describe("Title of the pull request"),
+        body: z.string().max(proposalLimits.body).describe("What changes and why, in Markdown"),
+        files: z.array(z.object({ path: z.string().min(1).max(500), content: z.string() })).min(1).max(proposalLimits.files)
+      },
+      async ({ title, body, files }) => {
+        draft.proposal = undefined;
+        try {
+          reading.defaultBranchCommit ??= await defaultBranchCommit(token, repository, fetcher);
+          const proposal = checkProposal({ base: reading.defaultBranchCommit, title, body, files }, draft.protectedPaths);
+          const { targets } = await resolveTargets(token, repository, proposal, fetcher);
+          const unread = targets.findIndex(({ path, exists }) => exists && !reading.readFiles.has(path));
+          if (unread >= 0) {
+            throw new HarnessError(`File ${unread + 1} already exists; read it with read_file version default_branch before you replace it`);
+          }
+          draft.proposal = proposal;
+          return textResult({
+            accepted: true,
+            base: proposal.base,
+            files: targets.map(({ path, exists }) => ({ path, change: exists ? "modified" : "added" })),
+            note: "Nothing is written yet, and nobody has run or tested the change."
+          });
+        } catch (error) {
+          return errorResult(error);
+        }
+      }
     )
   ];
-}
-
-export async function createIssue(
-  token: string,
-  repository: string,
-  input: { title: string; body: string },
-  fetcher: Fetcher = fetch
-): Promise<{ number: number; html_url: string }> {
-  await ensureAgentGeneratedLabel(token, repository, fetcher);
-  const issue = await githubRequest<{
-    number: number;
-    html_url: string;
-    labels?: Array<string | { name?: string }>;
-  }>(token, repository, "/issues", {
-    method: "POST",
-    body: JSON.stringify({ ...input, labels: [LABEL] })
-  }, fetcher);
-  // GitHub silently drops labels the actor may not set, so confirm the response.
-  if (!issue.labels?.some((label) => (typeof label === "string" ? label : label.name) === LABEL)) {
-    throw new HarnessError(`Issue #${issue.number} created, but the Agent Generated label was not confirmed`);
-  }
-  return issue;
-}
-
-export async function createPullRequest(
-  token: string,
-  repository: string,
-  input: { title: string; body: string; head: string; base: string },
-  fetcher: Fetcher = fetch
-): Promise<{ number: number; html_url: string }> {
-  await ensureAgentGeneratedLabel(token, repository, fetcher);
-  const pull = await githubRequest<{ number: number; html_url: string }>(
-    token,
-    repository,
-    "/pulls",
-    { method: "POST", body: JSON.stringify(input) },
-    fetcher
-  );
-  try {
-    await githubRequest(token, repository, `/issues/${pull.number}/labels`, {
-      method: "POST",
-      body: JSON.stringify({ labels: [LABEL] })
-    }, fetcher);
-    return pull;
-  } catch {
-    try {
-      await githubRequest(token, repository, `/pulls/${pull.number}`, {
-        method: "PATCH",
-        body: JSON.stringify({ state: "closed" })
-      }, fetcher);
-    } catch {
-      // Closure is best-effort; do not hide the labeling failure.
-    }
-    throw new HarnessError(`Pull request #${pull.number} created, but label assignment failed; closure was attempted and may also have failed`);
-  }
-}
-
-export async function postIssueComment(
-  token: string,
-  repository: string,
-  issueNumber: number,
-  body: string,
-  fetcher: Fetcher = fetch
-): Promise<{ html_url: string }> {
-  if (!Number.isSafeInteger(issueNumber) || issueNumber <= 0 ||
-      typeof body !== "string" || body.length === 0 || body.length > 65_536) {
-    throw new HarnessError("Agent result comment is invalid");
-  }
-  return githubRequest(token, repository, `/issues/${issueNumber}/comments`, {
-    method: "POST",
-    body: JSON.stringify({ body })
-  }, fetcher);
 }
 
 export async function readRepositoryFile(
@@ -348,11 +321,10 @@ export async function readRepositoryFile(
 ): Promise<{ path: string; content: string }> {
   const segments = path.split("/");
   const filename = segments.at(-1) ?? "";
-  const extension = filename.slice(filename.lastIndexOf(".")).toLowerCase();
   if (path.startsWith("/") || path.includes("\\") ||
       segments.some((segment) => !segment || segment === "." || segment === "..") ||
       filename.startsWith(".") || sensitiveName.test(filename) ||
-      !readableExtensions.has(extension)) {
+      !hasReadableExtension(filename)) {
     throw new HarnessError("Requested file path is not allowed");
   }
   const encodedPath = segments.map(encodeURIComponent).join("/");
@@ -365,7 +337,7 @@ export async function readRepositoryFile(
   }>(token, repository, `/contents/${encodedPath}?ref=${commit}`, { method: "GET" }, fetcher);
   // Never pass off another version as the requested one.
   if (refOf(contents.url) !== commit) throw new HarnessError("GitHub did not confirm the commit of the file");
-  if (contents.type !== "file" || contents.size > 50_000 || contents.encoding !== "base64") {
+  if (contents.type !== "file" || contents.size > proposalLimits.bytesPerFile || contents.encoding !== "base64") {
     throw new HarnessError("Requested file is not a supported small text file");
   }
   return { path, content: Buffer.from(contents.content, "base64").toString("utf8") };
@@ -387,46 +359,6 @@ export async function searchRepositoryCode(
   if (!response.ok) throw apiFailure(response.status);
   const results = await response.json() as { items: Array<{ path: string; html_url: string }> };
   return results.items.slice(0, 10).map(({ path, html_url }) => ({ path, html_url }));
-}
-
-export async function ensureAgentGeneratedLabel(
-  token: string,
-  repository: string,
-  fetcher: Fetcher = fetch
-): Promise<void> {
-  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) {
-    throw new HarnessError("Repository identity is invalid");
-  }
-  const url = `${API_ROOT}/repos/${repository}/labels/${encodeURIComponent(LABEL)}`;
-  const existing = await fetcher(url, { headers: requestHeaders(token) });
-  if (existing.ok) {
-    await validateLabelResponse(existing);
-    return;
-  }
-  if (existing.status !== 404) throw apiFailure(existing.status);
-
-  const created = await fetcher(`${API_ROOT}/repos/${repository}/labels`, {
-    method: "POST",
-    headers: requestHeaders(token),
-    body: JSON.stringify({ name: LABEL, color: "1D76DB", description: "Created by the agent harness" })
-  });
-  if (created.ok) {
-    await validateLabelResponse(created);
-    return;
-  }
-  if (created.status === 422) {
-    const raced = await fetcher(url, { headers: requestHeaders(token) });
-    if (raced.ok) {
-      await validateLabelResponse(raced);
-      return;
-    }
-  }
-  throw apiFailure(created.status);
-}
-
-async function validateLabelResponse(response: Response): Promise<void> {
-  const label = await response.json() as { name?: unknown };
-  if (label.name !== LABEL) throw new HarnessError("Agent Generated label could not be verified");
 }
 
 function textResult(value: unknown) {

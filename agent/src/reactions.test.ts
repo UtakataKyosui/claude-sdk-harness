@@ -99,6 +99,13 @@ test("the last step marks success only when the agent step succeeded", async () 
     assert.deepEqual(github.reactions, [reaction], outcome);
   }
 
+  // The job that writes the proposal marks success, but a failure of the first job is marked at once.
+  for (const [outcome, reactions] of [["success", []], ["failure", ["confused"]]] as const) {
+    const proposed = fakeGitHub();
+    await finish({ ...environment, HARNESS_RUN_OUTCOME: outcome, HARNESS_PROPOSAL: "true" }, proposed.fetcher, readEvent);
+    assert.deepEqual(proposed.reactions, reactions);
+  }
+
   const github = fakeGitHub();
   for (const event of [commentBy({ user: { login: "someone" } }), commentBy({ performed_via_github_app: {} })]) {
     await finish({ ...environment, HARNESS_RUN_OUTCOME: "success" }, github.fetcher, async () => JSON.stringify(event));

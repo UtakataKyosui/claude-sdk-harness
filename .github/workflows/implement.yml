@@ -1,0 +1,64 @@
+# Called by other workflows for the implementation role. The job that runs Claude cannot write to the repository;
+# the job that can write runs neither Claude nor any npm package.
+name: Implement
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        type: string
+      effort:
+        type: string
+      max_turns:
+        type: string
+      max_budget_usd:
+        type: string
+      protected_paths:
+        description: Comma-separated files and directories that Claude may not change, on top of the fixed rules.
+        type: string
+    secrets:
+      claude_code_oauth_token:
+        required: false
+      anthropic_api_key:
+        required: false
+
+permissions: {}
+
+jobs:
+  propose:
+    if: github.event_name == 'issue_comment' && github.event.comment.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    outputs:
+      proposal: ${{ steps.claude.outputs.proposal }}
+    steps:
+      - uses: $/
+        id: claude
+        with:
+          claude_code_oauth_token: ${{ secrets.claude_code_oauth_token }}
+          anthropic_api_key: ${{ secrets.anthropic_api_key }}
+          roles: implementation
+          model: ${{ inputs.model }}
+          effort: ${{ inputs.effort }}
+          max_turns: ${{ inputs.max_turns }}
+          max_budget_usd: ${{ inputs.max_budget_usd }}
+          propose_changes: 'true'
+          protected_paths: ${{ inputs.protected_paths }}
+
+  write:
+    needs: propose
+    if: needs.propose.outputs.proposal == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: $/write
+        with:
+          protected_paths: ${{ inputs.protected_paths }}

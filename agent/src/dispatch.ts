@@ -2,10 +2,10 @@ import { appendFile, readFile } from "node:fs/promises";
 import { loadConfig, validateConfig } from "./config.ts";
 import { checkCredentialCount } from "./credentials.ts";
 import { HarnessError } from "./failure.ts";
-import type { Fetcher } from "./github-api.ts";
+import { githubRequest, type Fetcher } from "./github-api.ts";
 import { parseCommand, repositoryIdentity } from "./protocol.ts";
 import { markTriggerComment } from "./reactions.ts";
-import type { HarnessConfig, IssueCommentEvent } from "./types.ts";
+import type { GitHubComment, HarnessConfig, IssueCommentEvent } from "./types.ts";
 
 export async function dispatch(
   env: NodeJS.ProcessEnv = process.env,
@@ -80,6 +80,28 @@ export function isAuthorizedIssueComment(
     event.repository?.owner?.login === owner &&
     event.repository?.full_name === repository &&
     repositoryIdentity(repository, owner);
+}
+
+/** Fetches the comment again: the event could be old, and only the API states that no GitHub App posted it. */
+export async function verifyTriggerComment(
+  token: string,
+  repository: string,
+  owner: string,
+  event: IssueCommentEvent,
+  fetcher: Fetcher
+): Promise<GitHubComment> {
+  const comment = await githubRequest<GitHubComment>(
+    token, repository, `/issues/comments/${event.comment.id}`, { method: "GET" }, fetcher
+  );
+  if (comment.id !== event.comment.id || comment.user?.login !== owner ||
+      comment.body !== event.comment.body) {
+    throw new HarnessError("The triggering comment could not be verified");
+  }
+  // Fail closed: the API returns null for a comment that no GitHub App posted.
+  if (comment.performed_via_github_app !== null) {
+    throw new HarnessError("The triggering comment was not confirmed as posted without a GitHub App");
+  }
+  return comment;
 }
 
 export function resolveSelections(

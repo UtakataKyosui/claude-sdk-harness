@@ -20,7 +20,7 @@ export async function githubRequest<T = unknown>(
     headers: requestHeaders(token)
   });
   if (!response.ok) throw apiFailure(response.status);
-  return await response.json() as T;
+  return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
 /** The status of a request whose content does not matter. A write is sent with an empty JSON object. */

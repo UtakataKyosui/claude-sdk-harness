@@ -10,7 +10,8 @@ export const toolPermissions: Record<GitHubToolName, readonly JobPermission[]> =
   search_code: ["contents: read"],
   read_pull_request_changes: ["pull-requests: read"],
   create_issue: ["issues: write"],
-  create_pull_request: ["contents: read", "pull-requests: write"]
+  create_pull_request: ["contents: read", "pull-requests: write"],
+  propose_changes: ["contents: read"]
 };
 
 /**

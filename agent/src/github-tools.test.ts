@@ -3,10 +3,7 @@ import test from "node:test";
 import { z } from "zod";
 import {
   createGitHubTools,
-  createIssue,
-  createPullRequest,
   newSourceReading,
-  postIssueComment,
   pullRequestHead,
   readRepositoryFile,
   restrictMcpTools,
@@ -14,6 +11,7 @@ import {
   unseenChangesNote
 } from "./github-tools.ts";
 import type { Fetcher } from "./github-api.ts";
+import { createIssue, createPullRequest, postIssueComment } from "./github-writes.ts";
 
 test("exposes only registered tools allowed by the role and server with deny taking priority", () => {
   const tools = restrictMcpTools(

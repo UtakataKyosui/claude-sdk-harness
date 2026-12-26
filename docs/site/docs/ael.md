@@ -57,18 +57,22 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 | `conversation` | `src/conversation.ts` |
 | `credentials` | `src/credentials.ts` |
 | `github_tools` | `src/github-tools.ts`、`src/generate-mcp-types.ts` |
+| `github_writes` | `src/github-writes.ts` |
+| `proposal` | `src/proposal.ts` |
+| `writer` | `src/write.ts`、`agent/write.ts` |
 | `config` | `src/config.ts`、`src/default-config.ts` |
 | `protocol` | `src/protocol.ts` |
 | `dispatcher` | `src/dispatch.ts`、`src/finish.ts` と、`agent` 直下の同名の entrypoint |
 | `runner` | `src/mastra-runner.ts`、`agent/mastra-runner.ts` |
 | `reviewer_eval` | `agent/eval/*.ts`。評価の事例（`eval/cases/`）は見本のコードなので、`.ael/kcl.mod` の `ignore` で検査から外す |
-| `workflows` | `action.yml`、`.github/workflows/*.yml`、`.github/dependabot.yml`（全文ファイルの anchor のみ。所有はしない） |
+| `workflows` | `action.yml`、`write/action.yml`、`.github/workflows/*.yml`、`.github/dependabot.yml`（全文ファイルの anchor のみ。所有はしない） |
 
 宣言した `uses` は現在の import と一致します（`ael reconcile` で divergence 0、absence 0）。主な禁止境界は次のとおりです。
 
 - `protocol` は `runner`、`github_tools`、`dispatcher`、`config` を import してはいけません。
 - `dispatcher` と、それが読む `config` は、`runner` と `github_tools` を import してはいけません。どちらも Claude Agent SDK を読み込みますが、dispatcher は依存パッケージを入れる前に動くためです。
 - `github_tools` は、上位のコンポーネントと `config` へ向かう import を禁止します。
+- `writer` は `runner` と `github_tools` を import してはいけません。書き込める job で Claude Agent SDK を動かさないためです。
 - `github_api` は `failure` だけに依存します。`credentials` は `github_api` を import できません。
 - `types` はどのコンポーネントにも依存しません。
 - `failure` は SDK の型だけを使い、どのコンポーネントにも依存しません。
@@ -93,8 +97,11 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 | `earlier_comments_are_selected` | 過去の comment は、編集されていない owner の comment と、作者と印を確かめたハーネスの結果だけを渡す | `conversation.test.ts`、`mastra-execution.test.ts` |
 | `one_claude_credential` | Claude の認証情報はちょうど1つで、Claude のプロセスにはそれだけを渡す | `mastra-execution.test.ts`、`reactions.test.ts` |
 | `own_workflow_permissions` | `claude-dispatcher.yml` の job は `contents: read`、`issues: write`、`pull-requests: write` だけを持ち、Action だけを動かす | `workflows.test.ts` |
+| `writing_job_is_separate` | `implement.yml` で `contents: write` を持つのは2つ目の job だけ。その job は Node.js だけで動き、Claude の認証情報を受け取らず、comment を確かめ直す | `workflows.test.ts`、`gate-entry.test.ts`、`proposal.test.ts`、`mastra-execution.test.ts` |
+| `only_new_claude_branches` | 作るのは新しい `claude/` ブランチと既定ブランチ宛ての draft PR だけで、消すのは自分の commit を指すブランチだけ | `proposal.test.ts` |
+| `proposal_is_checked_as_a_whole` | 変更案は両方の job が同じ規則で検査し、違反が1つでもあれば変更を何も書かない | `proposal.test.ts`、`workflows.test.ts` |
 | `trigger_marks_never_decide_the_run` | 起動した comment へのリアクションは owner の条件を通った後だけに付け、付けられなくても run の結果とエラーを変えない | `reactions.test.ts` |
-| `ci_is_unprivileged` | agent の workflow と `dependabot-auto-merge.yml` を除く workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
+| `ci_is_unprivileged` | agent の workflow、`implement.yml`、`dependabot-auto-merge.yml` を除く workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
 | `auto_merge_is_limited` | 自動マージは Dependabot の npm の更新のうち、脆弱性の修正（待機なし）と、名前で指定したパッケージの minor と patch（待機あり）だけを対象にし、PR のコードを実行せず、必須 check を待つ予約だけを行う | `workflows.test.ts` |
 | `issue_label_confirmed` | issue の create request に label を含め、応答で確認する | `github-tools.test.ts` |
 | `pr_label_failure_reported` | PR の label 付与に失敗したら close を試み、失敗を必ず返す（atomic ではない） | `github-tools.test.ts` |
@@ -111,9 +118,9 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
-ael check: 43 entities | 0 active changes | 0 errors, 0 warnings
-coverage:  86/86 public source symbols covered by component ownership or explicit anchors (100%)
-verified by: 70/70 anchors resolved (not executed; run your test suite)
+ael check: 49 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  96/96 public source symbols covered by component ownership or explicit anchors (100%)
+verified by: 87/87 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと

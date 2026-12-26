@@ -7,13 +7,13 @@ role 名・model・tools は `agent/src/default-config.ts` に基づきます。
 
 | role | 責任 | 利用可能な GitHub tools |
 | --- | --- | --- |
-| `implementation` | 依頼された変更の提案 | `read_file`, `search_code`, `create_issue`, `create_pull_request` |
+| `implementation` | 依頼された変更の提案 | `read_file`, `search_code`, `create_issue`, `create_pull_request`。`implement.yml` では `create_pull_request` の代わりに `propose_changes` |
 | `reviewer` | 変更をレビューし、元 issue/PR に通常コメントを投稿 | `read_file`, `search_code`, `create_issue`, `read_pull_request_changes` (PR のみ) |
 | `designer` | 解決策を設計 | `read_file`, `search_code`, `create_issue` |
 | `architect` | アーキテクチャを評価 | `read_file`, `search_code`, `create_issue` |
 | `maintainer` | 依頼に沿った保守 | `read_file`, `search_code`, `create_issue`, `create_pull_request` |
 
-すべての role は 既定で `claude-sonnet-5-6` と `effort: "medium"` を指定します。model との往復の上限（`max_turns`）は、多くのファイルや差分を読む `reviewer` と `architect` が16回、ほかは12回です。Role は SDK 組み込みではなく、config の role key です。GitHub の権限は role ごとには変わりません。どの role も、呼ぶ側の job が `permissions:` で許可した1つの token を使います。全 role に shell、ローカル file access、file write、branch push、commit tool はありません。PR 作成 tool は既存 branch を使うため、`implementation` が新しい実装 branch を作ってコード変更を提出する機能はありません。`reviewer` は inline review comment を付けず、実行結果を triggering issue/PR の通常の conversation comment に投稿します。
+すべての role は 既定で `claude-sonnet-5-6` と `effort: "medium"` を指定します。model との往復の上限（`max_turns`）は、多くのファイルや差分を読む `reviewer` と `architect` が16回、ほかは12回です。Role は SDK 組み込みではなく、config の role key です。GitHub の権限は role ごとには変わりません。どの role も、呼ぶ側の job が `permissions:` で許可した1つの token を使います。全 role に shell、ローカル file access、file write、branch push、commit tool はありません。PR 作成 tool は既存 branch を使います。`implementation` がファイルの変更を提案できるのは、reusable workflow の `implement.yml` から動かした場合だけです。そのときも書き込むのは別の job です（[implementation の書き込み](implementation-design.md)）。`reviewer` は inline review comment を付けず、実行結果を triggering issue/PR の通常の conversation comment に投稿します。
 
 ## 権限に応じた tool
 
@@ -26,8 +26,9 @@ Claude に渡す tool は、「その role に許した tool」と「呼ぶ側�
 | `read_pull_request_changes` | `pull-requests: read` |
 | `create_issue` | `issues: write` |
 | `create_pull_request` | `contents: read` と `pull-requests: write` |
+| `propose_changes`（`implement.yml` だけ） | `contents: read` |
 
-`contents: write` で増える tool は、今はありません。
+Action を使う job に `contents: write` を渡しても、増える tool はありません。
 
 使えない tool があったときは、足りない権限と tool の名前を結果 comment の最後に書きます。結果 comment を投稿できない場合（`issues: write` がない場合）は、理由を run のページに出し、Claude を呼ばずに止まります。
 

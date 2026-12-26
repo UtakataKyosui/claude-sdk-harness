@@ -14,7 +14,7 @@ const run = promisify(execFile);
 async function copyWithoutPackages(t: TestContext): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "harness-gate-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  for (const path of ["dispatch.ts", "finish.ts", "package.json", "src"]) {
+  for (const path of ["dispatch.ts", "finish.ts", "write.ts", "package.json", "src"]) {
     await cp(join(agentDirectory, path), join(directory, "agent", path), { recursive: true });
   }
   return directory;
@@ -48,6 +48,16 @@ test("the gate and the last step run on Node.js alone, before any package is ins
     const finish = await run(process.execPath, [join(directory, "agent/finish.ts")], { env });
     assert.equal(/confused reaction could not be added/.test(finish.stderr), author === "owner");
   }
+});
+
+test("the job that writes runs on Node.js alone and refuses a comment of anyone else", async (t) => {
+  const directory = await copyWithoutPackages(t);
+  const eventPath = join(directory, "event.json");
+  await writeFile(eventPath, JSON.stringify({ comment: { user: { login: "someone" } } }));
+  await assert.rejects(
+    run(process.execPath, [join(directory, "agent/write.ts")], { env: { GITHUB_EVENT_PATH: eventPath, GITHUB_TOKEN: "unused" } }),
+    ({ stderr }: { stderr: string }) => stderr.includes("Only an owner-authored comment for the implementation role")
+  );
 });
 
 test("the agent step loads with plain Node.js and the installed packages", async () => {

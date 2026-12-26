@@ -139,6 +139,7 @@ function expectedTools(config: HarnessConfig, role: string, pullRequest: boolean
   return config.roles[role].tools
     .filter((name) => policy.allowed_tools.includes(name) && !policy.deny_tools?.includes(name))
     .filter((name) => pullRequest || name !== "read_pull_request_changes")
+    .filter((name) => name !== "propose_changes")
     .sort();
 }
 
@@ -418,6 +419,58 @@ test("a run stopped by a limit posts its redacted text as unfinished and still f
     assert.match(summaryText, /- Status: failed\n- Failure reason: .*\n- Cost \(estimate\): 0\.5100 USD\n- Turns: 17\n- Duration: 1\.2 s\n/);
     assert.equal(logged.some((line) => line === "The unfinished output could not be posted: GitHub API request failed (500)"), postStatus === 500);
     assert.doesNotMatch(logged.join("\n") + summaryText + JSON.stringify(artifact), /partial finding|test-secret/);
+  }
+});
+
+test("with a job that writes, implementation leaves a proposal, unless a limit stops the run", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role implementation add a page";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const BASE = "b".repeat(40);
+  for (const { subtype, call, proposed } of [
+    { subtype: "success", call: true, proposed: true },
+    { subtype: "success", call: false, proposed: false },
+    { subtype: "error_max_turns", call: true, proposed: false }
+  ]) {
+    const directory = join(workspace, `proposal-${subtype}-${call}`);
+    const output = join(workspace, "output.txt");
+    await writeFile(output, "");
+    const github = fakeGitHub({ commentBody, pullRequest: false });
+    const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+      const path = String(input).split(OWNER_REPOSITORY)[1];
+      const json = (body: unknown) => new Response(JSON.stringify(body));
+      if (path === "/commits?per_page=1") return json([{ sha: BASE }]);
+      if (path === `/git/commits/${BASE}`) return json({ sha: BASE, tree: { sha: HEAD } });
+      if (path === `/git/trees/${HEAD}`) return json({ truncated: false, tree: [] });
+      return github.fetcher(input, init);
+    }) as typeof fetch;
+    const files = [{ path: "docs/new.md", content: "secret-free text" }];
+    let options!: QueryOptions;
+    const queryAgent = ((params: QueryParams) => (async function* () {
+      options = params.options!;
+      const server = options.mcpServers?.github as any;
+      if (call) {
+        const result = await server.instance._registeredTools.propose_changes.handler({ title: "Add a page", body: "", files }, {});
+        assert.ok(!result.isError, JSON.stringify(result));
+      }
+      yield { type: "assistant", message: { content: [{ type: "text", text: "partial" }] } };
+      yield { type: "result", subtype, is_error: subtype !== "success", result: "Proposed." };
+    })()) as unknown as typeof query;
+    const run = runHarness(
+      runnerEnv(workspace, eventPath, "implementation", { HARNESS_PROPOSAL_DIRECTORY: directory, GITHUB_OUTPUT: output }),
+      fetcher,
+      queryAgent
+    );
+    if (subtype === "success") await run;
+    else await assert.rejects(run, /turn limit/);
+
+    assert.deepEqual(registeredToolNames(options), ["create_issue", "propose_changes", "read_file", "search_code"]);
+    assert.match((options.systemPrompt as string[]).join("\n"), /never say that it is applied, merged or tested/);
+    assert.equal(await readFile(output, "utf8"), proposed ? "proposal=true\n" : "");
+    assert.equal(/変更案（ファイルの変更）があります/.test(github.posted[0]), proposed);
+    assert.equal(/変更案は使いません/.test(github.posted[0]), !proposed && call);
+    const saved = await readFile(join(directory, "proposal.json"), "utf8").catch(() => null);
+    assert.deepEqual(saved && JSON.parse(saved), proposed ? { base: BASE, title: "Add a page", body: "", files } : null);
   }
 });
 

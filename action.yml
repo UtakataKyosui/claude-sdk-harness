@@ -28,6 +28,17 @@ inputs:
   max_budget_usd:
     description: Estimated cost in USD at which a run stops, above 0 and up to 1000. No limit by default.
     required: false
+  propose_changes:
+    description: For implement.yml only. "true" lets the implementation role propose file changes, which a second job writes.
+    required: false
+  protected_paths:
+    description: For implement.yml only. Comma-separated files and directories that a proposal may not change.
+    required: false
+
+outputs:
+  proposal:
+    description: '"true" when the run left a proposal in the artifact claude-proposal.'
+    value: ${{ steps.run.outputs.proposal }}
 
 # Actions are pinned by commit here: actions.lock covers only workflows of this repository, not callers.
 # The code runs from the action's own directory. Nothing in the caller's workspace is read.
@@ -77,7 +88,21 @@ runs:
         HARNESS_MAX_TURNS: ${{ inputs.max_turns }}
         HARNESS_MAX_BUDGET_USD: ${{ inputs.max_budget_usd }}
         HARNESS_ARTIFACT_DIRECTORY: ${{ runner.temp }}/claude-sdk-harness
+        HARNESS_PROPOSAL_DIRECTORY: ${{ inputs.propose_changes == 'true' && format('{0}/claude-proposal', runner.temp) || '' }}
+        HARNESS_PROTECTED_PATHS: ${{ inputs.protected_paths }}
       run: node "$GITHUB_ACTION_PATH/agent/mastra-runner.ts"
+
+    # A new attempt of the run replaces the proposal of the earlier one.
+    - name: Upload the proposal
+      id: proposal
+      if: steps.run.outputs.proposal == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: claude-proposal
+        path: ${{ runner.temp }}/claude-proposal/proposal.json
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 1
 
     # always() also covers a failed install and a cancelled run.
     - name: Mark the comment
@@ -85,7 +110,8 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github_token }}
-        HARNESS_RUN_OUTCOME: ${{ steps.run.outcome }}
+        HARNESS_RUN_OUTCOME: ${{ steps.proposal.outcome == 'failure' && 'failure' || steps.run.outcome }}
+        HARNESS_PROPOSAL: ${{ steps.run.outputs.proposal }}
       run: node "$GITHUB_ACTION_PATH/agent/finish.ts"
 
     - name: Upload run metadata

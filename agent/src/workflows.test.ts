@@ -8,6 +8,7 @@ const root = repositoryRoot();
 const workflowDirectory = resolve(root, ".github/workflows");
 const agentFile = "claude-dispatcher.yml";
 const autoMergeFile = "dependabot-auto-merge.yml";
+const implementFile = "implement.yml";
 const ciTriggers = ["pull_request", "push"];
 // `$/` runs the action of the tested commit. Its gate ends it, because no CI event is a comment.
 const ciActions = ["actions/checkout", "actions/setup-node", "$/"];
@@ -16,6 +17,10 @@ type Permissions = Record<string, string>;
 
 async function actionFile(): Promise<string> {
   return readFile(resolve(root, "action.yml"), "utf8");
+}
+
+async function writeActionFile(): Promise<string> {
+  return readFile(resolve(root, "write/action.yml"), "utf8");
 }
 
 async function workflow(name: string): Promise<string> {
@@ -152,15 +157,16 @@ test("every step of the action after the gate depends on the role that the gate 
     ["Check the comment", undefined],
     ["Install the agent", "steps.gate.outputs.role != ''"],
     ["Run the agent", "steps.gate.outputs.role != ''"],
+    ["Upload the proposal", "steps.run.outputs.proposal == 'true'"],
     ["Mark the comment", "always() && steps.gate.outputs.role != ''"],
     ["Upload run metadata", "always() && steps.gate.outputs.role != ''"]
   ]);
-  const [, gate, , agent, mark] = steps;
+  const [, gate, , agent, , mark] = steps;
   assert.match(gate.text, /^      id: gate$/m);
   assert.deepEqual(runScripts(gate.text), ['node "$GITHUB_ACTION_PATH/agent/dispatch.ts"']);
   assert.match(agent.text, /^      id: run$/m);
   assert.match(agent.text, /^        AGENT_ROLE: \$\{\{ steps\.gate\.outputs\.role \}\}$/m);
-  assert.match(mark.text, /^        HARNESS_RUN_OUTCOME: \$\{\{ steps\.run\.outcome \}\}$/m);
+  assert.match(mark.text, /^        HARNESS_RUN_OUTCOME: \$\{\{ steps\.proposal\.outcome == 'failure' && 'failure' \|\| steps\.run\.outcome \}\}$/m);
   assert.doesNotMatch(text, /continue-on-error/);
 });
 
@@ -201,11 +207,13 @@ test("the action runs its own files and never the caller's", async () => {
 test("shell steps never interpolate expressions or untrusted event text", async () => {
   const files = await workflowFiles();
   assert.ok(files.includes(agentFile));
-  for (const text of [await actionFile(), ...await Promise.all(files.map(workflow))]) {
+  for (const text of [await actionFile(), await writeActionFile(), ...await Promise.all(files.map(workflow))]) {
     for (const script of runScripts(text)) assert.doesNotMatch(script, /\$\{\{/);
     assert.doesNotMatch(text, /github\.event\.(?:comment\.body|issue\.(?:title|body)|pull_request\.(?:title|body))/);
   }
-  for (const file of files) if (file !== agentFile && file !== autoMergeFile) assertReadOnlyCi(await workflow(file), file);
+  for (const file of files) {
+    if (![agentFile, autoMergeFile, implementFile].includes(file)) assertReadOnlyCi(await workflow(file), file);
+  }
 });
 
 test("CI stays read-only, secret-free and apart from the privileged workflows", async () => {
@@ -245,6 +253,57 @@ test("CI stays read-only, secret-free and apart from the privileged workflows", 
     // A function keeps `$` in the replacement literal.
     assert.throws(() => assertReadOnlyCi(ci.replace(from, () => to), name), assert.AssertionError, name);
   }
+});
+
+test("implement.yml keeps the model apart from the permission to write", async () => {
+  const text = await workflow(implementFile);
+  assert.deepEqual(triggers(text), ["workflow_call"]);
+  assert.match(text, /^permissions: \{\}$/m);
+  assert.equal(text.match(/permissions\b/g)?.length, 3);
+  assert.deepEqual([...jobs(text).keys()], ["propose", "write"]);
+  const propose = jobs(text).get("propose") ?? "";
+  const write = jobs(text).get("write") ?? "";
+  assert.deepEqual(permissionsAt(propose, 4), { contents: "read", issues: "write", "pull-requests": "read" });
+  assert.deepEqual(permissionsAt(write, 4), { contents: "write", issues: "write", "pull-requests": "write" });
+  assert.match(propose, /^    if: github\.event_name == 'issue_comment' && github\.event\.comment\.user\.login == github\.repository_owner$/m);
+  assert.match(propose, /^          roles: implementation$/m);
+  assert.deepEqual([...propose.matchAll(/uses: (.+)$/gm)].map((match) => match[1]), ["$/"]);
+  assert.match(write, /^    needs: propose\n    if: needs\.propose\.outputs\.proposal == 'true'$/m);
+  assert.equal(write.split(/^    steps:\n/m)[1], [
+    "      - uses: $/write",
+    "        with:",
+    "          protected_paths: ${{ inputs.protected_paths }}",
+    ""
+  ].join("\n"));
+});
+
+test("the job that writes gets no Claude credential and runs Node.js alone", async () => {
+  const text = await writeActionFile();
+  assert.deepEqual(actionSteps(text).map(({ name, condition }) => [name, condition]), [
+    ["Set up Node.js", undefined],
+    ["Download the proposal", undefined],
+    ["Check the proposal and open the pull request", undefined],
+    ["Mark the comment", "always()"]
+  ]);
+  assert.deepEqual(runScripts(text), [
+    'node "$GITHUB_ACTION_PATH/../agent/write.ts"',
+    'node "$GITHUB_ACTION_PATH/../agent/finish.ts"'
+  ]);
+  assert.doesNotMatch(text, /oauth|anthropic|secrets|pnpm|npm |actions\/(?:cache|checkout)|continue-on-error|github\.workspace/i);
+  assert.match(text, /^        package-manager-cache: false$/m);
+});
+
+test("both jobs use the same protected paths and proposal", async () => {
+  const upload = actionSteps(await actionFile()).find(({ name }) => name === "Upload the proposal")?.text ?? "";
+  assert.match(upload, /^        name: claude-proposal$/m);
+  assert.match(upload, /^        path: \$\{\{ runner\.temp \}\}\/claude-proposal\/proposal\.json$/m);
+  assert.match(upload, /^        retention-days: 1$/m);
+  const text = await writeActionFile();
+  assert.match(text, /^        name: claude-proposal$/m);
+  for (const action of [await actionFile(), text]) {
+    assert.match(action, /^        HARNESS_PROTECTED_PATHS: \$\{\{ inputs\.protected_paths \}\}$/m);
+  }
+  assert.equal((await workflow(implementFile)).match(/protected_paths: \$\{\{ inputs\.protected_paths \}\}$/gm)?.length, 2);
 });
 
 test("auto-merge takes only npm security fixes and listed minor and patch updates, and runs no pull request code", async () => {
@@ -311,12 +370,14 @@ test("the action uploads run metadata from the directory the runner writes to", 
 
 test("actions.lock covers every action, including the ones inside the action itself", async () => {
   // Callers do not have this lockfile, so action.yml pins by commit and names the version in a comment.
-  const nested = [...(await actionFile()).matchAll(/^\s+(?:- )?uses: (\S+)@(\S+)(.*)$/gm)].map(([, name, ref, comment]) => {
+  const pins = (text: string) => [...text.matchAll(/^\s+(?:- )?uses: (\S+)@(\S+)(.*)$/gm)].map(([, name, ref, comment]) => {
     assert.match(ref, /^[0-9a-f]{40}$/, name);
     assert.match(comment, /^ # v\d+\.\d+\.\d+$/, name);
     return { key: `${name}@${ref}`, commit: ref, version: comment.slice(3) };
   });
-  assert.equal(nested.length, 2);
+  const own: Record<string, ReturnType<typeof pins>> = { "$/": pins(await actionFile()), "$/write": pins(await writeActionFile()) };
+  const nested = Object.values(own).flat();
+  assert.equal(nested.length, 5);
 
   const [workflows, dependencies] = (await workflow("actions.lock")).split(/^dependencies:\n/m);
   const files = await workflowFiles();
@@ -324,7 +385,7 @@ test("actions.lock covers every action, including the ones inside the action its
   const used = new Set<string>();
   for (const file of files) {
     const uses = [...(await workflow(file)).matchAll(/^\s+(?:- )?uses: (\S+)$/gm)].map((match) => match[1]);
-    const actions = [...new Set(uses.flatMap((use) => use === "$/" ? nested.map(({ key }) => key) : [use]))].sort();
+    const actions = [...new Set(uses.flatMap((use) => own[use]?.map(({ key }) => key) ?? [use]))].sort();
     const locked = new RegExp(`'\\.github/workflows/${file.replace(".", "\\.")}':\\n((?: {8}- .*\\n)+)`).exec(workflows)?.[1] ?? "";
     assert.deepEqual([...locked.matchAll(/- '(\S+)'/g)].map((match) => match[1]).sort(), actions, file);
     actions.forEach((action) => used.add(action));

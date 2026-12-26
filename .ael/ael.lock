@@ -8,7 +8,7 @@
         },
         "agent::src::workflows.test::actions_lock_covers_every_action_including_the_ones_inside_the_action_itself": {
           "file": "agent/src/workflows.test.ts",
-          "body_hash": "eb355537b77d6bcee8a172ec0963e2cf01d080ff1c9d71a1333099721d5eab5f"
+          "body_hash": "e45af8327f211811969efe7de0eb024e7f4260e016ab1f44c7598cdc99babedc"
         },
         "agent::src::workflows.test::only_the_agent_step_of_the_action_receives_the_claude_credential": {
           "file": "agent/src/workflows.test.ts",
@@ -36,7 +36,7 @@
         },
         "agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": "agent/src/workflows.test.ts",
-          "body_hash": "cfffae3454be31c53ccc3d835ee19c2846af3f86fbd75fdeb0c50bd9346354bc"
+          "body_hash": "9012a31229274c65dba7406618f157038664cb5093062a85a16c60e0e28414cd"
         }
       }
     },
@@ -72,7 +72,7 @@
         },
         "agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": "agent/src/workflows.test.ts",
-          "body_hash": "cfffae3454be31c53ccc3d835ee19c2846af3f86fbd75fdeb0c50bd9346354bc"
+          "body_hash": "9012a31229274c65dba7406618f157038664cb5093062a85a16c60e0e28414cd"
         }
       }
     },
@@ -116,7 +116,7 @@
         },
         "agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": "agent/src/workflows.test.ts",
-          "body_hash": "cfffae3454be31c53ccc3d835ee19c2846af3f86fbd75fdeb0c50bd9346354bc"
+          "body_hash": "9012a31229274c65dba7406618f157038664cb5093062a85a16c60e0e28414cd"
         }
       }
     },
@@ -168,6 +168,22 @@
         }
       }
     },
+    "invariant.only_new_claude_branches": {
+      "verifier_symbols": {
+        "agent::src::proposal.test::a_proposal_becomes_one_commit_on_a_new_branch_and_a_labeled_draft_pull_request": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "e2e92c661797a17881f15d653c0421fbf396695ee08d66a1d68560dfb9d033b1"
+        },
+        "agent::src::proposal.test::a_proposal_that_changes_nothing_creates_no_branch": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "56aebcac94fa58fddb95b93c41cde502ee9cfcd17db09bd17414473208854a42"
+        },
+        "agent::src::proposal.test::when_the_pull_request_fails_only_the_branch_of_this_run_is_deleted": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "1d2f0c855ce86130006365b16e4f7fc256092f2b1aafcff742a06235bf243ff7"
+        }
+      }
+    },
     "invariant.own_workflow_permissions": {
       "verifier_symbols": {
         "agent::src::workflows.test::the_harness_s_own_workflow_is_the_file_a_caller_has_with_the_least_permissions": {
@@ -212,7 +228,7 @@
         },
         "agent::src::workflows.test::every_step_of_the_action_after_the_gate_depends_on_the_role_that_the_gate_selected": {
           "file": "agent/src/workflows.test.ts",
-          "body_hash": "a8959f9424a5fa876b2efcb9123753f2d23a8fdd04d3fe967943d77337b7710d"
+          "body_hash": "bb774a50c6ecff0b909834832d37a83509098895e116d168e031efb0a9e92916"
         }
       }
     },
@@ -257,6 +273,46 @@
         "agent::src::github-tools.test::reports_the_label_failure_even_when_closing_the_unlabeled_pr_also_fails": {
           "file": "agent/src/github-tools.test.ts",
           "body_hash": "e452add1d85afd59f235d7ab27c4b183463551913dc31cd3db1e528e252986f8"
+        },
+        "agent::src::proposal.test::when_the_label_fails_the_pull_request_is_closed_and_its_branch_is_named": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "ace0dff9c15263e0724ffca8097b25bf9203513515251ae73e296c81e6415a95"
+        }
+      }
+    },
+    "invariant.proposal_is_checked_as_a_whole": {
+      "verifier_symbols": {
+        "agent::src::proposal.test::a_proposal_file_that_is_a_symlink_is_not_read": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "744604b9e4dd8228067d4ad72c08da198f23ccd91f00342fd3fb0710cd4ab4c6"
+        },
+        "agent::src::proposal.test::a_proposal_is_refused_as_a_whole_when_one_file_breaks_a_rule": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "602eff3d9c418df5ef77bc54ae42f5fcb0451099de846bc5b7143c773ba4b685"
+        },
+        "agent::src::proposal.test::a_proposal_that_breaks_any_rule_writes_nothing_but_the_comment_that_says_so": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "7958a9962cd73f6dd0667ad04d18be88caa5f3ca123854ab0ab928883339a22b"
+        },
+        "agent::src::proposal.test::propose_changes_writes_nothing_wants_existing_files_read_first_and_forgets_a_refused_proposal": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "a91f70ab254c6d1f42d27368b220a0116e49b60d39a3ed4de3e1fc8ccd13ead2"
+        },
+        "agent::src::proposal.test::protected_paths_only_narrow_the_rules_and_an_unclear_entry_is_an_error": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "a529e6a9a7ae1b24710952e28a6643e8da395a6c046bc86ebe7355058b35a2c3"
+        },
+        "agent::src::proposal.test::text_in_the_format_of_a_token_is_refused_anywhere_in_a_proposal_every_time": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "22b62519b27bba40fb3f312cff762c6cb89f49972696b9a06eec8ff38fb070d4"
+        },
+        "agent::src::proposal.test::the_size_the_text_and_the_base_of_a_proposal_are_limited": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "553fc68d767cb8f19ec6d7b4a98bb7b551b5c793df8541c738c08b14f5cfd179"
+        },
+        "agent::src::workflows.test::both_jobs_use_the_same_protected_paths_and_proposal": {
+          "file": "agent/src/workflows.test.ts",
+          "body_hash": "3b42ebf91f7e9f12794aba40fec34b4f8f19a0211866bb224197437c7743bd9d"
         }
       }
     },
@@ -352,7 +408,31 @@
         },
         "agent::src::reactions.test::the_last_step_marks_success_only_when_the_agent_step_succeeded": {
           "file": "agent/src/reactions.test.ts",
-          "body_hash": "5a0908613842f433416d059ca6d97dd8464684cba24ed2de5f3b70d6139a6afd"
+          "body_hash": "ba2b5f9343cd222185f69e7feb28cd3813ebd4c78b23ad8e3133568a387e525c"
+        }
+      }
+    },
+    "invariant.writing_job_is_separate": {
+      "verifier_symbols": {
+        "agent::src::gate-entry.test::the_job_that_writes_runs_on_node_js_alone_and_refuses_a_comment_of_anyone_else": {
+          "file": "agent/src/gate-entry.test.ts",
+          "body_hash": "5bdd2d11d9fe08d32802f6ac9162a49addd5cfd72432ab9ca213cfbb0cde88ff"
+        },
+        "agent::src::mastra-execution.test::with_a_job_that_writes_implementation_leaves_a_proposal_unless_a_limit_stops_the_run": {
+          "file": "agent/src/mastra-execution.test.ts",
+          "body_hash": "e3e1706753a56b01b9f47691c547c5491acfb8ef5c4f3f27365f404d31f89a47"
+        },
+        "agent::src::proposal.test::the_writing_job_checks_the_owner_the_attempt_the_role_and_the_comment_again_before_any_write": {
+          "file": "agent/src/proposal.test.ts",
+          "body_hash": "398effb615b1c08dc8abde3c165335df4789f46c1d4066d9ed5263efe5650c9d"
+        },
+        "agent::src::workflows.test::implement_yml_keeps_the_model_apart_from_the_permission_to_write": {
+          "file": "agent/src/workflows.test.ts",
+          "body_hash": "01b30258326e675b9a0293ebec63855884d29ced2bfd9b42cc7ab5c2342ff779"
+        },
+        "agent::src::workflows.test::the_job_that_writes_gets_no_claude_credential_and_runs_node_js_alone": {
+          "file": "agent/src/workflows.test.ts",
+          "body_hash": "a41a00a1c4587258f1707ddce852fd9d3b7ec6abd3d71af9096e19350116a882"
         }
       }
     },
@@ -389,6 +469,10 @@
         "agent::src::credentials::claudeEnvironment": {
           "file": "agent/src/credentials.ts",
           "signature_hash": "104e1b45dab47627e9468b6cd51b037330be78e6e7bd2622b74aa9aa82afe2d6"
+        },
+        "agent::src::credentials::tokenPattern": {
+          "file": "agent/src/credentials.ts",
+          "signature_hash": "8d5eebab85350157fcf10ff4f82574fb25837f6d6545dfac251827b38230e1ff"
         }
       }
     },
@@ -448,11 +532,23 @@
       "signatures": {
         "agent::src::github-tools::createGitHubTools": {
           "file": "agent/src/github-tools.ts",
-          "signature_hash": "016215b0424dfcde98c2630fb9579e4c354754bb08e160e88e076caa9304c0a7"
+          "signature_hash": "62ca098bc640c9e2e5a594659f6a0befb977792b117b05a7812a83b28b70974d"
         },
         "agent::src::github-tools::restrictMcpTools": {
           "file": "agent/src/github-tools.ts",
           "signature_hash": "83c4e5288d6ba9dcac230cf893505ab752fb0b34b55aa12af6259153e40efae7"
+        }
+      }
+    },
+    "component.github_writes": {
+      "signatures": {
+        "agent::src::github-writes::labelPullRequest": {
+          "file": "agent/src/github-writes.ts",
+          "signature_hash": "356f87610d4549eaa4f9dbdab5e774a7f60cd6cbee120ae5e085002fde5c5604"
+        },
+        "agent::src::github-writes::postIssueComment": {
+          "file": "agent/src/github-writes.ts",
+          "signature_hash": "ca61b80dce939d08d986472834b8890f6d7f64102eb402800cabb74ccbae3e28"
         }
       }
     },
@@ -469,6 +565,22 @@
         "agent::src::permissions::splitByPermission": {
           "file": "agent/src/permissions.ts",
           "signature_hash": "60118e8f42c16b7af05f91c4b4d51068027dd23f04e6d373fdac0b1e7980e569"
+        }
+      }
+    },
+    "component.proposal": {
+      "signatures": {
+        "agent::src::proposal::checkProposal": {
+          "file": "agent/src/proposal.ts",
+          "signature_hash": "f2b3a6b3053cb9480c086120cdf15efd929da0f6005f32f88c7d7b1660da8faa"
+        },
+        "agent::src::proposal::parseProtectedPaths": {
+          "file": "agent/src/proposal.ts",
+          "signature_hash": "9dd975c4d0189c1553b6d7f003379c431372ea9eef72dfeca48ec0ba5d7ff36f"
+        },
+        "agent::src::proposal::resolveTargets": {
+          "file": "agent/src/proposal.ts",
+          "signature_hash": "f4de8ecd4e6f5111420ad72793a359294e3da7690f90b56b3a1231a8566bca7c"
         }
       }
     },
@@ -524,6 +636,14 @@
         }
       }
     },
+    "component.writer": {
+      "signatures": {
+        "agent::src::write::writeProposal": {
+          "file": "agent/src/write.ts",
+          "signature_hash": "cb2351ca6f3c77e029b2ac18250c931ecb82c9fb7a6c0671abcfad7c3779d7ac"
+        }
+      }
+    },
     "operation.dispatcher::authorize_comment": {
       "signatures": {
         "agent::src::dispatch::isAuthorizedIssueComment": {
@@ -532,18 +652,18 @@
         }
       }
     },
-    "operation.github_tools::create_issue": {
+    "operation.github_writes::create_issue": {
       "signatures": {
-        "agent::src::github-tools::createIssue": {
-          "file": "agent/src/github-tools.ts",
+        "agent::src::github-writes::createIssue": {
+          "file": "agent/src/github-writes.ts",
           "signature_hash": "11381128911fac0f61ae829e88707d0460cf5c397080747f34120c7bebca4df5"
         }
       }
     },
-    "operation.github_tools::create_pull_request": {
+    "operation.github_writes::create_pull_request": {
       "signatures": {
-        "agent::src::github-tools::createPullRequest": {
-          "file": "agent/src/github-tools.ts",
+        "agent::src::github-writes::createPullRequest": {
+          "file": "agent/src/github-writes.ts",
           "signature_hash": "fe7ce1c9c5b4be77d271d36c31cd5a98d8828d820b18276d6f53e91df28af106"
         }
       }

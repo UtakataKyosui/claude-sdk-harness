@@ -10,7 +10,7 @@ GitHub の issue や PR に comment すると、指定した役割の Claude が
 
 - **個人アカウントのリポジトリで使います。** organization のリポジトリでは動きません。
 - **書き込める人が所有者だけのリポジトリに限ってください。** ほかに書き込める人がいると、その人は別のワークフローで認証情報を読み出せます。
-- **できるのは、答えることと、issue や PR を作ることです。** ファイルの変更、commit、ブランチの作成、差分の行への review comment はできません。PR は、すでにあるブランチから作ります。
+- **できるのは、答えることと、issue や PR を作ることです。** 差分の行への review comment はできません。PR は、すでにあるブランチから作ります。Claude の変更案を新しいブランチと draft PR にする [`implement.yml`](docs/site/docs/implementation-design.md) もありますが、未リリースで、実際の GitHub Actions では未検証です。
 - **覚えているのは、同じ issue か PR の会話だけです。** Claude に渡るのは、題名と本文、起動した comment、それより前の所有者の comment と Claude の答えです。渡すのは新しいものから20件までで、投稿後に編集した comment とほかの人の comment は渡しません（[詳細](docs/site/docs/dispatcher.md#過去の-comment)）。
 - **読めるファイルは限られます。** 既定のブランチにある 50 KB までのコードや文書を読めます。`.json`、名前が `.` で始まるファイル、名前に `token` や `secret` などを含むファイルは読めません。PR では、これに加えて、その PR の変更後のファイルも同じ制限で読めます。`reviewer` は差分も読めます。名前のために渡さなかったファイルや、読まなかった差分の一覧があれば、結果 comment の最後に書きます。
 - **依頼のたびに費用がかかります。** Claude の利用（API の料金か、サブスクリプションの利用枠）と、GitHub Actions の実行時間を使います。
@@ -177,6 +177,7 @@ Claude が使える道具は、ワークフローの `permissions:` で減らせ
 - **`implementation`、`maintainer`、`designer` の役割:** `pull-requests: write` の権限の判定も含みます。判定が外れると、PR を作る道具が使えません。
 - **既定と違う設定:** `roles`、`model`、`effort`、`max_turns`、`max_budget_usd` を渡した場合の動作。
 - **権限が足りないときの動作:** 使えない道具の案内と、`issues: write` がない場合に Claude を呼ばずに止まること。
+- **`implement.yml`:** 変更案の受け渡し、ブランチと draft PR の作成、CI の承認待ちを含むすべての動作。
 - **失敗したときの 😕:** 印を付ける処理はテストだけで確かめています。
 - **上限で止まったときの動作:** 途中までの内容の投稿と、費用、やり取りの回数、所要時間の記録。
 - **過去の comment を踏まえた答え:** 前回の答えと所有者の comment が渡ること。取得と選別はテストだけで確かめています。
@@ -204,7 +205,7 @@ corepack pnpm --dir docs/site dev
 
 ## 状態と責任範囲
 
-ハーネス全体が、リポジトリ直下の `action.yml` で定義した1つの Action です。コードは非公開パッケージ `agent` にあり、役割、model、effort は Action の入力で渡します。Claude が使える道具は、呼ぶ側の job が `permissions:` で許可した範囲に合わせて減ります（[構成と入力](docs/site/docs/architecture.md)）。実行入口は owner-authored issue comment のみで、GitHub App が owner の名前で投稿した comment と、owner 以外による再実行は拒否します。現行の owner-login 完全一致条件では organization-owned repository を通常の個人コメントで起動できません。Mastra/Claude Agent SDK runner は限定された GitHub MCP tools を使い、結果を元 issue/PR の通常コメントとして投稿します。ファイル書き込み・commit・ブランチ作成や inline review comment は未提供です。アーキテクチャ境界と不変条件は `.ael/` の [AEL](https://github.com/0xff-ai/ael) 仕様で検査でき（`AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth`、詳細は [docs](docs/site/docs/ael.md)）、Action からは呼ばれません。`proofs/` の Lean 4 project は、command parser と owner 認可 gate をモデル化して証明し、TypeScript との differential test を持ちます（`cd proofs && nix develop ..#lean -c lake build`、詳細は [docs](docs/site/docs/lean.md)）。証明の対象はモデルで、実装そのものではありません。これも Action からは呼ばれず、agent が Lean を操作する連携は未実装です。テスト、型チェック、AEL、Lean、ドキュメントの検査は、PR と `main` への push で `ci.yml` が実行します（[docs](docs/site/docs/ci.md)）。詳細と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) とその子 Issue を参照してください。
+ハーネス全体が、リポジトリ直下の `action.yml` で定義した1つの Action です。コードは非公開パッケージ `agent` にあり、役割、model、effort は Action の入力で渡します。Claude が使える道具は、呼ぶ側の job が `permissions:` で許可した範囲に合わせて減ります（[構成と入力](docs/site/docs/architecture.md)）。実行入口は owner-authored issue comment のみで、GitHub App が owner の名前で投稿した comment と、owner 以外による再実行は拒否します。現行の owner-login 完全一致条件では organization-owned repository を通常の個人コメントで起動できません。Mastra/Claude Agent SDK runner は限定された GitHub MCP tools を使い、結果を元 issue/PR の通常コメントとして投稿します。inline review comment は未提供です。ファイルの変更は、`implement.yml` の別の job だけが行います（[詳細](docs/site/docs/implementation-design.md)）。アーキテクチャ境界と不変条件は `.ael/` の [AEL](https://github.com/0xff-ai/ael) 仕様で検査でき（`AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth`、詳細は [docs](docs/site/docs/ael.md)）、Action からは呼ばれません。`proofs/` の Lean 4 project は、command parser と owner 認可 gate をモデル化して証明し、TypeScript との differential test を持ちます（`cd proofs && nix develop ..#lean -c lake build`、詳細は [docs](docs/site/docs/lean.md)）。証明の対象はモデルで、実装そのものではありません。これも Action からは呼ばれず、agent が Lean を操作する連携は未実装です。テスト、型チェック、AEL、Lean、ドキュメントの検査は、PR と `main` への push で `ci.yml` が実行します（[docs](docs/site/docs/ci.md)）。詳細と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) とその子 Issue を参照してください。
 
 ## ドキュメント開発
 
