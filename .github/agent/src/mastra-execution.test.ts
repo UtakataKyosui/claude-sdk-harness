@@ -5,10 +5,12 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { format } from "node:util";
 import type { query } from "@anthropic-ai/claude-agent-sdk";
 import { loadConfig, repositoryRoot } from "./config.js";
 import { DEFAULT_CONFIG } from "./default-config.js";
 import { createGitHubTools } from "./github-tools.js";
+import { reportFailure } from "./failure.js";
 import { runHarness } from "./mastra-runner.js";
 import { supportedRoles, type HarnessConfig } from "./types.js";
 
@@ -73,6 +75,7 @@ function fakeGitHub(options: {
   pullRequest: boolean;
   postStatus?: number;
   commentAuthor?: string;
+  commentApp?: unknown;
 }) {
   const posted: string[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -80,7 +83,13 @@ function fakeGitHub(options: {
     const base = `https://api.github.com/repos/${OWNER_REPOSITORY}`;
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
     if (url === `${base}/issues/comments/${COMMENT_ID}`) {
-      return json(200, { id: COMMENT_ID, body: options.commentBody, user: { login: options.commentAuthor ?? "owner" } });
+      return json(200, {
+        id: COMMENT_ID,
+        body: options.commentBody,
+        user: { login: options.commentAuthor ?? "owner" },
+        // JSON.stringify drops undefined, which models a response without the field.
+        performed_via_github_app: "commentApp" in options ? options.commentApp : null
+      });
     }
     if (url === `${base}/issues/${ISSUE_NUMBER}`) {
       return json(200, {
@@ -211,6 +220,69 @@ test("a comment whose author or body differs on GitHub never reaches the SDK", a
     assert.equal(model.calls.length, 0);
     assert.deepEqual(github.posted, []);
   }
+});
+
+test("a comment posted through a GitHub App, or not confirmed otherwise, never reaches the SDK", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  for (const commentApp of [{ id: 1, slug: "some-assistant" }, undefined]) {
+    const github = fakeGitHub({ commentBody, pullRequest: false, commentApp });
+    const model = fakeQuery();
+    await assert.rejects(
+      runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, model.queryAgent),
+      /not confirmed as posted without a GitHub App/
+    );
+    assert.equal(model.calls.length, 0);
+    assert.deepEqual(github.posted, []);
+  }
+});
+
+test("a missing credential is reported by name and before any request", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const eventPath = await writeEvent(workspace, "@claude --role reviewer review");
+  const model = fakeQuery();
+  await assert.rejects(
+    runHarness(
+      runnerEnv(workspace, eventPath, "reviewer", { CLAUDE_CODE_OAUTH_TOKEN: "" }),
+      (async () => { throw new Error("no request expected"); }) as typeof fetch,
+      model.queryAgent
+    ),
+    { message: "Required runner environment is missing: CLAUDE_CODE_OAUTH_TOKEN" }
+  );
+  assert.equal(model.calls.length, 0);
+});
+
+test("a rejected credential fails the run, posts nothing, and leaks nothing to the log or summary", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer private-instruction";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const summary = join(workspace, "summary.md");
+  const logged: string[] = [];
+  for (const method of ["log", "info", "warn", "error"] as const) {
+    t.mock.method(console, method, (...args: unknown[]) => { logged.push(format(...args)); });
+  }
+  const github = fakeGitHub({ commentBody, pullRequest: false });
+  // The SDK reports an API failure as a "success" result whose text is the raw error.
+  const queryAgent = (() => (async function* () {
+    yield { type: "assistant", error: "authentication_failed" };
+    yield { type: "result", subtype: "success", is_error: true, api_error_status: 401, result: "raw-api-detail" };
+  })()) as unknown as typeof query;
+
+  const failure = await runHarness(
+    runnerEnv(workspace, eventPath, "reviewer", { GITHUB_STEP_SUMMARY: summary }),
+    github.fetcher,
+    queryAgent
+  ).then(() => null, (error: unknown) => error);
+  reportFailure("Agent run failed", failure);
+
+  const reason = "Claude SDK returned an execution error: Claude rejected the credential; " +
+    "check the CLAUDE_CODE_OAUTH_TOKEN secret (authentication_failed), HTTP 401";
+  assert.equal(logged.at(-1), `::error title=Agent run failed::${reason}`);
+  const summaryText = await readFile(summary, "utf8");
+  assert.ok(summaryText.includes(`- Status: failed\n- Failure reason: ${reason}\n`));
+  assert.deepEqual(github.posted, []);
+  assert.doesNotMatch(logged.join("\n") + summaryText, /raw-api-detail|private-instruction|test-secret/);
 });
 
 test("agent.config.ts MCP allowlist equals the tools defined by the github MCP server", async () => {

@@ -1,6 +1,7 @@
 import { appendFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { loadConfig, repositoryRoot, validateConfig } from "./config.js";
+import { HarnessError, reportFailure } from "./failure.js";
 import { parseCommand, repositoryIdentity } from "./protocol.js";
 import type { HarnessConfig, IssueCommentEvent } from "./types.js";
 
@@ -15,7 +16,7 @@ export async function dispatch(
   const repository = env.GITHUB_REPOSITORY;
   const owner = env.GITHUB_REPOSITORY_OWNER;
   if (!eventPath || !outputPath || !repository || !owner) {
-    throw new Error("Required GitHub Actions environment is missing");
+    throw new HarnessError("Required GitHub Actions environment is missing");
   }
 
   if (env.GITHUB_EVENT_NAME !== "issue_comment") return null;
@@ -24,7 +25,7 @@ export async function dispatch(
   try {
     event = JSON.parse(await readEvent(eventPath)) as IssueCommentEvent;
   } catch {
-    throw new Error("GitHub event payload is invalid");
+    throw new HarnessError("GitHub event payload is invalid");
   }
 
   if (!isAuthorizedIssueComment(event, repository, owner)) return null;
@@ -48,6 +49,8 @@ export function isAuthorizedIssueComment(
 ): boolean {
   return event.action === "created" &&
     event.comment?.user?.login === owner &&
+    // Set when a GitHub App (for example an AI assistant) posted on the owner's behalf.
+    event.comment.performed_via_github_app == null &&
     Number.isSafeInteger(event.comment?.id) && event.comment.id > 0 &&
     Number.isSafeInteger(event.issue?.number) && event.issue.number > 0 &&
     event.repository?.owner?.login === owner &&
@@ -62,13 +65,13 @@ export function resolveSelections(
 ): { stack: HarnessConfig["skills"][string]; mcps: HarnessConfig["mcps"][string][] } {
   validateConfig(config);
   const selectedStack = Object.hasOwn(config.skills, stack) ? config.skills[stack] : undefined;
-  if (!selectedStack) throw new Error("Requested stack is not configured");
+  if (!selectedStack) throw new HarnessError("Requested stack is not configured");
   if (!mcps.length || new Set(mcps).size !== mcps.length) {
-    throw new Error("At least one unique MCP must be selected");
+    throw new HarnessError("At least one unique MCP must be selected");
   }
   const selectedMcps = mcps.map((mcp) => {
     const selected = config.mcps[mcp];
-    if (!selected || mcp !== "github") throw new Error("Requested MCP is not configured");
+    if (!selected || mcp !== "github") throw new HarnessError("Requested MCP is not configured");
     return selected;
   });
   return { stack: selectedStack, mcps: selectedMcps };
@@ -80,8 +83,8 @@ async function main(): Promise<void> {
 }
 
 if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
-  main().catch(() => {
-    console.error("Dispatcher failed; sensitive event data is omitted.");
+  main().catch((error: unknown) => {
+    reportFailure("Dispatcher failed", error);
     process.exitCode = 1;
   });
 }

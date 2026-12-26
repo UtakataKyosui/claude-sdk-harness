@@ -28,12 +28,19 @@ def jstr (j : Json) (p : List String) : Option Str :=
 def jint (j : Json) (p : List String) : Option Int :=
   (jpath j p).bind fun | .num n => if n.exponent = 0 then some n.mantissa else none | _ => none
 
+/-- `value != null` in TypeScript: `false` for a missing field and for `null`, otherwise `true`. -/
+def jnonNull (j : Json) (p : List String) : Bool :=
+  match jpath j p with
+  | none | some .null => false
+  | some _ => true
+
 /-- Read the webhook-shaped event; fields of the wrong type behave like `undefined`. -/
 def eventOfJson (j : Json) : Event :=
   { action := (jstr j ["action"]).getD []
     commentId := jint j ["comment", "id"]
     issueNumber := jint j ["issue", "number"]
     commentLogin := jstr j ["comment", "user", "login"]
+    commentViaApp := jnonNull j ["comment", "performed_via_github_app"]
     commentBody := jstr j ["comment", "body"]
     repoFullName := jstr j ["repository", "full_name"]
     repoOwnerLogin := jstr j ["repository", "owner", "login"] }

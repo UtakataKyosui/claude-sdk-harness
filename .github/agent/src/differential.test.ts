@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import test from "node:test";
 import { repositoryRoot } from "./config.js";
 import { DEFAULT_CONFIG } from "./default-config.js";
@@ -27,9 +28,13 @@ interface Table {
   }[];
 }
 
-const table = JSON.parse(readFileSync(tablePath, "utf8")) as Table;
+// A `.github`-only distribution ships neither the root config nor proofs/. In the full repository
+// a missing table is an error, not a skip.
+const standalone = !existsSync(tablePath) && !existsSync(resolve(repositoryRoot(), "agent.config.ts"));
+const options = { skip: standalone && "proofs/ is not part of a .github-only distribution" };
+const table = (standalone ? {} : JSON.parse(readFileSync(tablePath, "utf8"))) as Table;
 
-test("differential table is non-trivial", () => {
+test("differential table is non-trivial", options, () => {
   assert.ok(table.parse.length >= 50);
   assert.ok(table.gate.length >= 30);
   assert.ok(table.dispatch.length >= 30);
@@ -37,26 +42,26 @@ test("differential table is non-trivial", () => {
   assert.ok(table.gate.some((c) => c.expected) && table.gate.some((c) => !c.expected));
 });
 
-test("table role and configuration keys match the implementation", () => {
+test("table role and configuration keys match the implementation", options, () => {
   assert.deepEqual(table.supportedRoles, [...supportedRoles]);
   assert.deepEqual(table.defaultConfig.roles, Object.keys(DEFAULT_CONFIG.roles));
   assert.deepEqual(table.defaultConfig.skills, Object.keys(DEFAULT_CONFIG.skills));
   assert.deepEqual(table.defaultConfig.mcps, Object.keys(DEFAULT_CONFIG.mcps));
 });
 
-test("parseCommand agrees with the table", () => {
+test("parseCommand agrees with the table", options, () => {
   for (const { name, body, expected } of table.parse) {
     assert.deepEqual(parseCommand(body), expected, name);
   }
 });
 
-test("isAuthorizedIssueComment agrees with the table", () => {
+test("isAuthorizedIssueComment agrees with the table", options, () => {
   for (const { name, repository, owner, event, expected } of table.gate) {
     assert.equal(isAuthorizedIssueComment(event as IssueCommentEvent, repository, owner), expected, name);
   }
 });
 
-test("dispatch agrees with the table", async () => {
+test("dispatch agrees with the table", options, async () => {
   for (const { name, env, event, eventRaw, expected } of table.dispatch) {
     const outputs: string[] = [];
     const run = dispatch({

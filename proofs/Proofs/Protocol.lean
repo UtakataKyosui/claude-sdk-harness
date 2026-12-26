@@ -192,12 +192,15 @@ def parseCommand (body : Str) : Option Command := (parseCommandFull body).map Pr
 /-! ## Authorization gate (`isAuthorizedIssueComment`, `repositoryIdentity`, `dispatch`) -/
 
 /-- The fields of `IssueCommentEvent` (types.ts) that the dispatcher reads.
-`none` models a missing/`undefined` field. -/
+`none` models a missing/`undefined` field. `commentViaApp` is the result of
+`comment.performed_via_github_app != null`: `false` for `null` and for a missing field, `true`
+for every other value. -/
 structure Event where
   action : Str
   commentId : Option Int
   issueNumber : Option Int
   commentLogin : Option Str
+  commentViaApp : Bool
   commentBody : Option Str
   repoFullName : Option Str
   repoOwnerLogin : Option Str
@@ -222,6 +225,7 @@ def repositoryIdentity (repository owner : Str) : Bool :=
 def isAuthorizedIssueComment (e : Event) (repository owner : Str) : Bool :=
   e.action == lit "created" &&
   e.commentLogin == some owner &&
+  !e.commentViaApp &&
   isSafePositive e.commentId &&
   isSafePositive e.issueNumber &&
   e.repoOwnerLogin == some owner &&

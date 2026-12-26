@@ -1039,6 +1039,208 @@
    "expected": false
   },
   {
+   "name": "null GitHub App field is authorized",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review",
+     "performed_via_github_app": null
+    }
+   },
+   "expected": true
+  },
+  {
+   "name": "comment posted through a GitHub App",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review",
+     "performed_via_github_app": {
+      "id": 1,
+      "slug": "some-assistant"
+     }
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "empty GitHub App object",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review",
+     "performed_via_github_app": {}
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "false GitHub App field",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review",
+     "performed_via_github_app": false
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "zero GitHub App field",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review",
+     "performed_via_github_app": 0
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "empty string GitHub App field",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review",
+     "performed_via_github_app": ""
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "other commenter through a GitHub App",
+   "repository": "owner/project",
+   "owner": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "someone"
+     },
+     "body": "@claude --role reviewer Review",
+     "performed_via_github_app": {
+      "id": 1,
+      "slug": "some-assistant"
+     }
+    }
+   },
+   "expected": false
+  },
+  {
    "name": "repository owner mismatch",
    "repository": "owner/project",
    "owner": "owner",
@@ -2738,6 +2940,77 @@
       "login": "someone"
      },
      "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "null GitHub App field is emitted",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "emitted",
+    "output": "role=reviewer\n"
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review",
+     "performed_via_github_app": null
+    }
+   }
+  },
+  {
+   "name": "comment posted through a GitHub App is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review",
+     "performed_via_github_app": {
+      "id": 1,
+      "slug": "some-assistant"
+     }
     }
    }
   },

@@ -162,6 +162,15 @@ test("only created issue comments by the repository owner reach the output", asy
   assert.deepEqual(await runDispatch(ownerEvent), { selected: "reviewer", outputs: ["role=reviewer\n"] });
 });
 
+test("a comment that a GitHub App posted as the owner does not reach the output", async () => {
+  const commentVia = (app: unknown) =>
+    ({ ...ownerEvent, comment: { ...ownerEvent.comment, performed_via_github_app: app } });
+  for (const app of [{ id: 1, slug: "some-assistant" }, {}, true]) {
+    assert.deepEqual(await runDispatch(commentVia(app)), { selected: null, outputs: [] });
+  }
+  assert.equal((await runDispatch(commentVia(null))).selected, "reviewer");
+});
+
 test("an organization repository is not triggered by an ordinary user comment", async () => {
   const organizationEvent = {
     ...ownerEvent,

@@ -15,11 +15,11 @@ role 名・workflow・model・tools はルートの `agent.config.ts` と `.gith
 | `architect` | アーキテクチャを評価 | `read_file`, `search_code`, `create_issue` | `contents`, `issues`, `pull-requests`: write |
 | `maintainer` | 依頼に沿った保守 | `read_file`, `search_code`, `create_issue`, `create_pull_request` | `contents`, `issues`, `pull-requests`: write |
 
-すべての role は 既定で `claude-sonnet-4-6` と `effort: "medium"` を指定します。Role は SDK 組み込みではなく、config の role key です。全 role に shell、ローカル file access、file write、branch push、commit tool はありません。PR 作成 tool は既存 branch を使うため、`implementation` が新しい実装 branch を作ってコード変更を提出する機能はありません。`reviewer` は inline review comment を付けず、実行結果を triggering issue/PR の通常の conversation comment に投稿します。
+すべての role は 既定で `claude-sonnet-5-6` と `effort: "medium"` を指定します。Role は SDK 組み込みではなく、config の role key です。全 role に shell、ローカル file access、file write、branch push、commit tool はありません。PR 作成 tool は既存 branch を使うため、`implementation` が新しい実装 branch を作ってコード変更を提出する機能はありません。`reviewer` は inline review comment を付けず、実行結果を triggering issue/PR の通常の conversation comment に投稿します。
 
 ## 起動と信頼境界
 
-Dispatcher と role workflows は、`issue_comment` の `created` event でコメント作成者の login が `GITHUB_REPOSITORY_OWNER` と完全一致することを要求します。通常のユーザーは organization login と一致しないため、現状の条件では organization-owned repository を通常のユーザーコメントから起動できません。手動 `workflow_dispatch` もありません。issue title/body、comment、repository content は非信頼データとして扱い、role/tool selection を上書きできません。
+Dispatcher と role workflows は、`issue_comment` の `created` event でコメント作成者の login が `GITHUB_REPOSITORY_OWNER` と完全一致し、GitHub App 経由の投稿でないことを要求します。通常のユーザーは organization login と一致しないため、現状の条件では organization-owned repository を通常のユーザーコメントから起動できません。手動 `workflow_dispatch` もありません。issue title/body、comment、repository content は非信頼データとして扱い、role/tool selection を上書きできません。
 
 ## スキルと MCP
 
