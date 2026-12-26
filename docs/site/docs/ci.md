@@ -41,29 +41,57 @@ public repository の PR は、fork から任意のコードを持ち込めま�
 
 ## Dependabot と自動マージ
 
-`.github/dependabot.yml` により、Dependabot が週に1回、公開から7日以上たった版への更新を PR にします。
+`.github/dependabot.yml` により、Dependabot が週に1回、依存の更新を PR にします。脆弱性の修正は例外で、見つかりしだい PR にします。
 
-| 対象 | PR の単位 | マージ |
+### 通常の更新
+
+自動でマージするのは、次の条件をすべて満たす更新だけです。
+
+1. **時間がたっている。** 公開から patch は7日、minor は14日、major は30日、GitHub Actions は14日が過ぎるまで、PR を作りません。壊れた版や悪意のある版が見つかり、取り下げられるのを待つためです。
+2. **互換性を壊さない版と示されている。** minor と patch だけです。`0.x` は patch でも互換性を壊すことがあるため、対象にしません。
+3. **壊れたら CI で分かる。** 版の番号は作者の申告にすぎないので、CI が実際に動かすパッケージだけを名前で指定しています。新しく加えた依存は、指定するまで手動です。
+4. **必須 check がすべて通る。**
+
+| 対象 | マージ | 理由 |
 | --- | --- | --- |
-| npm（`.github/agent`、`docs/site`）の minor と patch | ディレクトリごとに1つ | 必須 check が通れば自動 |
-| npm の major | パッケージごと | owner がレビューして手動 |
-| npm の脆弱性の修正（リポジトリの設定で有効にした場合） | パッケージごと | owner がレビューして手動 |
-| GitHub Actions（ワークフロー、`action.yml`、`actions.lock`） | action ごと | owner がレビューして手動 |
+| `typescript`、`tsx`、`@types/node`、`@octokit/*` の型の minor と patch | 自動 | テストと型チェックで使う。Action の利用時には入らない |
+| `blume` の minor と patch | 自動 | CI がサイトを build して検査する |
+| `@anthropic-ai/claude-agent-sdk`、`@mastra/core`、`zod` | 手動 | Claude の認証情報を扱う実行に入る。テストは SDK の呼び出しを置き換えるので、実際の動作の変化は CI で分からない |
+| `wrangler` | 手動 | CI で動かさない。サイトの公開に使う |
+| 通常の更新の major | 手動 | 互換性を壊す変更を含む |
+| GitHub Actions（ワークフロー、`action.yml`、`actions.lock`） | 手動 | 下の説明を参照 |
+
+手動の PR では、本文に載るリリースノートで互換性を壊す変更を確かめてください。Claude Agent SDK と Mastra の更新は、マージした後に comment で role を1回動かし、問題がないことを確かめてからリリースします。
+
+### 脆弱性の修正
+
+脆弱なまま待つほうが危険なので、npm の修正は、待機期間も上の条件もなしで、必須 check が通りしだい自動でマージします。Claude Agent SDK などの実行時の依存、間接的な依存、major も含みます。そのため、CI で分からない動作の変化が `main` に入ることがあります。
+
+次の場合は、すぐに手で対応してください。
+
+- **必須 check が失敗した。** 修正はディレクトリごとに1つの PR にまとまるため、1つの失敗がほかの修正も止めます。
+- **GitHub Actions の修正。** 待機期間なしで PR になりますが、`GITHUB_TOKEN` ではワークフローと `actions.lock` の変更をマージできません。
+- **Action の実行時の依存の修正。** `main` に入っただけでは、`v1` を使う側に届きません。[リリース](distribution.md)が必要です。
+
+### 注意
+
+待機期間は、`package.json` に書いた依存に対するものです。それらが間接的に使うパッケージには、公開から間もない版が入ることがあります。自動マージを止めたい PR では、マージされる前に「Disable auto-merge」を押すか、PR を閉じてください。
 
 Dependabot は、`action.yml` の中の action も含めて `actions.lock` を更新します。GitHub Actions を自動マージしないのは、`.github/` の変更は check の成否とは別にレビューする方針だからです。また、`GITHUB_TOKEN` にはワークフローのファイルを変える権限がありません。Nix（`flake.lock`）、Lean、CI で直接指定している Node.js、pnpm、Nix、AEL の版は、Dependabot の対象にしていません。
 
 ### 必要な設定
 
-自動マージには、リポジトリの Settings で次の2つが必要です。
+リポジトリの Settings で次の3つが必要です。
 
 1. General の「Allow auto-merge」を有効にする。
 2. Rules の Rulesets で `main` を対象にした branch ruleset を作り、「Require status checks to pass」に、このページの最初の表にある5つの check を追加する。
+3. Advanced Security の「Dependabot alerts」と「Dependabot security updates」を有効にする。ないと、脆弱性の修正の PR が作られません。
 
-どちらかがないと `Enable auto-merge` の job が失敗し、PR はマージされずに残ります。必須にしていない check は、失敗していてもマージを止めません。
+1 か 2 がないと `Enable auto-merge` の job が失敗し、PR はマージされずに残ります。必須にしていない check は、失敗していてもマージを止めません。
 
 ### 仕組み
 
-`dependabot-auto-merge.yml` は、作者が `dependabot[bot]` で、ブランチ名が npm の `auto-merge` グループを示す PR だけを対象にします。書き込み権限を持つため、checkout も action の利用もせず、PR のコードを実行しません。
+`dependabot-auto-merge.yml` は、作者が `dependabot[bot]` で、ブランチ名が npm の `auto-merge` グループか脆弱性の修正のグループを示す PR だけを対象にします。書き込み権限を持つため、checkout も action の利用もせず、PR のコードを実行しません。
 
 `gh pr merge --auto` は使いません。必須 check がないときは、CI の完了を待たずにその場でマージするためです。代わりに `enablePullRequestAutoMerge` を直接呼びます。これは予約だけを行い、待つ条件がなければ失敗します。
 

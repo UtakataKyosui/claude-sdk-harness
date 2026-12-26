@@ -92,7 +92,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `own_workflow_permissions` | `claude-dispatcher.yml` の job は `contents: read`、`issues: write`、`pull-requests: write` だけを持ち、Action だけを動かす | `workflows.test.ts` |
 | `trigger_marks_never_decide_the_run` | 起動した comment へのリアクションは owner の条件を通った後だけに付け、付けられなくても run の結果とエラーを変えない | `reactions.test.ts` |
 | `ci_is_unprivileged` | agent の workflow と `dependabot-auto-merge.yml` を除く workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
-| `auto_merge_is_limited` | 自動マージは Dependabot の npm の minor と patch の更新だけを対象にし、PR のコードを実行せず、必須 check を待つ予約だけを行う | `workflows.test.ts` |
+| `auto_merge_is_limited` | 自動マージは Dependabot の npm の更新のうち、脆弱性の修正（待機なし）と、名前で指定したパッケージの minor と patch（待機あり）だけを対象にし、PR のコードを実行せず、必須 check を待つ予約だけを行う | `workflows.test.ts` |
 | `issue_label_confirmed` | issue の create request に label を含め、応答で確認する | `github-tools.test.ts` |
 | `pr_label_failure_reported` | PR の label 付与に失敗したら close を試み、失敗を必ず返す（atomic ではない） | `github-tools.test.ts` |
 | `run_metadata_excludes_sensitive_text` | メタデータに prompt と model 出力を含めず、既知の秘密を伏せる | `mastra-runner.test.ts` |

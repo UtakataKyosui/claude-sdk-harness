@@ -190,7 +190,7 @@ ael.Component("runner") {
 
 ael.Component("workflows") {
     title = "Action and workflows"
-    statement = "action.yml: the steps every caller runs. claude-dispatcher.yml: this repository's own call of the action, with the trigger and the permissions a caller sets. ci.yml: the checks that run on pull requests and on pushes to main, without the agent. dependabot-auto-merge.yml: enables auto-merge for the npm updates that dependabot.yml groups for it. YAML is not a language AEL parses, so these files are bound as whole-file anchors and constrained only by tests."
+    statement = "action.yml: the steps every caller runs. claude-dispatcher.yml: this repository's own call of the action, with the trigger and the permissions a caller sets. ci.yml: the checks that run on pull requests and on pushes to main, without the agent. dependabot-auto-merge.yml: enables auto-merge for the npm updates and security fixes that dependabot.yml groups for it. YAML is not a language AEL parses, so these files are bound as whole-file anchors and constrained only by tests."
     preserves = [
         ref.invariant("owner_gate")
         ref.invariant("dispatch_output_is_role_only")
@@ -352,7 +352,7 @@ ael.Invariant("ci_is_unprivileged") {
 ael.Invariant("auto_merge_is_limited") {
     category = "security"
     title = "Auto-merge is limited"
-    statement = "dependabot-auto-merge.yml acts only on pull requests that Dependabot opened for its group of minor and patch npm version updates. It has contents: write and pull-requests: write, runs no action and no code from the pull request, and only asks GitHub to merge once the required checks pass; it never merges directly. Updates of actions and major updates are left to the owner."
+    statement = "dependabot-auto-merge.yml acts only on pull requests that Dependabot opened for its npm groups: every security fix, without a cooldown, and the minor and patch version updates of packages listed by name, after a cooldown. The listed packages are all at 1.0.0 or later and none is a runtime dependency of the action. It has contents: write and pull-requests: write, runs no action and no code from the pull request, and only asks GitHub to merge once the required checks pass; it never merges directly. All other updates are left to the owner."
     scope = [ref.component("workflows")]
 }
 
@@ -692,7 +692,7 @@ impl.Bind(ref.invariant("ci_is_unprivileged")) {
 
 impl.Bind(ref.invariant("auto_merge_is_limited")) {
     verified_by = [
-        impl.symbol("auto_merge_takes_only_dependabot_s_minor_and_patch_npm_updates_and_runs_no_pull_request_code")
+        impl.symbol("auto_merge_takes_only_npm_security_fixes_and_listed_minor_and_patch_updates_and_runs_no_pull_request_code")
     ]
 }
 

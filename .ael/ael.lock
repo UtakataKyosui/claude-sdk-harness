@@ -22,9 +22,9 @@
     },
     "invariant.auto_merge_is_limited": {
       "verifier_symbols": {
-        ".github::agent::src::workflows.test::auto_merge_takes_only_dependabot_s_minor_and_patch_npm_updates_and_runs_no_pull_request_code": {
+        ".github::agent::src::workflows.test::auto_merge_takes_only_npm_security_fixes_and_listed_minor_and_patch_updates_and_runs_no_pull_request_code": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "716f92b397b8362c543845e4bc7f00257a49ba5cc3e0a153bc540e2beccfbe13"
+          "body_hash": "c61358dadeb2b641e08523e2bfa77462e614166dd0bfd6cfc2968cab6913f56f"
         }
       }
     },

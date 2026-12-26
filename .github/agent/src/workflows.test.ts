@@ -237,7 +237,7 @@ test("CI stays read-only, secret-free and apart from the privileged workflows", 
   }
 });
 
-test("auto-merge takes only Dependabot's minor and patch npm updates and runs no pull request code", async () => {
+test("auto-merge takes only npm security fixes and listed minor and patch updates, and runs no pull request code", async () => {
   const text = await workflow(autoMergeFile);
   assert.deepEqual(triggers(text), ["pull_request"]);
   assert.match(text, /^permissions: \{\}$/m);
@@ -248,7 +248,7 @@ test("auto-merge takes only Dependabot's minor and patch npm updates and runs no
   assert.equal(/^    if: >-\n((?: {6}.*\n)+)/m.exec(job)?.[1].replace(/\s+/g, " ").trim(), [
     "github.event.pull_request.user.login == 'dependabot[bot]'",
     "startsWith(github.head_ref, 'dependabot/npm_and_yarn/')",
-    "contains(github.head_ref, '/auto-merge-')"
+    "(contains(github.head_ref, '/auto-merge-') || contains(github.head_ref, '/group-security-'))"
   ].join(" && "));
   assert.doesNotMatch(text, /\buses\b|\bsecrets\b|continue-on-error/);
   const scripts = runScripts(text);
@@ -259,17 +259,35 @@ test("auto-merge takes only Dependabot's minor and patch npm updates and runs no
 
   const config = await readFile(resolve(root, ".github/dependabot.yml"), "utf8");
   const updates = config.split(/^(?=  - package-ecosystem: )/m).slice(1);
+  // The security group has no update-types, so it also takes major versions. Dependabot applies no cooldown to it.
+  const security = "      auto-merge-security:\n        applies-to: security-updates\n        patterns: [\"*\"]\n";
+  const listed = (patterns: string) =>
+    `      auto-merge:\n        applies-to: version-updates\n        patterns: [${patterns}]\n        update-types: [minor, patch]\n`;
   assert.deepEqual(updates.map((update) => [
     /ecosystem: (\S+)/.exec(update)?.[1],
     /directory: (\S+)/.exec(update)?.[1],
-    [...update.matchAll(/^ {6}([\w-]+):$/gm)].map((match) => match[1]),
-    /update-types: (.+)$/m.exec(update)?.[1]
+    /^    groups:\n((?: {6}.*\n)+)/m.exec(update)?.[1]
   ]), [
-    ["github-actions", "/", [], undefined],
-    ["npm", "/.github/agent", ["auto-merge"], "[minor, patch]"],
-    ["npm", "/docs/site", ["auto-merge"], "[minor, patch]"]
+    ["github-actions", "/", undefined],
+    ["npm", "/.github/agent", security + listed(
+      '"@octokit/openapi-types", "@octokit/openapi-webhooks-types", "@types/node", tsx, typescript'
+    )],
+    ["npm", "/docs/site", security + listed("blume")]
   ]);
-  for (const update of updates) assert.match(update, /^    cooldown:\n      default-days: 7$/m);
+  for (const update of updates) {
+    assert.match(update, /^    cooldown:\n      default-days: 14$/m);
+    const directory = /directory: \/(\S*)/.exec(update)?.[1] ?? "";
+    const packages = /version-updates\n        patterns: \[(.+)\]$/m.exec(update)?.[1].replaceAll('"', "").split(", ") ?? [];
+    if (packages.length === 0) continue;
+    assert.match(update, /^      semver-major-days: 30\n      semver-minor-days: 14\n      semver-patch-days: 7$/m);
+    const manifest = JSON.parse(await readFile(resolve(root, directory, "package.json"), "utf8"));
+    for (const name of packages) {
+      // Below 1.0.0 a minor or patch version may break its users.
+      assert.match({ ...manifest.dependencies, ...manifest.devDependencies }[name] ?? "", /^[1-9]\d*\./, name);
+      // The packages that the action runs with the Claude token get only security fixes without a review.
+      if (directory === ".github/agent") assert.equal(manifest.dependencies[name], undefined, name);
+    }
+  }
 });
 
 test("the action uploads run metadata from the directory the runner writes to", async () => {
