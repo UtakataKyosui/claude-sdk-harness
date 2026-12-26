@@ -53,8 +53,20 @@ corepack pnpm exec wrangler dev
 
 ## preview と fork
 
-preview は、アドレスを知っていればだれでも開けます。検索エンジンには載らないように、Cloudflare が `noindex` を付けます。リポジトリもサイトも公開しているので、この設定のままにしています。止める場合は、Settings > Build > Branch control で preview の build を無効にします。
+preview は、アドレスを知っていればだれでも開けます。検索エンジンには載らないように、Cloudflare が `noindex` を付けます。リポジトリもサイトも公開しているので、この設定のままにしています。
 
 branch の build は、その branch のコードを、Worker を更新できる Cloudflare の token がある環境で実行します。このリポジトリに push できる人は、`main` に入る前のコードからでも、この token を使えるおそれがあります。push できる人を増やすときは、preview を続けるかを見直してください。
+
+### preview を止める
+
+[implementation の書き込み](implementation-design.md)をこのリポジトリで有効にする前に、preview の build を止めます。Claude が書いたコードが、人が差分を見る前に、この token がある環境で動くのを防ぐためです。
+
+1. [Cloudflare の dashboard](https://dash.cloudflare.com/?to=/:account/workers-and-pages) で Workers & Pages を開き、`claude-sdk-harness` を選びます。
+2. Settings > Build > Branch control を開きます。
+3. 「Enable Preview Builds」のチェックを外し、保存します。
+
+止まるのは `main` 以外のすべてのブランチです。[Workers Builds のドキュメント](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/)にあるのは全体の有効と無効だけで、`claude/*` のような指定はできません。`main` からの公開は続きます。PR の docs は CI の `Documentation build` が検査します。
+
+### fork からの PR
 
 fork からの PR は、fork 側のリポジトリへの push なので、Workers Builds の対象にならない見込みです。Cloudflare Pages のドキュメントには fork の PR では preview を作らないと書かれていますが、Workers Builds のドキュメントには fork についての記載がありません。このリポジトリでもまだ確かめていません。fork の PR では、CI の `Documentation build` が build を確認します。

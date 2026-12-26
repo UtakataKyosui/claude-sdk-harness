@@ -80,7 +80,7 @@ agent にはテストを実行させません。変更後のコードは信頼�
 - `GITHUB_TOKEN` による push では、`push` の workflow は起動しません。ruleset で必須にした workflow も、この token による event では動きません。
 - 承認なしで CI を動かすには、GitHub App の token か personal access token が要ります。管理する secret が増え、差分を見る前にコードが動くので、勧めません。
 
-**GitHub Actions 以外の連携は、この承認の対象ではありません。** このリポジトリでは Cloudflare Workers Builds が、ブランチへの push を受けて、Cloudflare の token がある環境で `docs/site` を build します（[preview と fork](publishing.md#preview-と-fork)）。agent が `docs/site` の設定を変えると、人が差分を見る前にそのコードが動くおそれがあります。同じような連携がある場合は、導入の前に、`claude/` で始まるブランチの build を止めてください。
+**GitHub Actions 以外の連携は、この承認の対象ではありません。** このリポジトリでは Cloudflare Workers Builds が、ブランチへの push を受けて、Cloudflare の token がある環境で `docs/site` を build します（[preview と fork](publishing.md#preview-と-fork)）。agent が `docs/site` の設定を変えると、人が差分を見る前にそのコードが動くおそれがあります。同じような連携がある場合は、導入の前に、`claude/` で始まるブランチの build を止めてください。Workers Builds ではブランチを選んで止められないので、[preview をすべて止めます](publishing.md#preview-を止める)。
 
 将来テストを実行させる場合は、secret と書き込み権限のない3つ目の job に分け、その出力も信頼しないデータとして扱います。
 
@@ -189,4 +189,4 @@ jobs:
 | 提供の形 | reusable workflow |
 | PR の CI | 差分を見てから手で承認する |
 | 書き込めるファイル | 広く認めて危険なものを除く。`protected_paths` でさらに狭められる |
-| このリポジトリの Cloudflare preview | `claude/` ブランチでは止める（未設定。止めるまで、このリポジトリでは有効にしない） |
+| このリポジトリの Cloudflare preview | すべてのブランチで止める（[手順](publishing.md#preview-を止める)）。`claude/` ブランチだけを止める設定は Workers Builds にない。止めるまで、このリポジトリでは有効にしない |
