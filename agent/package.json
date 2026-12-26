@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@octokit/openapi-types": "30.0.0",
-    "@octokit/openapi-webhooks-types": "12.2.0",
+    "@octokit/openapi-webhooks-types": "12.2.1",
     "@types/node": "26.6.12",
     "tsx": "4.23.16",
     "typescript": "5.9.3"
