@@ -113,7 +113,7 @@ jobs:
 
 ## リリースの作り方（ハーネスの管理者向け）
 
-1. 最初のリリースの前に、リポジトリの Settings > General の Releases で「Enable release immutability」を有効にします。有効にする前のリリースには効きません。あわせて Settings > Rules > Rulesets で、`v*` タグの更新と削除を自分だけに限ります。
+1. リリースの前に、リポジトリの Settings > General の Releases で「Enable release immutability」を有効にします。有効にする前のリリースには効きません。あわせて Settings > Rules > Rulesets で、`v*` タグの更新と削除を自分だけに限ります。
 2. `main` の検査が成功していることと、このリポジトリの issue に comment して結果が返ることを確かめます。確かめた点は README の「未検証のこと」から消します。
 3. `v1.0.0` のように版ごとのリリースを作ります。
 4. `v1` タグを同じ commit に動かします。`v1` はリリースに結び付けません。結び付けると動かせなくなります。
