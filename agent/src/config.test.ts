@@ -10,7 +10,7 @@ test("the harness root comes from the module location, never from the caller's w
 
 test("empty action inputs leave the bundled configuration unchanged", () => {
   assert.deepEqual(loadConfig({}), DEFAULT_CONFIG);
-  assert.deepEqual(loadConfig({ HARNESS_ROLES: "", HARNESS_MODEL: " ", HARNESS_EFFORT: "" }), DEFAULT_CONFIG);
+  assert.deepEqual(loadConfig({ HARNESS_ROLES: "", HARNESS_MODEL: " ", HARNESS_EFFORT: "", HARNESS_MAX_TURNS: "", HARNESS_MAX_BUDGET_USD: "" }), DEFAULT_CONFIG);
   assert.deepEqual(Object.keys(DEFAULT_CONFIG.roles), [...supportedRoles]);
 });
 
@@ -23,6 +23,18 @@ test("the roles, model and effort inputs narrow and override the bundled roles o
   assert.deepEqual(config.skills, DEFAULT_CONFIG.skills);
   assert.deepEqual(config.mcps, DEFAULT_CONFIG.mcps);
   assert.equal(DEFAULT_CONFIG.roles.reviewer.effort, "medium", "the bundled configuration is not modified");
+});
+
+test("the limit inputs override every role, and the cost has no limit by default", () => {
+  const config = loadConfig({ HARNESS_MAX_TURNS: " 100 ", HARNESS_MAX_BUDGET_USD: "0.5" });
+  for (const role of supportedRoles) {
+    assert.deepEqual(config.roles[role], { ...DEFAULT_CONFIG.roles[role], max_turns: 100, max_budget_usd: 0.5 });
+    assert.equal(loadConfig({}).roles[role].max_budget_usd, undefined);
+  }
+  for (const limits of [{ max_turns: 0 }, { max_turns: 101 }, { max_turns: 1.5 }, { max_turns: undefined }, { max_budget_usd: 0 }, { max_budget_usd: NaN }]) {
+    const roles = { reviewer: { ...DEFAULT_CONFIG.roles.reviewer, ...limits } };
+    assert.throws(() => validateConfig({ ...DEFAULT_CONFIG, roles } as never), /Invalid role configuration: reviewer/);
+  }
 });
 
 test("invalid action inputs fail without repeating their value", () => {
@@ -39,6 +51,17 @@ test("invalid action inputs fail without repeating their value", () => {
       assert.doesNotMatch(error.message, /private-value/);
       return true;
     });
+  }
+});
+
+test("invalid limit inputs fail without repeating their value", () => {
+  for (const [name, reason, values] of [
+    ["HARNESS_MAX_TURNS", "The max_turns input must be a whole number from 1 to 100",
+      ["private-value", "0", "-1", "1.5", "1e1", "0x10", "101", "8 9"]],
+    ["HARNESS_MAX_BUDGET_USD", "The max_budget_usd input must be a number above 0 and up to 1000",
+      ["private-value", "0", "0.0", "-1", "1e1", ".5", "$5", "1000.01", "Infinity"]]
+  ] as const) {
+    for (const value of values) assert.throws(() => loadConfig({ [name]: value }), { name: "HarnessError", message: reason });
   }
 });
 

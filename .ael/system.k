@@ -103,7 +103,7 @@ ael.Component("github_tools") {
 
 ael.Component("config") {
     title = "Configuration"
-    statement = "Builds the configuration from the bundled default and the action inputs (roles, model, effort) and validates roles, skill profiles and MCP allowlists against the fixed tool vocabulary."
+    statement = "Builds the configuration from the bundled default and the action inputs (roles, model, effort, turn and cost limits) and validates roles, skill profiles and MCP allowlists against the fixed tool vocabulary."
     uses = [
         ael.Use(ref.component("types")) { purpose = "Uses the role and tool vocabulary, isIdentifier and the HarnessConfig type." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
@@ -165,7 +165,7 @@ ael.Component("dispatcher") {
 
 ael.Component("runner") {
     title = "Runner"
-    statement = "Re-verifies the event, loads the pinned skills, exposes the GitHub tools that the role and the job allow to the Claude Agent SDK through a Mastra workflow, posts the result comment, and writes sanitized run metadata."
+    statement = "Re-verifies the event, loads the pinned skills, exposes the GitHub tools that the role and the job allow to the Claude Agent SDK through a Mastra workflow, posts the result comment, and writes sanitized run metadata. A run stopped by the turn or cost limit posts its text so far as unfinished and still fails."
     uses = [
         ael.Use(ref.component("dispatcher")) { purpose = "Reuses isAuthorizedIssueComment and resolveSelections for its re-check." }
         ael.Use(ref.component("protocol")) { purpose = "Re-parses the command from the fetched comment." }
@@ -715,6 +715,7 @@ impl.Bind(ref.invariant("run_metadata_excludes_sensitive_text")) {
     verified_by = [
         impl.symbol("metadata_artifacts_contain_no_prompts_or_model_output")
         impl.symbol("redacts_exact_runtime_secrets_and_known_token_formats")
+        impl.symbol("a_run_stopped_by_a_limit_posts_its_redacted_text_as_unfinished_and_still_fails")
     ]
 }
 

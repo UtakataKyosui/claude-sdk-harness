@@ -9,14 +9,14 @@ description: Mastra runner が Skill と MCP を実行へ渡す経路、allowlis
 
 `runHarness()` は次の順に Skill と MCP の設定を実行へ渡します。
 
-1. `loadConfig()` が、同梱の既定の設定に Action の入力（`roles`、`model`、`effort`）を反映し、`validateConfig()` で検証します。
+1. `loadConfig()` が、同梱の既定の設定に Action の入力（`roles`、`model`、`effort`、`max_turns`、`max_budget_usd`）を反映し、`validateConfig()` で検証します。
 2. コメントの `--stack` と `--mcp` を `resolveSelections()` で設定済みの値に解決します。未設定の値はここで失敗し、SDK は呼ばれません。
 3. `loadPinnedSkills()` が Skill の Markdown を読み込み、system prompt の末尾に連結します。
 4. `createGitHubTools()` が定義するツールから `selectExposedTools()` が role と MCP の設定に合うものを選び、`probeJobPermissions()` の結果で job の権限に合うものに絞ります。その集合で `createSdkMcpServer()` を作ります。
 5. Mastra workflow の step（`claude-agent-execution`）の中で Claude Agent SDK の `query()` を呼びます。このとき `tools: []`、`settingSources: []`、`strictMcpConfig: true` を指定し、`allowedTools` は公開したツール名に `mcp__github__` を付けたものだけです。
-6. 結果を issue/PR のコメントに投稿し、非機密 metadata を artifact と step summary に記録します。
+6. 結果を issue/PR のコメントに投稿し、非機密 metadata を artifact と step summary に記録します。往復か費用の上限で止まったときは、途中の文章を「未完了」として投稿し、run は失敗にします（[失敗理由の表示](dispatcher.md#失敗理由の表示)）。
 
-`src/mastra-execution.test.ts` は model と network を mock し、設定から `query()` の引数（model、effort、system prompt、MCP server、`allowedTools`）までを検証します。実際の API は呼びません。
+`src/mastra-execution.test.ts` は model と network を mock し、設定から `query()` の引数（model、effort、往復と費用の上限、system prompt、MCP server、`allowedTools`）までを検証します。実際の API は呼びません。
 
 ## MCP allowlist の一致条件
 

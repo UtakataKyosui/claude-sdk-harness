@@ -22,6 +22,12 @@ inputs:
   effort:
     description: Effort for every role (low, medium, high, xhigh or max). Defaults to the bundled effort.
     required: false
+  max_turns:
+    description: Most round trips with the model for every role, from 1 to 100. Defaults to the bundled limit of each role.
+    required: false
+  max_budget_usd:
+    description: Estimated cost in USD at which a run stops, above 0 and up to 1000. No limit by default.
+    required: false
 
 # Actions are pinned by commit here: actions.lock covers only workflows of this repository, not callers.
 # The code runs from the action's own directory. Nothing in the caller's workspace is read.
@@ -43,6 +49,8 @@ runs:
         HARNESS_ROLES: ${{ inputs.roles }}
         HARNESS_MODEL: ${{ inputs.model }}
         HARNESS_EFFORT: ${{ inputs.effort }}
+        HARNESS_MAX_TURNS: ${{ inputs.max_turns }}
+        HARNESS_MAX_BUDGET_USD: ${{ inputs.max_budget_usd }}
         HARNESS_HAS_OAUTH_TOKEN: ${{ inputs.claude_code_oauth_token != '' }}
         HARNESS_HAS_API_KEY: ${{ inputs.anthropic_api_key != '' }}
       run: node "$GITHUB_ACTION_PATH/agent/dispatch.ts"
@@ -66,6 +74,8 @@ runs:
         HARNESS_ROLES: ${{ inputs.roles }}
         HARNESS_MODEL: ${{ inputs.model }}
         HARNESS_EFFORT: ${{ inputs.effort }}
+        HARNESS_MAX_TURNS: ${{ inputs.max_turns }}
+        HARNESS_MAX_BUDGET_USD: ${{ inputs.max_budget_usd }}
         HARNESS_ARTIFACT_DIRECTORY: ${{ runner.temp }}/claude-sdk-harness
       run: node "$GITHUB_ACTION_PATH/agent/mastra-runner.ts"
 

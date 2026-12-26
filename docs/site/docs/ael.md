@@ -95,7 +95,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 | `auto_merge_is_limited` | 自動マージは Dependabot の npm の更新のうち、脆弱性の修正（待機なし）と、名前で指定したパッケージの minor と patch（待機あり）だけを対象にし、PR のコードを実行せず、必須 check を待つ予約だけを行う | `workflows.test.ts` |
 | `issue_label_confirmed` | issue の create request に label を含め、応答で確認する | `github-tools.test.ts` |
 | `pr_label_failure_reported` | PR の label 付与に失敗したら close を試み、失敗を必ず返す（atomic ではない） | `github-tools.test.ts` |
-| `run_metadata_excludes_sensitive_text` | メタデータに prompt と model 出力を含めず、既知の秘密を伏せる | `mastra-runner.test.ts` |
+| `run_metadata_excludes_sensitive_text` | メタデータに prompt と model 出力を含めず、既知の秘密を伏せる | `mastra-runner.test.ts`、`mastra-execution.test.ts` |
 | `published_failure_reasons_are_safe` | 公開ログと step summary の失敗理由は `HarnessError` の文面だけから作り、SDK や想定外のエラー文を出さない | `mastra-runner.test.ts`、`mastra-execution.test.ts` |
 
 ### 設計判断

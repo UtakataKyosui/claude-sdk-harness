@@ -45,8 +45,8 @@ label/artifact failure semantics below, are documented in
 3. `finish.ts` marks the comment as completed or failed from the outcome of step 2.
 
 `src/default-config.ts` holds the roles, tools, skills and default model. `src/config.ts`
-applies the action inputs, which arrive as `HARNESS_ROLES`, `HARNESS_MODEL` and
-`HARNESS_EFFORT`. Paths are derived from the source module location, never from
+applies the action inputs, which arrive as `HARNESS_ROLES`, `HARNESS_MODEL`,
+`HARNESS_EFFORT`, `HARNESS_MAX_TURNS` and `HARNESS_MAX_BUDGET_USD`. Paths are derived from the source module location, never from
 `GITHUB_WORKSPACE`: the workspace belongs to the calling repository. Before Claude is called,
 `src/permissions.ts` tries the permissions that the role's tools need and drops the
 tools that the job does not allow. Run metadata goes
@@ -70,7 +70,7 @@ including that the tools exposed at runtime equal the configured
 allowlists for every role. Mods are not implemented; their contract is
 unagreed (see [`docs/site/docs/runtime.md`](../docs/site/docs/runtime.md)).
 
-Each role sets `effort` and its own tool allowlist. The bundled roles use
+Each role sets `effort`, `max_turns` and its own tool allowlist. The bundled roles use
 Claude Sonnet 5.6 with `medium` effort. A selected MCP server
 exposes only registered tools allowed both by the role and by that server's
 `allowed_tools`. The server's `deny_tools` takes precedence. `github` is the
@@ -123,6 +123,12 @@ A failed run prints its reason as one error annotation, and in the step summary
 once the agent has started. Only `HarnessError` messages from `src/failure.ts` are
 published; an error from a dependency is replaced because its text may contain
 sensitive data.
+
+When the turn or cost limit stops a run, the text that the model wrote so far is
+posted as unfinished, with the same redaction and length limit as an answer, and the
+run still fails. The text reaches the runner through `AgentRunRecord`, never through an
+error, because Mastra logs the errors of a step. The same record holds the estimated
+cost, the turns and the duration, which are `null` when the SDK returned no result.
 
 Issue/comment text is untrusted prompt data even when authored by the owner.
 The runner rechecks the owner, event action, repository, role, stack, and MCP;

@@ -4,7 +4,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "n
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { format } from "node:util";
-import { collectAgentResult, loadPinnedSkills, redactSensitiveOutput, runMastraWorkflow, writeRunArtifact } from "./mastra-runner.ts";
+import { collectAgentResult, loadPinnedSkills, redactSensitiveOutput, runMastraWorkflow, writeRunArtifact, type AgentRunRecord } from "./mastra-runner.ts";
 import { loadConfig, repositoryRoot } from "./config.ts";
 import { describeFailure, HarnessError, reportFailure } from "./failure.ts";
 import { DEFAULT_CONFIG } from "./default-config.ts";
@@ -59,6 +59,50 @@ test("an API error that the SDK recovered from does not fail the run", async () 
     yield { type: "result", subtype: "success", is_error: false, result: "answer" };
   }
   assert.equal(await collectAgentResult(recovered()), "answer");
+});
+
+const said = (text: string, extra: object = {}) =>
+  ({ type: "assistant", message: { content: [{ type: "thinking", thinking: "hidden" }, { type: "text", text }] }, ...extra });
+
+async function recordOf(messages: unknown[]): Promise<AgentRunRecord> {
+  const record: AgentRunRecord = { costUsd: null, numTurns: null, durationMs: null };
+  await collectAgentResult((async function* () { yield* messages; })(), record).catch(() => undefined);
+  return record;
+}
+
+test("only a turn or cost limit keeps the text written so far", async () => {
+  for (const limit of ["error_max_turns", "error_max_budget_usd"]) {
+    const record = await recordOf([
+      said("first"),
+      said("raw API error", { error: "overloaded" }),
+      said("refused", { uuid: "a" }),
+      said("second", { supersedes: ["a"] }),
+      { type: "assistant", message: { content: [{ type: "tool_use", name: "read_file", input: {} }] } },
+      { type: "result", subtype: limit }
+    ]);
+    assert.deepEqual(record.unfinished, { limit, text: "first\n\nsecond" });
+  }
+  for (const messages of [
+    [said("text"), { type: "result", subtype: "error_during_execution" }],
+    [said("text"), { type: "result", subtype: "success", is_error: true, result: "raw" }],
+    [said("text"), { type: "result", subtype: "success", result: "answer" }],
+    [said("text"), said("raw", { error: "rate_limit" }), { type: "result", subtype: "error_max_turns" }],
+    [said("  "), { type: "result", subtype: "error_max_turns" }],
+    [said("text")]
+  ]) {
+    assert.equal((await recordOf(messages)).unfinished, undefined);
+  }
+});
+
+test("usage comes from the result message and is null when it is missing or not a number", async () => {
+  const usage = async (result?: object) => {
+    const { costUsd, numTurns, durationMs } = await recordOf(result ? [{ type: "result", ...result }] : []);
+    return [costUsd, numTurns, durationMs];
+  };
+  assert.deepEqual(await usage({ subtype: "success", result: "a", total_cost_usd: 0.25, num_turns: 3, duration_ms: 1500 }), [0.25, 3, 1500]);
+  assert.deepEqual(await usage({ subtype: "error_during_execution", total_cost_usd: 0, num_turns: 1, duration_ms: 5 }), [0, 1, 5]);
+  assert.deepEqual(await usage({ subtype: "success", result: "a", total_cost_usd: NaN, num_turns: "3", duration_ms: -1 }), [null, null, null]);
+  assert.deepEqual(await usage(), [null, null, null]);
 });
 
 test("an unexpected step error is replaced before Mastra logs it", async (t) => {
@@ -116,11 +160,16 @@ test("metadata artifacts contain no prompts or model output", async (t) => {
     model: "claude-sonnet-4-5",
     status: "completed",
     outputLength: 25,
-    commentUrl: "https://github.com/owner/repo/issues/8#issuecomment-1"
+    commentUrl: "https://github.com/owner/repo/issues/8#issuecomment-1",
+    costUsd: 0.25,
+    numTurns: 3,
+    durationMs: null
   });
   assert.equal(artifact, join(directory, "run-999999999999999-9.json"));
   const contents = await readFile(artifact, "utf8");
   assert.match(contents, /"status": "completed"/);
+  const { schema_version, costUsd, numTurns, durationMs } = JSON.parse(contents);
+  assert.deepEqual({ schema_version, costUsd, numTurns, durationMs }, { schema_version: 2, costUsd: 0.25, numTurns: 3, durationMs: null });
   assert.doesNotMatch(contents, /GITHUB_TOKEN|instruction|model_output/);
 });
 

@@ -164,6 +164,16 @@ test("every step of the action after the gate depends on the role that the gate 
   assert.doesNotMatch(text, /continue-on-error/);
 });
 
+test("the gate and the agent step receive the same configuration inputs", async () => {
+  const steps = actionSteps(await actionFile());
+  for (const name of ["Check the comment", "Run the agent"]) {
+    const text = steps.find((step) => step.name === name)?.text ?? "";
+    for (const input of ["roles", "model", "effort", "max_turns", "max_budget_usd"]) {
+      assert.ok(text.includes(`        HARNESS_${input.toUpperCase()}: \${{ inputs.${input} }}\n`), `${name}: ${input}`);
+    }
+  }
+});
+
 test("only the agent step of the action receives the Claude credential", async () => {
   for (const { name, text } of actionSteps(await actionFile())) {
     // The gate learns only whether each one is set.

@@ -5,6 +5,8 @@ import { HarnessError } from "./failure.ts";
 import { githubToolNames, isIdentifier, supportedRoles, type AgentRoleConfig, type HarnessConfig } from "./types.ts";
 
 const effortLevels = ["low", "medium", "high", "xhigh", "max"];
+const maxTurnsLimit = 100;
+const maxBudgetUsdLimit = 1000;
 
 /** Root of the harness itself. GITHUB_WORKSPACE belongs to the calling repository and is never read. */
 export function repositoryRoot(moduleUrl = import.meta.url): string {
@@ -19,18 +21,44 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): HarnessConfig 
   if (effort && !effortLevels.includes(effort)) {
     throw new HarnessError(`The effort input must be one of: ${effortLevels.join(", ")}`);
   }
+  const maxTurns = numberInput(env.HARNESS_MAX_TURNS, /^\d+$/, isMaxTurns,
+    `The max_turns input must be a whole number from 1 to ${maxTurnsLimit}`);
+  const maxBudgetUsd = numberInput(env.HARNESS_MAX_BUDGET_USD, /^\d+(?:\.\d+)?$/, isMaxBudgetUsd,
+    `The max_budget_usd input must be a number above 0 and up to ${maxBudgetUsdLimit}`);
 
   const roles: Record<string, AgentRoleConfig> = {};
   for (const role of selectedRoles(env.HARNESS_ROLES)) {
     roles[role] = {
       ...DEFAULT_CONFIG.roles[role],
       ...(model ? { model } : {}),
-      ...(effort ? { effort: effort as AgentRoleConfig["effort"] } : {})
+      ...(effort ? { effort: effort as AgentRoleConfig["effort"] } : {}),
+      ...(maxTurns !== undefined ? { max_turns: maxTurns } : {}),
+      ...(maxBudgetUsd !== undefined ? { max_budget_usd: maxBudgetUsd } : {})
     };
   }
   const config: HarnessConfig = { ...DEFAULT_CONFIG, roles };
   validateConfig(config);
   return config;
+}
+
+function numberInput(
+  input: string | undefined,
+  format: RegExp,
+  isValid: (value: number) => boolean,
+  message: string
+): number | undefined {
+  const text = input?.trim();
+  if (!text) return undefined;
+  if (!format.test(text) || !isValid(Number(text))) throw new HarnessError(message);
+  return Number(text);
+}
+
+function isMaxTurns(value: number): boolean {
+  return Number.isInteger(value) && value >= 1 && value <= maxTurnsLimit;
+}
+
+function isMaxBudgetUsd(value: number): boolean {
+  return Number.isFinite(value) && value > 0 && value <= maxBudgetUsdLimit;
 }
 
 function selectedRoles(input: string | undefined): (typeof supportedRoles)[number][] {
@@ -59,6 +87,8 @@ export function validateConfig(config: HarnessConfig): void {
         typeof value.model !== "string" || !value.model ||
         typeof value.instructions !== "string" || !value.instructions ||
         (value.effort !== undefined && !effortLevels.includes(value.effort)) ||
+        !isMaxTurns(value.max_turns) ||
+        (value.max_budget_usd !== undefined && !isMaxBudgetUsd(value.max_budget_usd)) ||
         !isToolList(value.tools)) {
       throw new HarnessError(`Invalid role configuration: ${role}`);
     }

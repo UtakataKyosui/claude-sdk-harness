@@ -77,10 +77,10 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 | 項目 | 内容 |
 | --- | --- |
 | 生成元 | `mastra-runner.ts` の `writeRunArtifact()`。gate は artifact を作りません |
-| 内容 | `schema_version`、role、repository、issue 番号、comment id、stack、MCP、model、`status`（`completed`/`failed`）、出力の長さ、結果 comment の URL、時刻。instruction、model の出力、token は含みません |
+| 内容 | `schema_version`、role、repository、issue 番号、comment id、stack、MCP、model、`status`（`completed`/`failed`）、出力の長さ、結果 comment の URL、費用の見積もり（`costUsd`、USD）、往復数（`numTurns`）、所要時間（`durationMs`、ミリ秒）、時刻。費用、往復数、所要時間は SDK の結果から取り、結果が返らなかったときは `null` です。instruction、model の出力、token は含みません |
 | 保存場所 | runner 上の `${{ runner.temp }}/claude-sdk-harness/run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>.json`（file 0600、directory 0700）。Actions artifact は `claude-<role>-<試行回数>`（`actions/upload-artifact` v7.0.2）。public repository の artifact は、サインインした人なら取得できます。保持期間は repository の設定に従います |
 | upload 条件 | gate が role を選んだとき、agent の step の成否にかかわらず `always()` で実行します。`if-no-files-found: warn` |
-| 書き込みの時点 | event と設定を検証し、GitHub API で comment と issue を確認した後の `try` の `finally` で書き込みます。agent の実行や結果 comment の投稿が失敗した場合は `status: "failed"` で残ります |
+| 書き込みの時点 | event と設定を検証し、GitHub API で comment と issue を確認した後の `try` の `finally` で書き込みます。agent の実行や結果 comment の投稿が失敗した場合は `status: "failed"` で残ります。上限で止まり、途中の内容を投稿した場合も `failed` で、結果 comment の URL と出力の長さが入ります（`schema_version` 2 から） |
 | 失敗時 | 検証の前に失敗した場合（環境変数の欠落、owner/event の不一致、設定の不備、comment の確認失敗、skill の読み込み失敗、有効な tool がない場合）はファイルが作られず、upload は warning を出し、job は agent の step の失敗で失敗します。`finally` 内の metadata や step summary の書き込みが失敗した場合は、機密を含まないログだけを残し、元のエラーや結果を置き換えません。upload step 自体の失敗は `continue-on-error` を指定していないため job の失敗になります |
 
 ## 起動 comment のリアクション
@@ -101,7 +101,9 @@ Action は、起動した comment に GitHub のリアクションを付けま�
 
 ## 失敗理由の表示
 
-失敗した run は、理由を1行の error annotation としてログと run のページに出します。agent の実行まで進んで失敗した場合は、step summary にも `Failure reason` が残ります。結果 comment は投稿せず、起動した comment に 😕 を付けます。
+失敗した run は、理由を1行の error annotation としてログと run のページに出します。agent の実行まで進んで失敗した場合は、step summary にも `Failure reason` が残ります。起動した comment に 😕 を付け、次の場合を除いて結果 comment は投稿しません。
+
+往復か費用の上限（`error_max_turns`、`error_max_budget_usd`）で止まり、それまでに model が書いた文章があるときは、「未完了」と理由を先頭に書いて投稿します。秘密情報を伏せる処理と長さの上限は、通常の結果と同じです。run は失敗のままです。この投稿に失敗したときは、ログに残し、元の失敗理由を変えません。
 
 公開 repository のログは誰でも読めるため、理由は `src/failure.ts` の `HarnessError` だけから作ります。文面は固定の文章、設定の識別子、環境変数の名前、HTTP status などの番号に限ります。token、comment や issue の本文、model の出力、SDK などの依存ライブラリが返したエラー文は含めません。想定外のエラーは、詳細を省いたことだけを表示します。
 
@@ -113,7 +115,8 @@ Action は、起動した comment に GitHub のリアクションを付けま�
 | `authentication_failed` | token か API キーが無効、または期限切れ |
 | `rate_limit`、`billing_error` | Claude の利用上限、または支払い |
 | `model_not_found` | 指定した model が使えない |
-| `error_max_turns` | 答えが出る前に turn の上限（8回）に達した |
+| `error_max_turns` | 答えが出る前に往復の上限（`max_turns`）に達した |
+| `error_max_budget_usd` | 費用の見積もりが上限（`max_budget_usd`）に達した |
 | `GitHub API request failed (<status>)` | comment や issue の取得、または結果の投稿に失敗 |
 
 SDK は API のエラーを `subtype: "success"` と `is_error: true` の組で返すことがあります。この結果は失敗として扱い、エラー文を結果 comment に投稿しません。

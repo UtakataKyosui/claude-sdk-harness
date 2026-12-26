@@ -3,7 +3,7 @@ title: エージェントの役割
 description: 設定された role、権限、GitHub tools
 ---
 
-role 名・model・tools は `agent/src/default-config.ts` に基づきます。使う role、model、effort は Action の入力で変えられます（[入力](architecture.md#入力)）。Action は Mastra/Claude Agent SDK runner を呼び出しますが、書き込み能力は GitHub API tools に限定されています。
+role 名・model・tools は `agent/src/default-config.ts` に基づきます。使う role、model、effort、往復と費用の上限は Action の入力で変えられます（[入力](architecture.md#入力)）。Action は Mastra/Claude Agent SDK runner を呼び出しますが、書き込み能力は GitHub API tools に限定されています。
 
 | role | 責任 | 利用可能な GitHub tools |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ role 名・model・tools は `agent/src/default-config.ts` に基づきます。
 | `architect` | アーキテクチャを評価 | `read_file`, `search_code`, `create_issue` |
 | `maintainer` | 依頼に沿った保守 | `read_file`, `search_code`, `create_issue`, `create_pull_request` |
 
-すべての role は 既定で `claude-sonnet-5-6` と `effort: "medium"` を指定します。Role は SDK 組み込みではなく、config の role key です。GitHub の権限は role ごとには変わりません。どの role も、呼ぶ側の job が `permissions:` で許可した1つの token を使います。全 role に shell、ローカル file access、file write、branch push、commit tool はありません。PR 作成 tool は既存 branch を使うため、`implementation` が新しい実装 branch を作ってコード変更を提出する機能はありません。`reviewer` は inline review comment を付けず、実行結果を triggering issue/PR の通常の conversation comment に投稿します。
+すべての role は 既定で `claude-sonnet-5-6` と `effort: "medium"` を指定します。model との往復の上限（`max_turns`）は、多くのファイルや差分を読む `reviewer` と `architect` が16回、ほかは12回です。Role は SDK 組み込みではなく、config の role key です。GitHub の権限は role ごとには変わりません。どの role も、呼ぶ側の job が `permissions:` で許可した1つの token を使います。全 role に shell、ローカル file access、file write、branch push、commit tool はありません。PR 作成 tool は既存 branch を使うため、`implementation` が新しい実装 branch を作ってコード変更を提出する機能はありません。`reviewer` は inline review comment を付けず、実行結果を triggering issue/PR の通常の conversation comment に投稿します。
 
 ## 権限に応じた tool
 
