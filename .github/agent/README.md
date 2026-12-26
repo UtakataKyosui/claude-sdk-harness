@@ -41,13 +41,15 @@ label/artifact failure semantics below, are documented in
 
 1. `dispatch.ts` checks the comment, marks it as started and selects the role.
 2. `mastra-runner.ts` runs the agent and posts the result. It is the only one that
-   needs the installed packages, and the only one that receives the Claude token.
+   needs the installed packages, and the only one that receives the Claude credential.
 3. `finish.ts` marks the comment as completed or failed from the outcome of step 2.
 
 `src/default-config.ts` holds the roles, tools, skills and default model. `src/config.ts`
 applies the action inputs, which arrive as `HARNESS_ROLES`, `HARNESS_MODEL` and
 `HARNESS_EFFORT`. Paths are derived from the source module location, never from
-`GITHUB_WORKSPACE`: the workspace belongs to the calling repository. Run metadata goes
+`GITHUB_WORKSPACE`: the workspace belongs to the calling repository. Before Claude is called,
+`src/permissions.ts` tries the permissions that the role's tools need and drops the
+tools that the job does not allow. Run metadata goes
 to `HARNESS_ARTIFACT_DIRECTORY`, which the action uploads as an Actions artifact.
 `src/workflows.test.ts` checks `action.yml` and the workflows.
 

@@ -52,6 +52,34 @@ ael.Component("github_api") {
     preserves = [ref.invariant("trigger_marks_never_decide_the_run")]
 }
 
+ael.Component("job_permissions") {
+    title = "Job permissions"
+    statement = "Finds out which permissions the calling job grants, by trying each needed one without creating anything, and which tools those permissions allow."
+    uses = [
+        ael.Use(ref.component("types")) { purpose = "Uses the tool vocabulary." }
+        ael.Use(ref.component("github_api")) { purpose = "Reads the status of each trial request." }
+        ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
+    ]
+    forbids = [
+        ael.Forbid(ref.component("github_tools")) { reason = "Whether a tool may be used must not depend on the tool's own code." }
+        ael.Forbid(ref.component("runner")) { reason = "runner imports job_permissions; the reverse import would be a cycle." }
+    ]
+    preserves = [ref.invariant("tools_fit_role_and_job_permissions")]
+}
+
+ael.Component("credentials") {
+    title = "Claude credential"
+    statement = "Accepts exactly one Claude credential and builds the environment of the Claude process."
+    uses = [
+        ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
+    ]
+    forbids = [
+        ael.Forbid(ref.component("runner")) { reason = "runner imports credentials; the reverse import would be a cycle." }
+        ael.Forbid(ref.component("github_api")) { reason = "Nothing that handles the Claude credential may send a request to GitHub." }
+    ]
+    preserves = [ref.invariant("one_claude_credential")]
+}
+
 ael.Component("github_tools") {
     title = "GitHub MCP tools"
     statement = "The GitHub API tools offered to the agent (file read, code search, issue and pull request creation, PR change read), the Agent Generated label handling, the result comment, and the role and server allowlist filter."
@@ -114,6 +142,7 @@ ael.Component("dispatcher") {
         ael.Use(ref.component("protocol")) { purpose = "Parses the comment command and checks repository identity." }
         ael.Use(ref.component("config")) { purpose = "Loads and validates the configuration that selections are resolved against." }
         ael.Use(ref.component("github_api")) { purpose = "Marks the triggering comment." }
+        ael.Use(ref.component("credentials")) { purpose = "Stops before the install unless exactly one credential input is set." }
         ael.Use(ref.component("types")) { purpose = "Uses the event and config types." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError and reports the failure reason." }
     ]
@@ -136,13 +165,15 @@ ael.Component("dispatcher") {
 
 ael.Component("runner") {
     title = "Runner"
-    statement = "Re-verifies the event, loads the pinned skills, exposes the allowed GitHub tools to the Claude Agent SDK through a Mastra workflow, posts the result comment, and writes sanitized run metadata."
+    statement = "Re-verifies the event, loads the pinned skills, exposes the GitHub tools that the role and the job allow to the Claude Agent SDK through a Mastra workflow, posts the result comment, and writes sanitized run metadata."
     uses = [
         ael.Use(ref.component("dispatcher")) { purpose = "Reuses isAuthorizedIssueComment and resolveSelections for its re-check." }
         ael.Use(ref.component("protocol")) { purpose = "Re-parses the command from the fetched comment." }
         ael.Use(ref.component("config")) { purpose = "Loads and validates the configuration." }
         ael.Use(ref.component("github_tools")) { purpose = "Builds the MCP tools, posts the result comment." }
         ael.Use(ref.component("github_api")) { purpose = "Fetches the comment and the issue again." }
+        ael.Use(ref.component("job_permissions")) { purpose = "Narrows the tools to what the job grants and requires the permission to post the result." }
+        ael.Use(ref.component("credentials")) { purpose = "Selects the Claude credential and the environment of the Claude process." }
         ael.Use(ref.component("types")) { purpose = "Uses the config, event and GitHub response types." }
         ael.Use(ref.component("failure")) { purpose = "Replaces SDK and dependency errors with publishable ones and reports the reason." }
     ]
@@ -152,6 +183,8 @@ ael.Component("runner") {
         ref.invariant("pinned_repo_owned_skills")
         ref.invariant("mcp_allowlist_matches_defined_tools")
         ref.invariant("run_metadata_excludes_sensitive_text")
+        ref.invariant("tools_fit_role_and_job_permissions")
+        ref.invariant("one_claude_credential")
     ]
 }
 
@@ -279,6 +312,21 @@ ael.Invariant("action_uses_only_its_own_files") {
     scope = [ref.component("workflows"), ref.component("config")]
 }
 
+ael.Invariant("tools_fit_role_and_job_permissions") {
+    category = "security"
+    title = "Tools fit the role and the job permissions"
+    statement = "Claude gets only tools that lie within both the role's list and the permissions the calling job grants. A permission counts as granted only on the exact expected answer (200 for a read, 422 for a write with an empty body); every other answer removes the tools that need it. A run that may not post its result comment stops before Claude is called."
+    scope = [ref.component("job_permissions"), ref.component("runner")]
+    assumes = [ref.assumption("github_checks_permission_before_content")]
+}
+
+ael.Invariant("one_claude_credential") {
+    category = "security"
+    title = "Exactly one Claude credential"
+    statement = "A run needs either a subscription token or an API key and stops when both or neither is given. The Claude process receives that credential alone: no other ANTHROPIC_ or CLAUDE_ variable of the calling job, and not the GitHub token."
+    scope = [ref.component("credentials"), ref.component("dispatcher"), ref.component("runner")]
+}
+
 ael.Invariant("own_workflow_permissions") {
     category = "security"
     title = "Permissions of the harness's own workflow"
@@ -344,6 +392,12 @@ ael.Assumption("github_marks_app_comments") {
     title = "GitHub marks comments posted through a GitHub App"
     statement = "The issue_comment payload and the issue comment API set performed_via_github_app to a non-null value when a GitHub App posted the comment on a user's behalf."
     if_broken = "A comment that an app posted under the owner's name would pass the owner gate, because its author login equals the owner login."
+}
+
+ael.Assumption("github_checks_permission_before_content") {
+    title = "GitHub checks the permission before the content"
+    statement = "GitHub answers a write that the token may not make with 403 or 404 even when the body is invalid, and a write that it may make with 422 when the body is empty. The 403 was observed on 2026-12-26 in GitHub Actions; the 422 is documented behaviour that is still to be confirmed with a job token."
+    if_broken = "If an invalid body were answered with 422 regardless of the permission, tools would be offered that then fail. If a permitted write were answered differently, tools would be missing or the run would stop."
 }
 
 ael.Assumption("no_atomic_pr_create_and_label") {
@@ -426,6 +480,23 @@ impl.Bind(ref.component("github_api")) {
     code = [
         impl.symbol("githubRequest")
         impl.symbol("markTriggerComment")
+    ]
+}
+
+impl.Bind(ref.component("job_permissions")) {
+    owns = [impl.glob(".github/agent/src/permissions.ts")]
+    code = [
+        impl.symbol("probeJobPermissions")
+        impl.symbol("requireCommentPermission")
+        impl.symbol("splitByPermission")
+    ]
+}
+
+impl.Bind(ref.component("credentials")) {
+    owns = [impl.glob(".github/agent/src/credentials.ts")]
+    code = [
+        impl.symbol("claudeCredential")
+        impl.symbol("claudeEnvironment")
     ]
 }
 
@@ -567,6 +638,24 @@ impl.Bind(ref.invariant("action_uses_only_its_own_files")) {
         impl.symbol("only_the_agent_step_of_the_action_receives_the_claude_credential")
         impl.symbol("actions_lock_covers_every_action_including_the_ones_inside_the_action_itself")
         impl.symbol("the_harness_root_comes_from_the_module_location_never_from_the_caller_s_workspace")
+    ]
+}
+
+impl.Bind(ref.invariant("tools_fit_role_and_job_permissions")) {
+    verified_by = [
+        impl.symbol("every_write_is_tried_with_an_empty_body_so_that_it_can_create_nothing")
+        impl.symbol("any_answer_other_than_the_expected_one_counts_as_not_granted")
+        impl.symbol("for_every_combination_of_permissions_a_tool_is_usable_only_when_all_it_needs_is_granted")
+        impl.symbol("permissions_that_the_job_does_not_grant_remove_tools_and_are_named_in_the_result_comment")
+        impl.symbol("a_job_that_may_not_post_the_result_stops_before_the_sdk_and_says_why")
+    ]
+}
+
+impl.Bind(ref.invariant("one_claude_credential")) {
+    verified_by = [
+        impl.symbol("the_claude_process_gets_exactly_one_credential_and_no_other_setting_of_the_calling_job")
+        impl.symbol("a_missing_credential_is_reported_before_any_request")
+        impl.symbol("a_selection_or_an_input_that_the_gate_rejects_marks_the_comment_as_failed")
     ]
 }
 

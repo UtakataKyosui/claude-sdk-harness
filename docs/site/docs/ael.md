@@ -55,6 +55,8 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `types` | `.github/agent/src/types.ts` |
 | `failure` | `src/failure.ts`（公開ログに出してよいエラー） |
 | `github_api` | `src/github-api.ts`、`src/reactions.ts` |
+| `job_permissions` | `src/permissions.ts` |
+| `credentials` | `src/credentials.ts` |
 | `github_tools` | `src/github-tools.ts`、`src/generate-mcp-types.ts` |
 | `config` | `src/config.ts`、`src/default-config.ts` |
 | `protocol` | `src/protocol.ts` |
@@ -67,7 +69,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 - `protocol` は `runner`、`github_tools`、`dispatcher`、`config` を import してはいけません。
 - `dispatcher` と、それが読む `config` は、`runner` と `github_tools` を import してはいけません。どちらも Claude Agent SDK を読み込みますが、dispatcher は依存パッケージを入れる前に動くためです。
 - `github_tools` は、上位のコンポーネントと `config` へ向かう import を禁止します。
-- `github_api` は `failure` だけに依存します。
+- `github_api` は `failure` だけに依存します。`credentials` は `github_api` を import できません。
 - `types` はどのコンポーネントにも依存しません。
 - `failure` は SDK の型だけを使い、どのコンポーネントにも依存しません。
 
@@ -87,6 +89,8 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `mcp_allowlist_matches_defined_tools` | 設定の tool 名は github MCP server の定義と一致し、role と server の両方が許可した tool だけを公開する | `config.test.ts`、`mastra-execution.test.ts`、`github-tools.test.ts` |
 | `pinned_repo_owned_skills` | skill は `.github/agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
 | `action_uses_only_its_own_files` | Action は自身の場所のファイルだけを使い、使う側の workspace と cache を読まない。中の action は commit で固定し、Claude の認証情報は agent の step だけに渡す | `workflows.test.ts`、`config.test.ts` |
+| `tools_fit_role_and_job_permissions` | 渡す tool は、role の上限と、許可された権限の両方に収まる。応答が不明な権限は、ないものとして扱う | `permissions.test.ts`、`mastra-execution.test.ts` |
+| `one_claude_credential` | Claude の認証情報はちょうど1つで、Claude のプロセスにはそれだけを渡す | `mastra-execution.test.ts`、`reactions.test.ts` |
 | `own_workflow_permissions` | `claude-dispatcher.yml` の job は `contents: read`、`issues: write`、`pull-requests: write` だけを持ち、Action だけを動かす | `workflows.test.ts` |
 | `trigger_marks_never_decide_the_run` | 起動した comment へのリアクションは owner の条件を通った後だけに付け、付けられなくても run の結果とエラーを変えない | `reactions.test.ts` |
 | `ci_is_unprivileged` | agent を動かさない workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
@@ -105,9 +109,9 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
-ael check: 34 entities | 0 active changes | 0 errors, 0 warnings
-coverage:  46/46 public TypeScript symbols covered by component ownership or explicit anchors (100%)
-verified by: 53/53 anchors resolved (not executed; run your test suite)
+ael check: 39 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  56/56 public TypeScript symbols covered by component ownership or explicit anchors (100%)
+verified by: 61/61 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと

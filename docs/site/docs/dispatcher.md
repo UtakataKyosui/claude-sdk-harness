@@ -64,7 +64,9 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 
 ## Claude の認証情報
 
-`claude_code_oauth_token` は、agent を実行する step の環境変数にだけ入ります。gate、install、完了の印、記録の保存の各 step には渡しません。
+`claude_code_oauth_token`（サブスクリプションの token）か `anthropic_api_key`（API キー）の、どちらか1つだけを渡します。両方あると Claude Code は API キーを優先し、気づかないうちに API の料金がかかるため、gate で止めます。どちらもない場合も止めます。
+
+値は、agent を実行する step の環境変数にだけ入ります。gate には、それぞれが渡されたかどうかだけを渡します。Claude のプロセスには選んだ1つだけを渡し、呼ぶ側の job にある `ANTHROPIC_` と `CLAUDE_` で始まるほかの環境変数と、GitHub token は渡しません。
 
 ## Label の意味
 
@@ -107,8 +109,10 @@ Action は、起動した comment に GitHub のリアクションを付けま�
 
 | 表示 | 主な原因 |
 | --- | --- |
-| `Required runner environment is missing: CLAUDE_CODE_OAUTH_TOKEN` | secret が未登録、名前が違う、または `with:` で渡していない |
-| `authentication_failed` | token が無効、または期限切れ |
+| `No Claude credential is set` | secret が未登録、名前が違う、または `with:` で渡していない |
+| `Both claude_code_oauth_token and anthropic_api_key are set` | 認証情報を2つ渡している |
+| `The job may not post the result comment` | job の `permissions:` に `issues: write` がない |
+| `authentication_failed` | token か API キーが無効、または期限切れ |
 | `rate_limit`、`billing_error` | Claude の利用上限、または支払い |
 | `model_not_found` | 指定した model が使えない |
 | `error_max_turns` | 答えが出る前に turn の上限（8回）に達した |

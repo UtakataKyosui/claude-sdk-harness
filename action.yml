@@ -4,7 +4,10 @@ author: UtakataKyosui
 
 inputs:
   claude_code_oauth_token:
-    description: Claude subscription token, from a repository secret.
+    description: Claude subscription token, from a repository secret. Pass this or anthropic_api_key, not both.
+    required: false
+  anthropic_api_key:
+    description: Anthropic API key, from a repository secret. Pass this or claude_code_oauth_token, not both.
     required: false
   github_token:
     description: Token for the GitHub API. Its permissions are the ones the calling job grants.
@@ -40,6 +43,8 @@ runs:
         HARNESS_ROLES: ${{ inputs.roles }}
         HARNESS_MODEL: ${{ inputs.model }}
         HARNESS_EFFORT: ${{ inputs.effort }}
+        HARNESS_HAS_OAUTH_TOKEN: ${{ inputs.claude_code_oauth_token != '' }}
+        HARNESS_HAS_API_KEY: ${{ inputs.anthropic_api_key != '' }}
       run: node "$GITHUB_ACTION_PATH/.github/agent/dispatch.ts"
 
     - name: Install the agent
@@ -55,6 +60,7 @@ runs:
       shell: bash
       env:
         AGENT_ROLE: ${{ steps.gate.outputs.role }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic_api_key }}
         CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude_code_oauth_token }}
         GITHUB_TOKEN: ${{ inputs.github_token }}
         HARNESS_ROLES: ${{ inputs.roles }}

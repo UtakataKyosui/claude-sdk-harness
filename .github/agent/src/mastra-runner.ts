@@ -4,6 +4,7 @@ import { createSdkMcpServer, query, type SdkMcpToolDefinition } from "@anthropic
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
 import { loadConfig, repositoryRoot, validateConfig } from "./config.ts";
+import { claudeCredential, claudeEnvironment } from "./credentials.ts";
 import { isAuthorizedIssueComment, readIssueCommentEvent, resolveSelections } from "./dispatch.ts";
 import { claudeFailure, describeFailure, HarnessError, safeError } from "./failure.ts";
 import { githubRequest, type Fetcher } from "./github-api.ts";
@@ -12,8 +13,15 @@ import {
   postIssueComment,
   restrictMcpTools
 } from "./github-tools.ts";
+import {
+  missingPermissionNote,
+  probeJobPermissions,
+  requireCommentPermission,
+  splitByPermission,
+  toolPermissions
+} from "./permissions.ts";
 import { parseCommand } from "./protocol.ts";
-import { isIdentifier } from "./types.ts";
+import { githubToolNames, isIdentifier } from "./types.ts";
 import type {
   AgentRoleConfig,
   GitHubComment,
@@ -27,6 +35,7 @@ export const MCP_SERVER_NAME = "github";
 
 interface RunnerEnvironment extends NodeJS.ProcessEnv {
   AGENT_ROLE?: string;
+  ANTHROPIC_API_KEY?: string;
   CLAUDE_CODE_OAUTH_TOKEN?: string;
   GITHUB_EVENT_PATH?: string;
   GITHUB_OUTPUT?: string;
@@ -49,16 +58,14 @@ export async function runHarness(
   const owner = env.GITHUB_REPOSITORY_OWNER;
   const triggeringActor = env.GITHUB_TRIGGERING_ACTOR;
   const token = env.GITHUB_TOKEN;
-  const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN;
   const roleName = env.AGENT_ROLE;
-  if (!eventPath || !repository || !owner || !triggeringActor || !token || !oauthToken || !roleName) {
+  if (!eventPath || !repository || !owner || !triggeringActor || !token || !roleName) {
     const missing = Object.entries({
       GITHUB_EVENT_PATH: eventPath,
       GITHUB_REPOSITORY: repository,
       GITHUB_REPOSITORY_OWNER: owner,
       GITHUB_TRIGGERING_ACTOR: triggeringActor,
       GITHUB_TOKEN: token,
-      CLAUDE_CODE_OAUTH_TOKEN: oauthToken,
       AGENT_ROLE: roleName
     }).filter(([, value]) => !value).map(([name]) => name);
     throw new HarnessError(`Required runner environment is missing: ${missing.join(", ")}`);
@@ -68,6 +75,7 @@ export async function runHarness(
   if (!isAuthorizedIssueComment(event, repository, owner, triggeringActor)) {
     throw new HarnessError("Only an owner-authored issue comment, run by the owner, can run this agent");
   }
+  const credential = claudeCredential(env);
   const { root = repositoryRoot(), config = loadConfig(env) } = overrides;
   validateConfig(config);
   const role = config.roles[roleName];
@@ -84,6 +92,7 @@ export async function runHarness(
     throw new HarnessError("Issue comment identifiers are invalid");
   }
 
+  await requireCommentPermission(token, repository, issueNumber, fetcher);
   const comment = await githubRequest<GitHubComment>(
     token,
     repository,
@@ -114,13 +123,22 @@ export async function runHarness(
     issue: { title: issue.title, body: issue.body, url: issue.html_url },
     comment: comment.body
   });
-  const mcpTools = selectExposedTools(
-    createGitHubTools(token, repository, fetcher, event.repository.default_branch, issue.pull_request ? issueNumber : undefined),
+  const pullRequest = issue.pull_request ? issueNumber : undefined;
+  const allowedTools = selectExposedTools(
+    createGitHubTools(token, repository, fetcher, event.repository.default_branch, pullRequest),
     role,
     selection.mcps[0],
-    Boolean(issue.pull_request)
+    pullRequest !== undefined
   );
-  if (!mcpTools.length) throw new HarnessError("No tools are enabled for the selected role and MCP");
+  // The role is the upper limit; the permissions that the calling job grants can only narrow it further.
+  const toolNames = githubToolNames.filter((name) => allowedTools.some((tool) => tool.name === name));
+  const needed = new Set(toolNames.flatMap((name) => toolPermissions[name]));
+  const granted = await probeJobPermissions(token, repository, needed, pullRequest, fetcher);
+  const { usable, missing } = splitByPermission(toolNames, granted);
+  const mcpTools = allowedTools.filter(({ name }) => usable.some((tool) => tool === name));
+  if (!mcpTools.length) {
+    throw new HarnessError("No tools are enabled for the selected role, MCP and job permissions");
+  }
   const server = createSdkMcpServer({
     name: MCP_SERVER_NAME,
     version: "1.0.0",
@@ -142,6 +160,7 @@ export async function runHarness(
         effort: role.effort,
         strictMcpConfig: true,
         cwd: root,
+        env: claudeEnvironment(env, credential),
         settingSources: [],
         systemPrompt: [
           role.instructions,
@@ -160,8 +179,8 @@ export async function runHarness(
     });
       return collectAgentResult(response);
     });
-    const safeOutput = redactSensitiveOutput(output, [token, oauthToken]);
-    const commentBody = `## Claude ${roleName}\n\n${safeOutput}`;
+    const safeOutput = redactSensitiveOutput(output, [token, credential.value]);
+    const commentBody = `## Claude ${roleName}\n\n${safeOutput}${missingPermissionNote(missing)}`;
     const posted = await postIssueComment(token, repository, issueNumber, commentBody, fetcher);
     outputLength = safeOutput.length;
     commentUrl = posted.html_url;

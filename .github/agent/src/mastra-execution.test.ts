@@ -64,12 +64,19 @@ function fakeGitHub(options: {
   postStatus?: number;
   commentAuthor?: string;
   commentApp?: unknown;
+  /** Paths, relative to the repository, that the job token may not use. */
+  denied?: readonly string[];
 }) {
   const posted: string[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const base = `https://api.github.com/repos/${OWNER_REPOSITORY}`;
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+    const path = url.slice(base.length);
+    if (options.denied?.includes(path)) return json(403, { message: "Resource not accessible by integration" });
+    // The runner tries writes with an empty body, which GitHub refuses as invalid.
+    if (init?.method === "POST" && init.body === "{}") return json(422, { message: "Invalid request." });
+    if (path === "/commits?per_page=1" || path === `/pulls/${ISSUE_NUMBER}/files?per_page=1`) return json(200, []);
     if (url === `${base}/issues/comments/${COMMENT_ID}`) {
       return json(200, {
         id: COMMENT_ID,
@@ -228,7 +235,7 @@ test("a comment posted through a GitHub App, or not confirmed otherwise, never r
   }
 });
 
-test("a missing credential is reported by name and before any request", async (t) => {
+test("a missing credential is reported before any request", async (t) => {
   const workspace = await makeWorkspace(t);
   const eventPath = await writeEvent(workspace, "@claude --role reviewer review");
   const model = fakeQuery();
@@ -238,7 +245,7 @@ test("a missing credential is reported by name and before any request", async (t
       (async () => { throw new Error("no request expected"); }) as typeof fetch,
       model.queryAgent
     ),
-    { message: "Required runner environment is missing: CLAUDE_CODE_OAUTH_TOKEN" }
+    /^HarnessError: No Claude credential is set; pass claude_code_oauth_token or anthropic_api_key/
   );
   assert.equal(model.calls.length, 0);
 });
@@ -291,12 +298,82 @@ test("a rejected credential fails the run, posts nothing, and leaks nothing to t
   reportFailure("Agent run failed", failure);
 
   const reason = "Claude SDK returned an execution error: Claude rejected the credential; " +
-    "check the CLAUDE_CODE_OAUTH_TOKEN secret (authentication_failed), HTTP 401";
+    "check the secret passed to the action (authentication_failed), HTTP 401";
   assert.equal(logged.at(-1), `::error title=Agent run failed::${reason}`);
   const summaryText = await readFile(summary, "utf8");
   assert.ok(summaryText.includes(`- Status: failed\n- Failure reason: ${reason}\n`));
   assert.deepEqual(github.posted, []);
   assert.doesNotMatch(logged.join("\n") + summaryText, /raw-api-detail|private-instruction|test-secret/);
+});
+
+test("permissions that the job does not grant remove tools and are named in the result comment", async (t) => {
+  const workspace = await makeWorkspace(t);
+  for (const { role, pullRequest = false, denied, tools, note } of [
+    { role: "implementation", denied: ["/pulls"], tools: ["create_issue", "read_file", "search_code"],
+      note: ["- `pull-requests: write` がない: `create_pull_request`"] },
+    { role: "implementation", denied: ["/commits?per_page=1"], tools: ["create_issue"],
+      note: ["- `contents: read` がない: `read_file`、`search_code`、`create_pull_request`"] },
+    { role: "reviewer", pullRequest: true, denied: [`/pulls/${ISSUE_NUMBER}/files?per_page=1`, "/issues"],
+      tools: ["read_file", "search_code"],
+      note: ["- `pull-requests: read` がない: `read_pull_request_changes`", "- `issues: write` がない: `create_issue`"] },
+    // The reviewer has no tool that creates a pull request, whatever the job grants.
+    { role: "reviewer", denied: ["/pulls"], tools: ["create_issue", "read_file", "search_code"], note: [] }
+  ]) {
+    const commentBody = `@claude --role ${role} do the work`;
+    const eventPath = await writeEvent(workspace, commentBody);
+    const github = fakeGitHub({ commentBody, pullRequest, denied });
+    const model = fakeQuery();
+    await runHarness(runnerEnv(workspace, eventPath, role), github.fetcher, model.queryAgent);
+    const options = model.calls[0].options as QueryOptions;
+    assert.deepEqual(registeredToolNames(options), tools);
+    assert.deepEqual([...(options.allowedTools ?? [])].sort(), tools.map((name) => `mcp__github__${name}`));
+    assert.deepEqual(github.posted[0].split("\n").filter((line) => line.startsWith("- ")), note);
+  }
+});
+
+test("a job that may not post the result stops before the SDK and says why", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const github = fakeGitHub({ commentBody, pullRequest: false, denied: [`/issues/${ISSUE_NUMBER}/comments`] });
+  const model = fakeQuery();
+  await assert.rejects(
+    runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, model.queryAgent),
+    /add `issues: write` to the permissions of the calling job/
+  );
+  assert.equal(model.calls.length, 0);
+});
+
+test("the Claude process gets exactly one credential and no other setting of the calling job", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const inherited = {
+    PATH: "/usr/bin",
+    ANTHROPIC_BASE_URL: "https://proxy.example",
+    ANTHROPIC_AUTH_TOKEN: "other-test-secret",
+    CLAUDE_CODE_USE_BEDROCK: "1",
+    CLAUDE_CONFIG_DIR: "/somewhere"
+  };
+  const credentialsOf = async (credentials: Record<string, string>) => {
+    const model = fakeQuery();
+    await runHarness(
+      runnerEnv(workspace, eventPath, "reviewer", { ...inherited, ...credentials }),
+      fakeGitHub({ commentBody, pullRequest: false }).fetcher,
+      model.queryAgent
+    );
+    const env = (model.calls[0].options as QueryOptions).env ?? {};
+    assert.equal(env.PATH, "/usr/bin");
+    assert.equal(env.GITHUB_TOKEN, undefined);
+    return Object.fromEntries(Object.entries(env).filter(([name]) => /^(?:ANTHROPIC|CLAUDE)_/.test(name)));
+  };
+  // An input that is not set reaches the step as an empty string.
+  assert.deepEqual(await credentialsOf({ ANTHROPIC_API_KEY: "" }), { CLAUDE_CODE_OAUTH_TOKEN: "oauth-test-secret" });
+  assert.deepEqual(
+    await credentialsOf({ CLAUDE_CODE_OAUTH_TOKEN: "", ANTHROPIC_API_KEY: "key-test-secret" }),
+    { ANTHROPIC_API_KEY: "key-test-secret" }
+  );
+  await assert.rejects(credentialsOf({ ANTHROPIC_API_KEY: "key-test-secret" }), /Both claude_code_oauth_token and anthropic_api_key/);
 });
 
 test("the MCP allowlist and the tool vocabulary equal the tools defined by the github MCP server", () => {

@@ -23,6 +23,27 @@ export async function githubRequest<T = unknown>(
   return await response.json() as T;
 }
 
+/** The status of a request whose content does not matter. A write is sent with an empty JSON object. */
+export async function githubStatus(
+  token: string,
+  repository: string,
+  path: string,
+  method: "GET" | "POST",
+  fetcher: Fetcher
+): Promise<number | null> {
+  try {
+    const response = await fetcher(`${API_ROOT}/repos/${repository}${path}`, {
+      method,
+      ...(method === "POST" ? { body: "{}" } : {}),
+      headers: requestHeaders(token),
+      signal: AbortSignal.timeout(10_000)
+    });
+    return response.status;
+  } catch {
+    return null;
+  }
+}
+
 export function requestHeaders(token: string): HeadersInit {
   if (!token) throw new HarnessError("GitHub token is unavailable");
   return {
