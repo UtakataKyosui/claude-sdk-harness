@@ -13,8 +13,10 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 | Dispatcher | `.github/agent/src/dispatch.ts`、`protocol.ts` | owner-authored issue comment を検証し、role だけを workflow output に選択 |
 | Runner | `.github/agent/src/mastra-runner.ts` | event・設定・skill を検証し、Mastra workflow 内で Claude Agent SDK を実行 |
 | GitHub tools | `.github/agent/src/github-tools.ts` | repo read/search、issue/PR 作成、結果 comment |
+| 失敗理由 | `.github/agent/src/failure.ts` | 公開ログに出してよいエラー文だけを作り、想定外のエラーの詳細を隠す |
 | 起動 | `claude-dispatcher.yml` と5つの `claude-role-*.yml` | dispatcher から role の reusable workflow を呼ぶ |
 | ドキュメント | `docs/site` | Blume による設計・利用者向け説明 |
+| 開発時の検査 | `.ael/`、`proofs/` | AEL の仕様検査と Lean のモデルの証明。手動で実行し、実行時には使わない |
 
 ## イベントから結果まで
 
