@@ -181,8 +181,9 @@ export function createGitHubTools(
             );
           }
           const nextPage = files.length === 10 && page < 300 ? page + 1 : null;
-          reading.readPages.add(page);
-          reading.unreadPages.delete(page);
+          // One file of a page says nothing about the others.
+          if (path === undefined) reading.readPages.add(page);
+          if (reading.readPages.has(page)) reading.unreadPages.delete(page);
           if (nextPage !== null && !reading.readPages.has(nextPage)) reading.unreadPages.add(nextPage);
           const withheld = files.filter(isWithheld).map(({ filename }) => filename);
           for (const filename of withheld) reading.withheldFiles.add(filename);

@@ -123,6 +123,20 @@ test("tells the reader when the list of changed files was not read to the end", 
   assert.equal(unseenChangesNote(reading), "");
 });
 
+test("reading one file of a page does not count as reading the page", async () => {
+  const reading = newSourceReading(HEAD);
+  const fetcher: Fetcher = async () => response(200, [changed("src/a.ts", { patch: "+a" }), changed("src/b.ts", { patch: "+b" })]);
+  const read = (input: unknown) => call("read_pull_request_changes", input, fetcher, reading);
+  assert.equal((await read({ path: "src/a.ts" })).isError, false);
+  assert.match(unseenChangesNote(reading), /最後まで読んでいません/);
+  assert.equal((await read({ path: "src/other.ts" })).isError, true);
+  assert.match(unseenChangesNote(reading), /最後まで読んでいません/);
+  await read({});
+  assert.equal(unseenChangesNote(reading), "");
+  await read({ path: "src/b.ts" });
+  assert.equal(unseenChangesNote(reading), "");
+});
+
 test("a file name cannot break out of the note, and the note stays short", () => {
   const reading = newSourceReading(HEAD);
   reading.withheldFiles.add("token`\n\n@someone \u202e.ts");
