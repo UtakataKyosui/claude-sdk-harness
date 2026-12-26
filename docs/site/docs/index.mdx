@@ -13,6 +13,7 @@ description: Claude Agent SDK ハーネスの設計・運用ドキュメント
 - [Dispatcher、認証、label、artifact](dispatcher.md): owner 認証の範囲と organization の制限、認証の設計案、parser、label と artifact の失敗時挙動
 - [CLI](cli.md): Blume の実際のコマンドと、未確定のランタイム CLI 境界
 - [配布](distribution.md): degit によるテンプレート配布の計画と未実装部分
+- [AEL による機械検査](ael.md): `.ael/` の仕様、`ael check` の実行方法（バージョン固定）、検査できる範囲とできない範囲
 - [Nix とキャッシュ](nix.md): ロックされた開発環境とキャッシュの実態
 
 このサイトの開発には Node.js 22.19 以上が必要です。Corepack で pnpm 9.15.4 を有効にし、リポジトリルートから `corepack pnpm --dir docs/site install --frozen-lockfile` の後に `corepack pnpm --dir docs/site dev` を実行してください。
