@@ -1,0 +1,51 @@
+# Dependabot opens the pull requests; dependabot-auto-merge.yml merges the `auto-merge` groups once CI passes.
+# A package joins a group only when CI really runs it, so that a breaking change fails a check.
+# Security fixes are the exception: all npm ones are merged, without a cooldown, once CI passes.
+# Everything else gets its own pull request for the owner. See docs/site/docs/ci.md for the reasons.
+version: 2
+updates:
+  # Covers the workflows, action.yml and actions.lock.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+
+  # Not in `auto-merge`: the tests replace the Claude Agent SDK, and the runtime packages handle the Claude token.
+  - package-ecosystem: npm
+    directory: /.github/agent
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+      semver-major-days: 30
+      semver-minor-days: 14
+      semver-patch-days: 7
+    groups:
+      auto-merge-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      auto-merge:
+        applies-to: version-updates
+        patterns: ["@octokit/openapi-types", "@octokit/openapi-webhooks-types", "@types/node", tsx, typescript]
+        update-types: [minor, patch]
+
+  # Not in `auto-merge`: CI never runs wrangler, which publishes the site.
+  - package-ecosystem: npm
+    directory: /docs/site
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14
+      semver-major-days: 30
+      semver-minor-days: 14
+      semver-patch-days: 7
+    groups:
+      auto-merge-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      auto-merge:
+        applies-to: version-updates
+        patterns: [blume]
+        update-types: [minor, patch]

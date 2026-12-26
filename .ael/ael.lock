@@ -8,7 +8,7 @@
         },
         ".github::agent::src::workflows.test::actions_lock_covers_every_action_including_the_ones_inside_the_action_itself": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "39333ae94aa45cfcbd22eff2a3d34afd80d13d587111c910935ec4ee04506edf"
+          "body_hash": "eb355537b77d6bcee8a172ec0963e2cf01d080ff1c9d71a1333099721d5eab5f"
         },
         ".github::agent::src::workflows.test::only_the_agent_step_of_the_action_receives_the_claude_credential": {
           "file": ".github/agent/src/workflows.test.ts",
@@ -20,15 +20,23 @@
         }
       }
     },
+    "invariant.auto_merge_is_limited": {
+      "verifier_symbols": {
+        ".github::agent::src::workflows.test::auto_merge_takes_only_npm_security_fixes_and_listed_minor_and_patch_updates_and_runs_no_pull_request_code": {
+          "file": ".github/agent/src/workflows.test.ts",
+          "body_hash": "c61358dadeb2b641e08523e2bfa77462e614166dd0bfd6cfc2968cab6913f56f"
+        }
+      }
+    },
     "invariant.ci_is_unprivileged": {
       "verifier_symbols": {
         ".github::agent::src::workflows.test::ci_stays_read_only_secret_free_and_apart_from_the_privileged_workflows": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "62baa69bc5301a91088fe21e1cd008d39c1ad7a3bb39d8fe7530c0402e165b23"
+          "body_hash": "5f50a38b909c9a3e469d5f73f3d533383bc17f5cf41e26b5132fb058b924a447"
         },
         ".github::agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "70e9c492375c25fb65021c35717cfd4609b590dff3e1fb7826c0c6a82cf3bc29"
+          "body_hash": "cfffae3454be31c53ccc3d835ee19c2846af3f86fbd75fdeb0c50bd9346354bc"
         }
       }
     },
@@ -64,7 +72,7 @@
         },
         ".github::agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "70e9c492375c25fb65021c35717cfd4609b590dff3e1fb7826c0c6a82cf3bc29"
+          "body_hash": "cfffae3454be31c53ccc3d835ee19c2846af3f86fbd75fdeb0c50bd9346354bc"
         }
       }
     },
@@ -76,7 +84,7 @@
         },
         ".github::agent::src::workflows.test::shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "70e9c492375c25fb65021c35717cfd4609b590dff3e1fb7826c0c6a82cf3bc29"
+          "body_hash": "cfffae3454be31c53ccc3d835ee19c2846af3f86fbd75fdeb0c50bd9346354bc"
         }
       }
     },

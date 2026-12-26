@@ -60,7 +60,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `protocol` | `src/protocol.ts` |
 | `dispatcher` | `src/dispatch.ts`、`src/finish.ts` と、`.github/agent` 直下の同名の entrypoint |
 | `runner` | `src/mastra-runner.ts`、`.github/agent/mastra-runner.ts` |
-| `workflows` | `action.yml`、`.github/workflows/*.yml`（全文ファイルの anchor のみ。所有はしない） |
+| `workflows` | `action.yml`、`.github/workflows/*.yml`、`.github/dependabot.yml`（全文ファイルの anchor のみ。所有はしない） |
 
 宣言した `uses` は現在の import と一致します（`ael reconcile` で divergence 0、absence 0）。主な禁止境界は次のとおりです。
 
@@ -91,7 +91,8 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `one_claude_credential` | Claude の認証情報はちょうど1つで、Claude のプロセスにはそれだけを渡す | `mastra-execution.test.ts`、`reactions.test.ts` |
 | `own_workflow_permissions` | `claude-dispatcher.yml` の job は `contents: read`、`issues: write`、`pull-requests: write` だけを持ち、Action だけを動かす | `workflows.test.ts` |
 | `trigger_marks_never_decide_the_run` | 起動した comment へのリアクションは owner の条件を通った後だけに付け、付けられなくても run の結果とエラーを変えない | `reactions.test.ts` |
-| `ci_is_unprivileged` | agent を動かさない workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
+| `ci_is_unprivileged` | agent の workflow と `dependabot-auto-merge.yml` を除く workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
+| `auto_merge_is_limited` | 自動マージは Dependabot の npm の更新のうち、脆弱性の修正（待機なし）と、名前で指定したパッケージの minor と patch（待機あり）だけを対象にし、PR のコードを実行せず、必須 check を待つ予約だけを行う | `workflows.test.ts` |
 | `issue_label_confirmed` | issue の create request に label を含め、応答で確認する | `github-tools.test.ts` |
 | `pr_label_failure_reported` | PR の label 付与に失敗したら close を試み、失敗を必ず返す（atomic ではない） | `github-tools.test.ts` |
 | `run_metadata_excludes_sensitive_text` | メタデータに prompt と model 出力を含めず、既知の秘密を伏せる | `mastra-runner.test.ts` |
@@ -107,9 +108,9 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
-ael check: 39 entities | 0 active changes | 0 errors, 0 warnings
+ael check: 40 entities | 0 active changes | 0 errors, 0 warnings
 coverage:  56/56 public TypeScript symbols covered by component ownership or explicit anchors (100%)
-verified by: 61/61 anchors resolved (not executed; run your test suite)
+verified by: 62/62 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと

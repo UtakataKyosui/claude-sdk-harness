@@ -190,7 +190,7 @@ ael.Component("runner") {
 
 ael.Component("workflows") {
     title = "Action and workflows"
-    statement = "action.yml: the steps every caller runs. claude-dispatcher.yml: this repository's own call of the action, with the trigger and the permissions a caller sets. ci.yml: the checks that run on pull requests and on pushes to main, without the agent. YAML is not a language AEL parses, so these files are bound as whole-file anchors and constrained only by tests."
+    statement = "action.yml: the steps every caller runs. claude-dispatcher.yml: this repository's own call of the action, with the trigger and the permissions a caller sets. ci.yml: the checks that run on pull requests and on pushes to main, without the agent. dependabot-auto-merge.yml: enables auto-merge for the npm updates and security fixes that dependabot.yml groups for it. YAML is not a language AEL parses, so these files are bound as whole-file anchors and constrained only by tests."
     preserves = [
         ref.invariant("owner_gate")
         ref.invariant("dispatch_output_is_role_only")
@@ -198,6 +198,7 @@ ael.Component("workflows") {
         ref.invariant("action_uses_only_its_own_files")
         ref.invariant("own_workflow_permissions")
         ref.invariant("ci_is_unprivileged")
+        ref.invariant("auto_merge_is_limited")
     ]
 }
 
@@ -344,7 +345,14 @@ ael.Invariant("trigger_marks_never_decide_the_run") {
 ael.Invariant("ci_is_unprivileged") {
     category = "security"
     title = "CI is unprivileged"
-    statement = "A workflow that does not run the agent starts only on pull_request or push, has contents: read as its only permission, uses no secret, keeps no git credentials, runs only on GitHub-hosted runners, and neither restores nor saves an Actions cache. Code from a pull request therefore cannot reach the owner's Claude token, write to the repository, or leave a cache that a privileged workflow restores."
+    statement = "A workflow other than claude-dispatcher.yml and dependabot-auto-merge.yml starts only on pull_request or push, has contents: read as its only permission, uses no secret, keeps no git credentials, runs only on GitHub-hosted runners, and neither restores nor saves an Actions cache. Code from a pull request therefore cannot reach the owner's Claude token, write to the repository, or leave a cache that a privileged workflow restores."
+    scope = [ref.component("workflows")]
+}
+
+ael.Invariant("auto_merge_is_limited") {
+    category = "security"
+    title = "Auto-merge is limited"
+    statement = "dependabot-auto-merge.yml acts only on pull requests that Dependabot opened for its npm groups: every security fix, without a cooldown, and the minor and patch version updates of packages listed by name, after a cooldown. The listed packages are all at 1.0.0 or later and none is a runtime dependency of the action. It has contents: write and pull-requests: write, runs no action and no code from the pull request, and only asks GitHub to merge once the required checks pass; it never merges directly. All other updates are left to the owner."
     scope = [ref.component("workflows")]
 }
 
@@ -549,6 +557,8 @@ impl.Bind(ref.component("workflows")) {
         impl.file("action.yml")
         impl.file(".github/workflows/claude-dispatcher.yml")
         impl.file(".github/workflows/ci.yml")
+        impl.file(".github/workflows/dependabot-auto-merge.yml")
+        impl.file(".github/dependabot.yml")
     ]
 }
 
@@ -677,6 +687,12 @@ impl.Bind(ref.invariant("ci_is_unprivileged")) {
     verified_by = [
         impl.symbol("ci_stays_read_only_secret_free_and_apart_from_the_privileged_workflows")
         impl.symbol("shell_steps_never_interpolate_expressions_or_untrusted_event_text")
+    ]
+}
+
+impl.Bind(ref.invariant("auto_merge_is_limited")) {
+    verified_by = [
+        impl.symbol("auto_merge_takes_only_npm_security_fixes_and_listed_minor_and_patch_updates_and_runs_no_pull_request_code")
     ]
 }
 

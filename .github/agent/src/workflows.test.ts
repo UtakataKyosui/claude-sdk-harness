@@ -7,6 +7,7 @@ import { repositoryRoot } from "./config.ts";
 const root = repositoryRoot();
 const workflowDirectory = resolve(root, ".github/workflows");
 const agentFile = "claude-dispatcher.yml";
+const autoMergeFile = "dependabot-auto-merge.yml";
 const ciTriggers = ["pull_request", "push"];
 // `$/` runs the action of the tested commit. Its gate ends it, because no CI event is a comment.
 const ciActions = ["actions/checkout", "actions/setup-node", "$/"];
@@ -92,7 +93,7 @@ function runScripts(text: string): string[] {
   return scripts;
 }
 
-// Any workflow that does not run the agent may only be CI. It executes code from pull requests, so it
+// Any workflow except the agent's and the auto-merge may only be CI. It executes code from pull requests, so it
 // gets no secret, no write permission, no privileged trigger and no cache that a privileged run restores.
 function assertReadOnlyCi(text: string, file: string): void {
   assert.ok(triggers(text).length > 0, `${file} must list its triggers as a block`);
@@ -194,7 +195,7 @@ test("shell steps never interpolate expressions or untrusted event text", async 
     for (const script of runScripts(text)) assert.doesNotMatch(script, /\$\{\{/);
     assert.doesNotMatch(text, /github\.event\.(?:comment\.body|issue\.(?:title|body)|pull_request\.(?:title|body))/);
   }
-  for (const file of files) if (file !== agentFile) assertReadOnlyCi(await workflow(file), file);
+  for (const file of files) if (file !== agentFile && file !== autoMergeFile) assertReadOnlyCi(await workflow(file), file);
 });
 
 test("CI stays read-only, secret-free and apart from the privileged workflows", async () => {
@@ -204,6 +205,9 @@ test("CI stays read-only, secret-free and apart from the privileged workflows", 
   assert.match(ci, /^  push:\n    branches: \[main\]\n/m);
   assert.match(ci, /^  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/m);
 
+  // Read from the file, so that a version update does not break this test.
+  const setupNode = /uses: actions\/setup-node@\S+/.exec(ci)?.[0] ?? "";
+  assert.notEqual(setupNode, "");
   // Each edit loosens one rule and must be rejected.
   const loosened: [string, string, string][] = [
     ["privileged trigger", "  pull_request:\n", "  pull_request_target:\n"],
@@ -219,9 +223,9 @@ test("CI stays read-only, secret-free and apart from the privileged workflows", 
     ["default credentials", "          persist-credentials: false\n", ""],
     ["cache access", "cache-mode: none", "cache-mode: read"],
     ["job cache access", "    timeout-minutes: 10\n", "    timeout-minutes: 10\n    cache-mode: read\n"],
-    ["cache action", "uses: actions/setup-node@v7.2.0", "uses: actions/cache@v6.1.0"],
-    ["third-party action", "uses: actions/setup-node@v7.2.0", "uses: someone/setup-node@v1"],
-    ["role workflow", "uses: actions/setup-node@v7.2.0", "uses: ./.github/workflows/claude-dispatcher.yml"],
+    ["cache action", setupNode, "uses: actions/cache@v6.1.0"],
+    ["third-party action", setupNode, "uses: someone/setup-node@v1"],
+    ["role workflow", setupNode, "uses: ./.github/workflows/claude-dispatcher.yml"],
     ["self-hosted runner", "runs-on: ubuntu-latest", "runs-on: self-hosted"],
     ["no timeout", "    timeout-minutes: 10\n", ""],
     ["ignored failure", "    timeout-minutes: 10\n", "    timeout-minutes: 10\n    continue-on-error: true\n"]
@@ -230,6 +234,59 @@ test("CI stays read-only, secret-free and apart from the privileged workflows", 
     assert.ok(ci.includes(from), name);
     // A function keeps `$` in the replacement literal.
     assert.throws(() => assertReadOnlyCi(ci.replace(from, () => to), name), assert.AssertionError, name);
+  }
+});
+
+test("auto-merge takes only npm security fixes and listed minor and patch updates, and runs no pull request code", async () => {
+  const text = await workflow(autoMergeFile);
+  assert.deepEqual(triggers(text), ["pull_request"]);
+  assert.match(text, /^permissions: \{\}$/m);
+  assert.match(text, /^cache-mode: none$/m);
+  assert.deepEqual([...jobs(text).keys()], ["enable"]);
+  const job = jobs(text).get("enable") ?? "";
+  assert.deepEqual(permissionsAt(job, 4), { contents: "write", "pull-requests": "write" });
+  assert.equal(/^    if: >-\n((?: {6}.*\n)+)/m.exec(job)?.[1].replace(/\s+/g, " ").trim(), [
+    "github.event.pull_request.user.login == 'dependabot[bot]'",
+    "startsWith(github.head_ref, 'dependabot/npm_and_yarn/')",
+    "(contains(github.head_ref, '/auto-merge-') || contains(github.head_ref, '/group-security-'))"
+  ].join(" && "));
+  assert.doesNotMatch(text, /\buses\b|\bsecrets\b|continue-on-error/);
+  const scripts = runScripts(text);
+  assert.equal(scripts.length, 1);
+  assert.match(scripts[0], /^\s*gh api graphql .*enablePullRequestAutoMerge\(input: \{pullRequestId: \$id, expectedHeadOid: \$sha, /s);
+  // These merge at once when no check is required.
+  assert.doesNotMatch(scripts[0], /gh pr merge|mergePullRequest/);
+
+  const config = await readFile(resolve(root, ".github/dependabot.yml"), "utf8");
+  const updates = config.split(/^(?=  - package-ecosystem: )/m).slice(1);
+  // The security group has no update-types, so it also takes major versions. Dependabot applies no cooldown to it.
+  const security = "      auto-merge-security:\n        applies-to: security-updates\n        patterns: [\"*\"]\n";
+  const listed = (patterns: string) =>
+    `      auto-merge:\n        applies-to: version-updates\n        patterns: [${patterns}]\n        update-types: [minor, patch]\n`;
+  assert.deepEqual(updates.map((update) => [
+    /ecosystem: (\S+)/.exec(update)?.[1],
+    /directory: (\S+)/.exec(update)?.[1],
+    /^    groups:\n((?: {6}.*\n)+)/m.exec(update)?.[1]
+  ]), [
+    ["github-actions", "/", undefined],
+    ["npm", "/.github/agent", security + listed(
+      '"@octokit/openapi-types", "@octokit/openapi-webhooks-types", "@types/node", tsx, typescript'
+    )],
+    ["npm", "/docs/site", security + listed("blume")]
+  ]);
+  for (const update of updates) {
+    assert.match(update, /^    cooldown:\n      default-days: 14$/m);
+    const directory = /directory: \/(\S*)/.exec(update)?.[1] ?? "";
+    const packages = /version-updates\n        patterns: \[(.+)\]$/m.exec(update)?.[1].replaceAll('"', "").split(", ") ?? [];
+    if (packages.length === 0) continue;
+    assert.match(update, /^      semver-major-days: 30\n      semver-minor-days: 14\n      semver-patch-days: 7$/m);
+    const manifest = JSON.parse(await readFile(resolve(root, directory, "package.json"), "utf8"));
+    for (const name of packages) {
+      // Below 1.0.0 a minor or patch version may break its users.
+      assert.match({ ...manifest.dependencies, ...manifest.devDependencies }[name] ?? "", /^[1-9]\d*\./, name);
+      // The packages that the action runs with the Claude token get only security fixes without a review.
+      if (directory === ".github/agent") assert.equal(manifest.dependencies[name], undefined, name);
+    }
   }
 });
 
@@ -253,7 +310,7 @@ test("actions.lock covers every action, including the ones inside the action its
 
   const [workflows, dependencies] = (await workflow("actions.lock")).split(/^dependencies:\n/m);
   const files = await workflowFiles();
-  assert.deepEqual([...workflows.matchAll(/^ {4}'\.github\/workflows\/(\S+)':$/gm)].map((match) => match[1]).sort(), files);
+  assert.deepEqual([...workflows.matchAll(/^ {4}'\.github\/workflows\/(\S+)':(?: \[\])?$/gm)].map((match) => match[1]).sort(), files);
   const used = new Set<string>();
   for (const file of files) {
     const uses = [...(await workflow(file)).matchAll(/^\s+(?:- )?uses: (\S+)$/gm)].map((match) => match[1]);

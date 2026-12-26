@@ -1,0 +1,39 @@
+name: Dependabot auto-merge
+
+# Can write to the repository, so it never checks out or runs code from the pull request.
+on:
+  pull_request:
+
+permissions: {}
+
+cache-mode: none
+
+jobs:
+  enable:
+    name: Enable auto-merge
+    # The branch name carries the ecosystem and the group from .github/dependabot.yml.
+    # Dependabot names the branch of any group of security fixes `group-security-...`.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.head_ref, 'dependabot/npm_and_yarn/') &&
+      (contains(github.head_ref, '/auto-merge-') || contains(github.head_ref, '/group-security-'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # Not `gh pr merge --auto`: without required checks that merges at once, before CI has finished.
+      # This mutation only waits for the required checks, and fails when there is nothing to wait for.
+      - name: Merge once the required checks pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL_REQUEST_ID: ${{ github.event.pull_request.node_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api graphql -f id="$PULL_REQUEST_ID" -f sha="$HEAD_SHA" -f query='
+            mutation($id: ID!, $sha: GitObjectID!) {
+              enablePullRequestAutoMerge(input: {pullRequestId: $id, expectedHeadOid: $sha, mergeMethod: MERGE}) {
+                pullRequest { url }
+              }
+            }'
