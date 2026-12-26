@@ -55,8 +55,10 @@ Example:
 Dispatcher workflow 内の entrypoint:
 
 ```sh
-pnpm --dir .github/agent exec tsx dispatch.ts
+node .github/agent/dispatch.ts
 ```
+
+依存パッケージを入れずに、Node.js の型除去の機能で TypeScript を直接実行します。Node.js 22.18 以上が必要です。
 
 Role workflow は同じ issue-comment event を受け取り、固定 `AGENT_ROLE` と GitHub/OAuth secrets を設定して runner を起動します。
 

@@ -9,7 +9,7 @@ import {
   restrictMcpTools,
   searchRepositoryCode,
   type Fetcher
-} from "./github-tools.js";
+} from "./github-tools.ts";
 
 test("exposes only registered tools allowed by the role and server with deny taking priority", () => {
   const tools = restrictMcpTools(

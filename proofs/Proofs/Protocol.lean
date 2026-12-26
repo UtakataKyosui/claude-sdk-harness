@@ -42,7 +42,7 @@ def takeToken (input : Str) : Option (Str × Str) :=
     let v := s.takeWhile (fun c => !isWs c)
     some (v, (s.drop v.length).dropWhile isWs)
 
-/-- `isIdentifier` in config.ts: `/^[a-z0-9][a-z0-9-]{0,62}$/`. -/
+/-- `isIdentifier` in types.ts: `/^[a-z0-9][a-z0-9-]{0,62}$/`. -/
 def isIdentifier : Str → Bool
   | [] => false
   | c :: cs =>

@@ -1,5 +1,5 @@
-import { dispatch } from "./src/dispatch.js";
-import { reportFailure } from "./src/failure.js";
+import { dispatch } from "./src/dispatch.ts";
+import { reportFailure } from "./src/failure.ts";
 
 dispatch().then((role) => {
   if (role) console.log(`Selected role: ${role}`);

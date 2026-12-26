@@ -1,5 +1,5 @@
-import { reportFailure } from "./src/failure.js";
-import { runHarness } from "./src/mastra-runner.js";
+import { reportFailure } from "./src/failure.ts";
+import { runHarness } from "./src/mastra-runner.ts";
 
 runHarness().then(() => {
   console.log("Agent workflow completed; run metadata is in the step summary.");

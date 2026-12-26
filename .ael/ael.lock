@@ -8,7 +8,7 @@
         },
         ".github::agent::src::workflows.test::workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "1fed62c1c838867eb07da0c6741dcde56eb4d575de5625fd5c9b5d2407b93e34"
+          "body_hash": "5aeb337a0fde44c7a9cd149f8cbb707d00765c8a1e1e5a4b523c811fb6d1ddff"
         }
       }
     },
@@ -52,7 +52,19 @@
         },
         ".github::agent::src::workflows.test::workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "1fed62c1c838867eb07da0c6741dcde56eb4d575de5625fd5c9b5d2407b93e34"
+          "body_hash": "5aeb337a0fde44c7a9cd149f8cbb707d00765c8a1e1e5a4b523c811fb6d1ddff"
+        }
+      }
+    },
+    "invariant.gate_needs_no_packages": {
+      "verifier_symbols": {
+        ".github::agent::src::gate-entry.test::the_dispatcher_runs_on_node_js_alone_before_any_package_is_installed": {
+          "file": ".github/agent/src/gate-entry.test.ts",
+          "body_hash": "c605883ce8eb15d3f457ae8614510e8a66e65875cc3838676a6f2db02527a6c1"
+        },
+        ".github::agent::src::workflows.test::workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
+          "file": ".github/agent/src/workflows.test.ts",
+          "body_hash": "5aeb337a0fde44c7a9cd149f8cbb707d00765c8a1e1e5a4b523c811fb6d1ddff"
         }
       }
     },
@@ -242,10 +254,6 @@
     },
     "component.config": {
       "signatures": {
-        ".github::agent::src::config::isIdentifier": {
-          "file": ".github/agent/src/config.ts",
-          "signature_hash": "6d84d6608eb0a4688a89534bfe4e6b912c7e9397df48811dae88cb14a8366803"
-        },
         ".github::agent::src::config::loadConfig": {
           "file": ".github/agent/src/config.ts",
           "signature_hash": "99e81ac07f60d541e193ac4ed941aa363606301d4a546b7c7ac679cdd995a4c0"
@@ -333,6 +341,14 @@
         ".github::agent::src::mastra-runner::writeRunArtifact": {
           "file": ".github/agent/src/mastra-runner.ts",
           "signature_hash": "47170b566b8e9faf2b6903dc005ac17d05404716c2ca299756421b01fcba3b14"
+        }
+      }
+    },
+    "component.types": {
+      "signatures": {
+        ".github::agent::src::types::isIdentifier": {
+          "file": ".github/agent/src/types.ts",
+          "signature_hash": "6d84d6608eb0a4688a89534bfe4e6b912c7e9397df48811dae88cb14a8366803"
         }
       }
     },

@@ -1,5 +1,4 @@
-import { isIdentifier } from "./config.js";
-import { supportedRoles, type IssueCommentCommand } from "./types.js";
+import { isIdentifier, supportedRoles, type IssueCommentCommand } from "./types.ts";
 
 export function parseCommand(body: unknown): IssueCommentCommand | null {
   if (typeof body !== "string") return null;

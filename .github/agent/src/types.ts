@@ -2,7 +2,7 @@ import type { Options, SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-s
 import type { components as Api } from "@octokit/openapi-types";
 import type { operations as Webhooks } from "@octokit/openapi-webhooks-types";
 
-export const identifierPattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const identifierPattern = /^[a-z0-9][a-z0-9-]{0,62}$/;
 export const supportedRoles = [
   "implementation",
   "reviewer",
@@ -10,6 +10,19 @@ export const supportedRoles = [
   "architect",
   "maintainer"
 ] as const;
+
+/** Tools of the github MCP server. A constant, so that a configuration can be checked without loading the SDK. */
+export const githubToolNames = [
+  "read_pull_request_changes",
+  "read_file",
+  "search_code",
+  "create_issue",
+  "create_pull_request"
+] as const;
+
+export function isIdentifier(value: unknown): value is string {
+  return typeof value === "string" && identifierPattern.test(value);
+}
 
 export type AnyMCPToolName = SdkMcpToolDefinition["name"];
 

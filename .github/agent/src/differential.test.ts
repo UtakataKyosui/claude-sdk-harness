@@ -3,11 +3,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import test from "node:test";
-import { repositoryRoot } from "./config.js";
-import { DEFAULT_CONFIG } from "./default-config.js";
-import { dispatch, isAuthorizedIssueComment } from "./dispatch.js";
-import { parseCommand } from "./protocol.js";
-import { supportedRoles, type IssueCommentEvent } from "./types.js";
+import { repositoryRoot } from "./config.ts";
+import { DEFAULT_CONFIG } from "./default-config.ts";
+import { dispatch, isAuthorizedIssueComment } from "./dispatch.ts";
+import { parseCommand } from "./protocol.ts";
+import { supportedRoles, type IssueCommentEvent } from "./types.ts";
 
 // Differential test against the Lean model in proofs/ (issue #7).
 // The same table is evaluated by `lake env lean --run Proofs/Differential.lean` against the model.

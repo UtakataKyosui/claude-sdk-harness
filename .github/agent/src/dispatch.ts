@@ -1,9 +1,9 @@
 import { appendFile, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { loadConfig, repositoryRoot, validateConfig } from "./config.js";
-import { HarnessError, reportFailure } from "./failure.js";
-import { parseCommand, repositoryIdentity } from "./protocol.js";
-import type { HarnessConfig, IssueCommentEvent } from "./types.js";
+import { loadConfig, repositoryRoot, validateConfig } from "./config.ts";
+import { HarnessError, reportFailure } from "./failure.ts";
+import { parseCommand, repositoryIdentity } from "./protocol.ts";
+import type { HarnessConfig, IssueCommentEvent } from "./types.ts";
 
 export async function dispatch(
   env: NodeJS.ProcessEnv = process.env,

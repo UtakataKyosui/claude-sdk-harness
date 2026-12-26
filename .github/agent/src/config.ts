@@ -2,9 +2,8 @@ import { access } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { HarnessError } from "./failure.js";
-import { createGitHubTools } from "./github-tools.js";
-import { supportedRoles, type HarnessConfig } from "./types.js";
+import { HarnessError } from "./failure.ts";
+import { githubToolNames, isIdentifier, supportedRoles, type HarnessConfig } from "./types.ts";
 
 export function repositoryRoot(
   moduleUrl = import.meta.url,
@@ -50,7 +49,7 @@ export function validateConfig(config: HarnessConfig): void {
     throw new HarnessError("Configuration must define roles, skills, and mcps maps");
   }
 
-  const githubTools = new Set(createGitHubTools("", "").map(({ name }) => name));
+  const githubTools = new Set<unknown>(githubToolNames);
   const isToolList = (tools: unknown): boolean =>
     Array.isArray(tools) && tools.every((name) => githubTools.has(name));
 
@@ -86,10 +85,6 @@ export function validateConfig(config: HarnessConfig): void {
       throw new HarnessError(`Invalid MCP configuration: ${mcp}`);
     }
   }
-}
-
-export function isIdentifier(value: unknown): value is string {
-  return typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,62}$/.test(value);
 }
 
 function isWorkflowPath(value: unknown): value is string {
