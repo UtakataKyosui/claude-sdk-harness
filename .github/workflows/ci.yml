@@ -1,0 +1,148 @@
+name: CI
+
+# Runs code from pull requests, including forks, so it must stay read-only and secret-free.
+# workflows.test.ts checks that; see docs/site/docs/ci.md for the reasons.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# The privileged workflows restore the pnpm cache of the default branch. CI never writes one.
+cache-mode: none
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  agent:
+    name: Agent tests and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.11.1
+          package-manager-cache: false
+
+      - name: Set up pnpm with Corepack
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.4 --activate
+
+      - name: Install agent dependencies
+        run: pnpm --dir .github/agent install --frozen-lockfile
+
+      - name: Test
+        run: pnpm --dir .github/agent test
+
+      - name: Check types
+        run: pnpm --dir .github/agent typecheck
+
+  spec:
+    name: AEL specification
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AEL_NO_DAEMON: "1"
+    steps:
+      # HEAD^1 is the base branch on a pull request and the previous main on a push.
+      - name: Check out repository and its base
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.11.1
+          package-manager-cache: false
+
+      # --yes accepts a changed specification so that the code is checked against it.
+      # Whether that change is wanted is decided in review; the next step lists it.
+      - name: Check code against the specification
+        run: npx -y @0xff-ai/ael@0.2.0 check --yes --strict --depth --base HEAD^1
+
+      - name: List specification changes in the summary
+        run: |
+          npx -y @0xff-ai/ael@0.2.0 diff --base HEAD^1 HEAD >> "$GITHUB_STEP_SUMMARY" ||
+            echo "AEL could not compare the specifications. Read the diff of .ael/ instead." >> "$GITHUB_STEP_SUMMARY"
+
+  docs:
+    name: Documentation build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 24.11.1
+          package-manager-cache: false
+
+      - name: Set up pnpm with Corepack
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.4 --activate
+
+      - name: Install documentation dependencies
+        run: pnpm --dir docs/site install --frozen-lockfile
+
+      - name: Build
+        run: pnpm --dir docs/site build
+
+      - name: Run Blume doctor
+        run: pnpm --dir docs/site run doctor
+
+  lean:
+    name: Lean proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NIX_CONFIG: experimental-features = nix-command flakes
+    steps:
+      - name: Check out repository and its base
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      # The toolchain is about 2.6 GiB, so a pull request that cannot affect the proofs skips it.
+      # A paths filter would leave a required check pending. A failing git diff runs the build.
+      - name: Look for changes that affect the proofs
+        id: changes
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+            git diff --quiet HEAD^1 HEAD -- proofs flake.nix flake.lock .github/workflows/ci.yml; then
+            echo "The proofs were not built: no change in proofs/, flake.nix, flake.lock or ci.yml." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The installer script checks the hash of the Nix release it downloads.
+      - name: Install Nix
+        if: steps.changes.outputs.build == 'true'
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/install-nix" https://releases.nixos.org/nix/nix-2.35.4/install
+          echo "118c3dfa04bdc946b3f577365b9a295607142c9b920e2c07b184e266d62b1ee1  $RUNNER_TEMP/install-nix" | sha256sum --check
+          sh "$RUNNER_TEMP/install-nix" --no-daemon --no-channel-add --no-modify-profile
+          echo "$HOME/.nix-profile/bin" >> "$GITHUB_PATH"
+
+      - name: Build proofs and check them against the shared table
+        if: steps.changes.outputs.build == 'true'
+        working-directory: proofs
+        run: nix develop --no-update-lock-file ..#lean -c lake build

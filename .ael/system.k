@@ -136,11 +136,12 @@ ael.Component("runner") {
 
 ael.Component("workflows") {
     title = "Workflows"
-    statement = "claude-dispatcher.yml and the five claude-role-*.yml workflows: the event trigger, the owner condition on every job, and per-role GITHUB_TOKEN permissions. YAML is not a language AEL parses, so these files are bound as whole-file anchors and constrained only by tests."
+    statement = "claude-dispatcher.yml and the five claude-role-*.yml workflows: the event trigger, the owner condition on every job, and per-role GITHUB_TOKEN permissions. ci.yml: the checks that run on pull requests and on pushes to main, without the agent. YAML is not a language AEL parses, so these files are bound as whole-file anchors and constrained only by tests."
     preserves = [
         ref.invariant("owner_gate")
         ref.invariant("dispatch_output_is_role_only")
         ref.invariant("contents_permission_by_role")
+        ref.invariant("ci_is_unprivileged")
     ]
 }
 
@@ -245,6 +246,13 @@ ael.Invariant("contents_permission_by_role") {
     category = "security"
     title = "Contents permission by role"
     statement = "Each role workflow declares exactly contents, issues and pull-requests permissions. contents is read for the reviewer role and write for the other four roles, and every role covers the permissions its configured tools need."
+    scope = [ref.component("workflows")]
+}
+
+ael.Invariant("ci_is_unprivileged") {
+    category = "security"
+    title = "CI is unprivileged"
+    statement = "A workflow that does not run the agent starts only on pull_request or push, has contents: read as its only permission, uses no secret, keeps no git credentials, runs only on GitHub-hosted runners, and neither restores nor saves an Actions cache. Code from a pull request therefore cannot reach the owner's Claude token, write to the repository, or leave a cache that a privileged workflow restores."
     scope = [ref.component("workflows")]
 }
 
@@ -414,6 +422,7 @@ impl.Bind(ref.component("workflows")) {
         impl.file(".github/workflows/claude-role-designer.yml")
         impl.file(".github/workflows/claude-role-architect.yml")
         impl.file(".github/workflows/claude-role-maintainer.yml")
+        impl.file(".github/workflows/ci.yml")
     ]
 }
 
@@ -492,6 +501,13 @@ impl.Bind(ref.invariant("contents_permission_by_role")) {
     verified_by = [
         impl.symbol("role_workflow_permissions_cover_the_configured_tools_and_pin_contents_access")
         impl.symbol("configured_roles_role_workflows_and_dispatcher_jobs_are_the_same_five_roles")
+    ]
+}
+
+impl.Bind(ref.invariant("ci_is_unprivileged")) {
+    verified_by = [
+        impl.symbol("ci_stays_read_only_secret_free_and_apart_from_the_privileged_workflows")
+        impl.symbol("workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text")
     ]
 }
 

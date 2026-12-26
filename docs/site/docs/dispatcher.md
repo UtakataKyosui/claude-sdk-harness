@@ -54,7 +54,7 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 - 構文が正しくても `agent.config.ts` にない stack や MCP は `resolveSelections()` で拒否します。この場合 dispatcher は出力を書かずに失敗します（role job は実行されません）。
 - `instruction` は文字列データとして保持します。改行、`${{ }}`、`$(...)`、`::set-output` を含んでも解釈しません。
 
-`GITHUB_OUTPUT` に書くのは `role=<固定の5 role のいずれか>` の1行だけです。固定語彙で検証済みの値のため、delimiter 構文（`name<<EOF`）は不要で、instruction 由来の改行を含む値を書く経路はありません。Workflow の `${{ }}` は `if`、`env`、`with`、cache key だけで使い、`run:` には含みません。`github.event.comment.body` や issue の title/body は workflow に現れません。`needs.dispatch.outputs.role` は `if` の比較だけに使います。`workflows.test.ts` がこれらを静的に検査します。owner 条件は式全体の完全一致で比較するため、条件を足して緩める変更は失敗します。この6つ以外の workflow（`.yml` と `.yaml`）は、`pull_request` と `push` だけで起動し、secret を使わず `contents: read` だけを持つ CI に限ります。
+`GITHUB_OUTPUT` に書くのは `role=<固定の5 role のいずれか>` の1行だけです。固定語彙で検証済みの値のため、delimiter 構文（`name<<EOF`）は不要で、instruction 由来の改行を含む値を書く経路はありません。Workflow の `${{ }}` は `if`、`env`、`with`、cache key だけで使い、`run:` には含みません。`github.event.comment.body` や issue の title/body は workflow に現れません。`needs.dispatch.outputs.role` は `if` の比較だけに使います。`workflows.test.ts` がこれらを静的に検査します。owner 条件は式全体の完全一致で比較するため、条件を足して緩める変更は失敗します。この6つ以外の workflow（`.yml` と `.yaml`）は、`pull_request` と `push` だけで起動し、secret を使わず `contents: read` だけを持つ CI に限ります（[CI](ci.md)）。
 
 ## Role と workflow の一致
 

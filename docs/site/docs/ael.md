@@ -11,7 +11,7 @@ description: AEL（Agentic Engineering Language）で .ael/ の仕様を検査�
 
 [Issue #6](https://github.com/UtakataKyosui/claude-sdk-harness/issues/6) は、当初 `ael.sh` という名前の shell script を想定して、CLI 契約と実装後のテストを受け入れ条件にしています。このリポジトリに `ael.sh` という script はありません。ここで導入したのは既存の `ael` CLI による仕様検査で、Issue #6 の script に関する条件は満たしていません。
 
-AEL は開発時の検査ツールです。runner、dispatcher、workflow のどれからも呼ばれず、実行時には連携しません。検査は手動のコマンドで、CI にも hook にも組み込んでいません（理由は「CI と hook」を参照）。
+AEL は開発時の検査ツールです。runner、dispatcher、role workflow のどれからも呼ばれず、実行時には連携しません。検査は手元のコマンドと [CI](ci.md) で実行します。hook には組み込んでいません。
 
 ## AEL とは
 
@@ -84,6 +84,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `mcp_allowlist_matches_defined_tools` | 設定の tool 名は github MCP server の定義と一致し、role と server の両方が許可した tool だけを公開する | `config.test.ts`、`mastra-execution.test.ts`、`github-tools.test.ts` |
 | `pinned_repo_owned_skills` | skill は `.github/agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
 | `contents_permission_by_role` | `contents` は reviewer が `read`、他の4 role が `write`。3 permission だけを宣言する | `workflows.test.ts` |
+| `ci_is_unprivileged` | agent を動かさない workflow は `pull_request` と `push` だけで起動し、`contents: read` だけを持ち、secret、git の認証情報、Actions の cache を使わない | `workflows.test.ts` |
 | `issue_label_confirmed` | issue の create request に label を含め、応答で確認する | `github-tools.test.ts` |
 | `pr_label_failure_reported` | PR の label 付与に失敗したら close を試み、失敗を必ず返す（atomic ではない） | `github-tools.test.ts` |
 | `run_metadata_excludes_sensitive_text` | メタデータに prompt と model 出力を含めず、既知の秘密を伏せる | `mastra-runner.test.ts` |
@@ -99,9 +100,9 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
-ael check: 29 entities | 0 active changes | 0 errors, 0 warnings
+ael check: 30 entities | 0 active changes | 0 errors, 0 warnings
 coverage:  40/40 public TypeScript symbols covered by component ownership or explicit anchors (100%)
-verified by: 39/39 anchors resolved (not executed; run your test suite)
+verified by: 41/41 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと
@@ -112,7 +113,7 @@ verified by: 39/39 anchors resolved (not executed; run your test suite)
 - **ランタイム固有のテスト。** `mastra-execution.test.ts` のうち、role ごとに title を組み立てるテスト（`tools exposed at runtime match ...`）は AEL が索引化できず、束縛していません。tool 名の一致は同じファイルの別のテストで束縛しています。
 - **ドキュメントと skill の Markdown。** `docs/**` は AEL の既定で検査対象外です。`.github/agent/skills` の Markdown はソースとして解析されません。
 - **設定値のモデル化。** `agent.config.ts` の設定値（role ごとの tool など）を `Config` として表していません。
-- **実行時の連携。** AEL は runner や workflow から呼ばれません。
+- **実行時の連携。** AEL は runner や role workflow から呼ばれません。
 
 ## 仕様を変えるとき
 
@@ -122,7 +123,7 @@ verified by: 39/39 anchors resolved (not executed; run your test suite)
 
 ## CI と hook
 
-CI の job も hook も追加していません。`workflows.test.ts` は、agent を動かす6つの workflow 以外に、`pull_request` と `push` だけで起動し、secret を使わず `contents: read` だけを持つ workflow を許可しています。`ael check` を CI に組み込む場合はこの範囲で追加します（[Issue #16](https://github.com/UtakataKyosui/claude-sdk-harness/issues/16)）。AEL の CI gate の例は `npx -y @0xff-ai/ael@0.2.0 doc workflow` で読めます。
+`ci.yml` が PR と `main` への push で `ael check --yes --strict --depth` を実行し、仕様の差分を step summary に出します（[CI](ci.md)）。hook は追加していません。AEL の CI gate の例は `npx -y @0xff-ai/ael@0.2.0 doc workflow` で読めます。
 
 ## 参照
 
