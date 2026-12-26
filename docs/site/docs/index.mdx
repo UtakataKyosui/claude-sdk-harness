@@ -9,8 +9,11 @@ description: Claude Agent SDK ハーネスの設計・運用ドキュメント
 
 - [導入と配布](distribution.md): ほかのリポジトリから呼ぶ手順、権限、認証情報、版の指定
 - [アーキテクチャ](architecture.md): Action の構成と入力、イベントから結果までの流れ、責任分界
+- [reviewer の評価](evaluation.md): 欠陥を入れた変更で答えを測る方法、費用、採点の限界、基準の値
 - [Skill・MCP・Mod の実行契約](runtime.md): Skill と MCP が実行へ渡る経路、allowlist の一致条件、未合意の Mod 契約
 - [エージェントの役割](roles.md): 役割設計の原則と実装状況の扱い
+- [implementation の書き込み](implementation-design.md): 変更案を別の job が検証して draft PR にする仕組みと導入
+- [PR の更新](update-design.md): `implement.yml` が作った PR に続きの変更を加える条件
 - [Dispatcher、認証、label、artifact](dispatcher.md): owner 認証の範囲と organization の制限、認証の設計案、parser、label と artifact の失敗時挙動
 - [CLI](cli.md): Blume の実際のコマンドと、未確定のランタイム CLI 境界
 - [AEL による機械検査](ael.md): `.ael/` の仕様、`ael check` の実行方法（バージョン固定）、検査できる範囲とできない範囲

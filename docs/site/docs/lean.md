@@ -5,7 +5,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 
 ## 状態
 
-`proofs/` に Lean 4 の project があり、`.github/agent/src/protocol.ts` と `dispatch.ts` の安全性に関わる論理を **モデル化して証明** しています。Lean は開発時の検証で、[CI](ci.md) では関係するファイルを変えた PR と `main` への push で実行します。AEL と同じく、Action からは呼ばれません（[AEL による機械検査](ael.md)）。
+`proofs/` に Lean 4 の project があり、`agent/src/protocol.ts` と `dispatch.ts` の安全性に関わる論理を **モデル化して証明** しています。Lean は開発時の検証で、[CI](ci.md) では関係するファイルを変えた PR と `main` への push で実行します。AEL と同じく、Action からは呼ばれません（[AEL による機械検査](ael.md)）。
 
 次は実装していません。
 
@@ -68,7 +68,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 - **文字列。** モデルは Unicode code point の列、JavaScript は UTF-16 の code unit の列です。`\s` と `trim` の空白集合は BMP の範囲で同じものを `isWs` に書いていますが、これは JavaScript の仕様を読んで写したもので、機械的な照合ではありません。role や option のように比較する token は ASCII です。
 - **設定。** モデルの `Config` は role、skill profile（stack）、MCP の key だけです。`validateConfig` が見る tool 名、model、effort は含まず、`loadConfig` による Action の入力の反映も扱いません。`dispatch` が認証情報の数を確かめる処理も含みません（失敗が増えるだけで、出力は増えません）。role の一部だけを使う設定は `Config` で表せます。
 - **event。** モデルは `dispatch` が読む field だけを持つ `Event` です。表の `eventRaw`（event file の生の文字列）は、内容によらず「解析できない payload」としてモデルに渡し、`failed` と見なします。JSON として正しい `null` は TypeScript でも `TypeError` で `failed` ですが、`5` のような object でない値は TypeScript では `skipped` になりえ、モデルとは結果が分かれます（どちらも出力は生じません。表には解析できない文字列だけを含めています）。`performed_via_github_app` は、null か欠落なら `false`、それ以外なら `true` の1つの値（`commentViaApp`）として持ちます。数値は、指数が 0 の JSON 整数だけを整数として読むため、`8.0` のような表記は TypeScript と異なる扱いになりえます。
-- **runner の再確認。** runner が GitHub API で comment を取り直し、作者、本文、`performed_via_github_app` を確かめる処理はモデルの外です。`mastra-execution.test.ts` で確認しています。
+- **runner の再確認。** runner が GitHub API で comment を取り直し、作者、本文、`performed_via_github_app` を確かめる処理はモデルの外です。`mastra-execution.test.ts` で確認しています。過去の comment の選別もモデルの外で、`conversation.test.ts` で確認しています。
 - **出力の書き込み。** ファイルへの書き込みの失敗、`GITHUB_OUTPUT` の内容そのもの、Action の step の解釈、起動した comment のリアクションはモデルの外です。
 - **定理 `gate_org_never_accepts` の仮定。** GitHub のユーザー名と organization 名は同じ名前空間にあり、重ならないことを仮定します。この仮定は Lean の中では証明していません。実装は login を大文字小文字を区別して比較するため、実際の判定は仮定より厳しくなります。
 - **parser の再帰。** `parseOpts` は入力の長さで停止性を証明した再帰関数で、TypeScript の `while` と対応します。
@@ -77,7 +77,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 
 モデルと実装のずれを部分的に検出するため、共通の表 `proofs/fixtures/protocol-cases.json` を両方で評価します。
 
-- TypeScript: `.github/agent/src/differential.test.ts` が、実際の `parseCommand`、`isAuthorizedIssueComment`、`dispatch` に表を適用します。`pnpm test` に含まれ、Lean は不要です（JSON を読むだけです）。
+- TypeScript: `agent/src/differential.test.ts` が、実際の `parseCommand`、`isAuthorizedIssueComment`、`dispatch` に表を適用します。`pnpm test` に含まれ、Lean は不要です（JSON を読むだけです）。
 - Lean: `proofs/Proofs/Differential.lean` が同じ表をモデルに適用します。`lake build` の中で実行され、不一致があれば build が失敗します。
 
 表は parse、gate、dispatch の 3 種類で、空白の種類（NBSP、全角空白、BOM、` `）、識別子の長さの境界、重複・未知・不正な option、数値の安全整数の境界、GitHub App 経由の投稿、owner 以外による再実行、organization の repository、instruction への注入文字列を含みます。両側の期待値は同じファイルから読むため、どちらかが食い違うと、その側のテストが失敗します。
@@ -110,7 +110,7 @@ nix develop ..#lean -c lake env lean --run Proofs/Differential.lean
 TypeScript 側は次です。
 
 ```sh
-cd .github/agent
+cd agent
 pnpm test
 pnpm typecheck
 ```

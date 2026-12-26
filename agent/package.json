@@ -1,0 +1,27 @@
+{
+  "name": "claude-sdk-harness-runtime",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@9.15.9+sha512.68046141893c66fad01c079231128e9afb89ef87e2691d69e4d40eee228988295fd4682181bae55b58418c3a253bde65a505ec7c5f9403ece5cc3cd37dcf2531",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "eval": "node eval/run.ts",
+    "mcp:types": "node --import tsx src/generate-mcp-types.ts",
+    "test": "tsx --test src/*.test.ts eval/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.358",
+    "@mastra/core": "1.89.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@octokit/openapi-types": "30.0.0",
+    "@octokit/openapi-webhooks-types": "12.2.0",
+    "@types/node": "26.6.12",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

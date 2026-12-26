@@ -22,6 +22,23 @@ inputs:
   effort:
     description: Effort for every role (low, medium, high, xhigh or max). Defaults to the bundled effort.
     required: false
+  max_turns:
+    description: Most round trips with the model for every role, from 1 to 100. Defaults to the bundled limit of each role.
+    required: false
+  max_budget_usd:
+    description: Estimated cost in USD at which a run stops, above 0 and up to 1000. No limit by default.
+    required: false
+  propose_changes:
+    description: For implement.yml only. "true" lets the implementation role propose file changes, which a second job writes.
+    required: false
+  protected_paths:
+    description: For implement.yml only. Comma-separated files and directories that a proposal may not change.
+    required: false
+
+outputs:
+  proposal:
+    description: '"true" when the run left a proposal in the artifact claude-proposal.'
+    value: ${{ steps.run.outputs.proposal }}
 
 # Actions are pinned by commit here: actions.lock covers only workflows of this repository, not callers.
 # The code runs from the action's own directory. Nothing in the caller's workspace is read.
@@ -43,15 +60,17 @@ runs:
         HARNESS_ROLES: ${{ inputs.roles }}
         HARNESS_MODEL: ${{ inputs.model }}
         HARNESS_EFFORT: ${{ inputs.effort }}
+        HARNESS_MAX_TURNS: ${{ inputs.max_turns }}
+        HARNESS_MAX_BUDGET_USD: ${{ inputs.max_budget_usd }}
         HARNESS_HAS_OAUTH_TOKEN: ${{ inputs.claude_code_oauth_token != '' }}
         HARNESS_HAS_API_KEY: ${{ inputs.anthropic_api_key != '' }}
-      run: node "$GITHUB_ACTION_PATH/.github/agent/dispatch.ts"
+      run: node "$GITHUB_ACTION_PATH/agent/dispatch.ts"
 
     - name: Install the agent
       if: steps.gate.outputs.role != ''
       shell: bash
       run: |
-        cd "$GITHUB_ACTION_PATH/.github/agent"
+        cd "$GITHUB_ACTION_PATH/agent"
         corepack pnpm install --frozen-lockfile --prod --ignore-scripts
 
     - name: Run the agent
@@ -66,8 +85,24 @@ runs:
         HARNESS_ROLES: ${{ inputs.roles }}
         HARNESS_MODEL: ${{ inputs.model }}
         HARNESS_EFFORT: ${{ inputs.effort }}
+        HARNESS_MAX_TURNS: ${{ inputs.max_turns }}
+        HARNESS_MAX_BUDGET_USD: ${{ inputs.max_budget_usd }}
         HARNESS_ARTIFACT_DIRECTORY: ${{ runner.temp }}/claude-sdk-harness
-      run: node "$GITHUB_ACTION_PATH/.github/agent/mastra-runner.ts"
+        HARNESS_PROPOSAL_DIRECTORY: ${{ inputs.propose_changes == 'true' && format('{0}/claude-proposal', runner.temp) || '' }}
+        HARNESS_PROTECTED_PATHS: ${{ inputs.protected_paths }}
+      run: node "$GITHUB_ACTION_PATH/agent/mastra-runner.ts"
+
+    # A new attempt of the run replaces the proposal of the earlier one.
+    - name: Upload the proposal
+      id: proposal
+      if: steps.run.outputs.proposal == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: claude-proposal
+        path: ${{ runner.temp }}/claude-proposal/proposal.json
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 1
 
     # always() also covers a failed install and a cancelled run.
     - name: Mark the comment
@@ -75,8 +110,9 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github_token }}
-        HARNESS_RUN_OUTCOME: ${{ steps.run.outcome }}
-      run: node "$GITHUB_ACTION_PATH/.github/agent/finish.ts"
+        HARNESS_RUN_OUTCOME: ${{ steps.proposal.outcome == 'failure' && 'failure' || steps.run.outcome }}
+        HARNESS_PROPOSAL: ${{ steps.run.outputs.proposal }}
+      run: node "$GITHUB_ACTION_PATH/agent/finish.ts"
 
     - name: Upload run metadata
       if: always() && steps.gate.outputs.role != ''

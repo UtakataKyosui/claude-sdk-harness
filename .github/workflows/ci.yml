@@ -40,13 +40,13 @@ jobs:
           corepack prepare pnpm@9.15.4 --activate
 
       - name: Install agent dependencies
-        run: pnpm --dir .github/agent install --frozen-lockfile
+        run: pnpm --dir agent install --frozen-lockfile
 
       - name: Test
-        run: pnpm --dir .github/agent test
+        run: pnpm --dir agent test
 
       - name: Check types
-        run: pnpm --dir .github/agent typecheck
+        run: pnpm --dir agent typecheck
 
   production:
     name: Production runner smoke test
@@ -66,11 +66,11 @@ jobs:
 
       - name: Install production dependencies
         run: |
-          cd .github/agent
+          cd agent
           corepack pnpm install --frozen-lockfile --prod --ignore-scripts
 
       - name: Exercise the runner with mock services
-        run: node --test .github/agent/src/production-smoke.test.ts
+        run: node --test agent/src/production-smoke.test.ts
 
   # Loads action.yml on a real runner. The event is not a comment, so the gate ends the action.
   action:

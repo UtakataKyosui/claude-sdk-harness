@@ -96,8 +96,8 @@ jobs:
 - **書き込める人が所有者だけのリポジトリで使ってください。** リポジトリに書き込める人は、別のワークフローを作って secret を読み出せます。これは GitHub の仕様で、この Action では防げません。
 - **Action だけを置いた job で使ってください。** 同じ job の前の step は、Action が動く環境を変えられます。
 - **issue や PR の文章に、Claude への指示が仕込まれることがあります。** 道具を絞っていますが、不要な issue や PR が作られる可能性は残ります。
-- **できるのは提案までです。** ファイルの変更、commit、ブランチの作成はできません。PR は、すでにあるブランチから作るだけです。
-- **会話は続きません。** Claude に渡るのは、その issue か PR の題名と本文、起動した comment だけです。ほかの comment や前回の答えは読みません。
+- **この Action は、ファイルを変更できません。** PR は、すでにあるブランチから作るだけです。Claude に変更を書かせるには、別の権限で動く [`implement.yml`](implementation-design.md#導入)を使います（未リリース）。
+- **渡る会話は、同じ issue か PR（`implement.yml` が作った PR では元の Issue も）の、所有者の comment と Claude の答えだけです。** ほかの人の comment は渡しません。件数の上限や見分け方の限界は[過去の comment](dispatcher.md#過去の-comment)にあります。
 
 ## 版の指定
 
@@ -122,4 +122,4 @@ GitHub Marketplace には載せていません。載せなくても `uses:` で�
 
 ## ライセンス
 
-このリポジトリのコードは MIT、取り込んだ pstack スキルも MIT です。それぞれの著作権表示とライセンスを保持します。Claude Agent SDK の README は [Anthropic Commercial Terms](https://www.anthropic.com/legal/commercial-terms) を参照しています。`.github/agent/package.json` は依存関係を管理するための非公開パッケージで、npm では配布しません。
+このリポジトリのコードは MIT、取り込んだ pstack スキルも MIT です。それぞれの著作権表示とライセンスを保持します。Claude Agent SDK の README は [Anthropic Commercial Terms](https://www.anthropic.com/legal/commercial-terms) を参照しています。`agent/package.json` は依存関係を管理するための非公開パッケージで、npm では配布しません。

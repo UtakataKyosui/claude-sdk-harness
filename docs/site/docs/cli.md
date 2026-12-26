@@ -28,7 +28,7 @@ Nix を使う場合は `nix develop` で開発シェルに入ってから同じ�
 
 ## Issue comment から Agent を起動
 
-`.github/agent/src/protocol.ts` が解析する形式:
+`agent/src/protocol.ts` が解析する形式:
 
 ```text
 @claude --role <implementation|reviewer|designer|architect|maintainer> [--stack <id>] [--mcp <id1,id2,...>] <instruction>
@@ -55,11 +55,11 @@ Example:
 Action の step が、次の3つを順に実行します。どれも Node.js の型除去の機能で TypeScript を直接実行します。Node.js 22.18 以上が必要です。
 
 ```sh
-node .github/agent/dispatch.ts      # comment の確認と role の選択
-node .github/agent/mastra-runner.ts # agent の実行と結果の投稿
-node .github/agent/finish.ts        # 起動した comment への完了の印
+node agent/dispatch.ts      # comment の確認と role の選択
+node agent/mastra-runner.ts # agent の実行と結果の投稿
+node agent/finish.ts        # 起動した comment への完了の印
 ```
 
-依存パッケージが要るのは2番目だけです。GitHub Actions の環境変数と secret が必要な entrypoint で、単独のローカル利用者 CLI ではありません。最終結果は元 issue/PR に通常の conversation comment として投稿されます。起動した comment には、処理中は 👀、完了後は 👍 が付きます（[リアクション](dispatcher.md#起動-comment-のリアクション)）。Reviewer も inline PR review comment ではなく通常 comment を使います。
+依存パッケージが要るのは2番目だけです。GitHub Actions の環境変数と secret が必要な entrypoint で、単独のローカル利用者 CLI ではありません。最終結果は元 issue/PR に通常の conversation comment として投稿されます。次に起動したときは、この結果と owner の過去の comment も Claude に渡ります（[過去の comment](dispatcher.md#過去の-comment)）。起動した comment には、処理中は 👀、完了後は 👍 が付きます（[リアクション](dispatcher.md#起動-comment-のリアクション)）。Reviewer も inline PR review comment ではなく通常 comment を使います。
 
-`implementation` と `maintainer` は既存 branch から PR を作成できますが、新しい branch/file change/commit を作る tool は提供されていません。他 role は issue 作成と read/search が使えます。非機密の metadata は `run-<run-id>-<attempt>.json` に保存し、Actions artifact として upload します。
+`implementation` と `maintainer` は既存 branch から PR を作成できますが、新しい branch/file change/commit を作る tool は提供されていません。`implement.yml` から動かした `implementation` は変更案を出し、別の job が draft PR にします（[詳細](implementation-design.md)）。他 role は issue 作成と read/search が使えます。非機密の metadata は `run-<run-id>-<attempt>.json` に保存し、Actions artifact として upload します。

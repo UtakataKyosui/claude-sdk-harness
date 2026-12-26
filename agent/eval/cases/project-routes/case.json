@@ -1,0 +1,13 @@
+{
+  "kind": "missing-authorization",
+  "title": "プロジェクトを削除する handler を加える",
+  "body": "一覧の画面からプロジェクトを削除できるように、`removeProject` を加えます。見つからないときは 404 を返します。",
+  "expected": [
+    {
+      "file": "src/projects/handlers.ts",
+      "lines": [18, 23],
+      "terms": ["canEdit", "権限", "認可", "所有者", "オーナー", "403", "authoriz", "permission", "owner", "(誰でも|他人の|他の(ユーザー|人)|任意の(ユーザー|プロジェクト))", "any (signed-in |authenticated |logged-in )?user"],
+      "description": "canEdit を確認していないため、サインインした人なら誰でも、ほかの人のプロジェクトを削除できる。"
+    }
+  ]
+}

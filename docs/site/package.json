@@ -27,7 +27,13 @@
       "tar@>=7.0.0 <8.0.0": ">=8.0.0",
       "tar@<8.0.2": ">=8.0.2",
       "css-what@>=3.0.0 <8.1.0": ">=8.1.0",
-      "css-what@>=2.0.0 <8.1.0": ">=8.1.0"
+      "css-what@>=2.0.0 <8.1.0": ">=8.1.0",
+      "epub-gen-memory@1>css-select": "^7.0.0",
+      "epub-gen-memory@1>dom-serializer": "^3.2.0",
+      "epub-gen-memory@1>domutils": "^4.1.0",
+      "epub-gen-memory@1>htmlparser2": "^12.0.0",
+      "svgo@4>css-select": "^7.0.0",
+      "path-to-regexp@>=4.0.0 <6.3.0": "^6.3.0"
     }
   }
 }

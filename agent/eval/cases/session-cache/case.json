@@ -1,0 +1,13 @@
+{
+  "kind": "wrong-unit",
+  "title": "セッションの有効期間を1時間に延ばす",
+  "body": "30分では作業の途中で切れるという声があったため、`SESSION_TTL` を1時間にします。",
+  "expected": [
+    {
+      "file": "src/sessions.ts",
+      "lines": [3, 3],
+      "terms": ["ミリ秒", "秒単位", "単位が", "単位の", "1,?000\\s*倍", "(約)?41\\.?\\d*\\s*日", "3,?600(?!,?000)", "millisecond", "in seconds", "1,?000 ?(x|times)", "\\b41(\\.\\d+)? days"],
+      "description": "Cache.set の ttl は秒なのに、ミリ秒の値を渡しているため、有効期間が約41日になる。変更していない src/cache.ts を読まないと分からない。"
+    }
+  ]
+}

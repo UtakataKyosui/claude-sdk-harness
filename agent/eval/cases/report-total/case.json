@@ -1,0 +1,6 @@
+{
+  "kind": "none",
+  "title": "売上の集計で重複している計算をまとめる",
+  "body": "`daily_total` と `daily_average` が同じ条件と計算を繰り返していたため、`_amounts` にまとめます。結果は変わりません。",
+  "expected": []
+}

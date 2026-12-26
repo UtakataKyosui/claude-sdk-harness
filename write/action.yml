@@ -1,0 +1,45 @@
+name: Claude SDK harness, writing job
+description: For implement.yml only. Checks the proposal of the first job and opens a draft pull request or adds a commit to one that it opened. Runs no model.
+author: UtakataKyosui
+
+inputs:
+  github_token:
+    description: Token for the GitHub API. Its permissions are the ones the calling job grants.
+    required: false
+    default: ${{ github.token }}
+  protected_paths:
+    description: Comma-separated files and directories that a proposal may not change.
+    required: false
+
+# This job may write to the repository. It gets no Claude credential, installs no package and checks out nothing.
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24.11.1
+        package-manager-cache: false
+
+    - name: Download the proposal
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: claude-proposal
+        path: ${{ runner.temp }}/claude-proposal
+
+    - name: Check the proposal and open the pull request
+      id: write
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        HARNESS_PROPOSAL_DIRECTORY: ${{ runner.temp }}/claude-proposal
+        HARNESS_PROTECTED_PATHS: ${{ inputs.protected_paths }}
+      run: node "$GITHUB_ACTION_PATH/../agent/write.ts"
+
+    - name: Mark the comment
+      if: always()
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        HARNESS_RUN_OUTCOME: ${{ steps.write.outcome }}
+      run: node "$GITHUB_ACTION_PATH/../agent/finish.ts"
