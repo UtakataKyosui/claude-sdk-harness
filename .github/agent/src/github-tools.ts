@@ -1,7 +1,7 @@
 import { tool, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { z } from "zod";
-import { HarnessError } from "./failure.js";
-import type { AnyMCPToolName, McpConfig } from "./types.js";
+import { HarnessError } from "./failure.ts";
+import type { AnyMCPToolName, McpConfig } from "./types.ts";
 
 const LABEL = "Agent Generated";
 const API_ROOT = "https://api.github.com";

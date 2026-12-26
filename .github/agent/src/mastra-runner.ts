@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { createSdkMcpServer, query, type SdkMcpToolDefinition } from "@anthropic-ai/claude-agent-sdk";
 import { createStep, createWorkflow } from "@mastra/core/workflows";
 import { z } from "zod";
-import { isIdentifier, loadConfig, repositoryRoot, validateConfig } from "./config.js";
-import { resolveSelections, isAuthorizedIssueComment } from "./dispatch.js";
-import { claudeFailure, describeFailure, HarnessError, reportFailure, safeError } from "./failure.js";
+import { loadConfig, repositoryRoot, validateConfig } from "./config.ts";
+import { resolveSelections, isAuthorizedIssueComment } from "./dispatch.ts";
+import { claudeFailure, describeFailure, HarnessError, reportFailure, safeError } from "./failure.ts";
 import {
   createGitHubTools,
   postIssueComment,
@@ -14,8 +14,9 @@ import {
   restrictMcpTools,
   type CommentReaction,
   type Fetcher
-} from "./github-tools.js";
-import { parseCommand } from "./protocol.js";
+} from "./github-tools.ts";
+import { parseCommand } from "./protocol.ts";
+import { isIdentifier } from "./types.ts";
 import type {
   AgentRoleConfig,
   GitHubComment,
@@ -23,7 +24,7 @@ import type {
   HarnessConfig,
   IssueCommentEvent,
   McpConfig
-} from "./types.js";
+} from "./types.ts";
 
 export const SKILLS_DIRECTORY = ".github/agent/skills";
 export const MCP_SERVER_NAME = "github";

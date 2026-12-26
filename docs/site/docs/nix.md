@@ -73,7 +73,7 @@ nix develop -c node --version
 | --- | --- | --- |
 | プロジェクト独自の Nix binary cache | なし | `flake.nix` に `nixConfig` の substituter や公開鍵はありません。運用もしていません。 |
 | Nix の substituter | 利用者の Nix 設定に依存 | 標準設定の `cache.nixos.org` は nixpkgs の成果物を配布します。 |
-| GitHub Actions の pnpm store cache | あり（dispatcher と role workflows） | Nix の cache ではありません。 |
+| GitHub Actions の pnpm store cache | あり（role workflows） | Nix の cache ではありません。 |
 
 ### Nix の substituter
 
@@ -83,7 +83,7 @@ flake はプロジェクト専用の substituter を追加しません。追加�
 
 ### GitHub Actions の pnpm store cache
 
-`.github/workflows/claude-dispatcher.yml` と `claude-role-*.yml` の各 workflow は、`actions/cache` で `~/.local/share/pnpm/store` を保存・復元します。キーは `.github/agent/pnpm-lock.yaml` の hash です。この cache の対象は `.github/agent` の pnpm 依存で、Nix の成果物や `docs/site` の依存は含みません。これらの workflow は Nix をインストールも実行もしません。Nix を使うのは [CI](ci.md) の Lean の job だけで、`cache.nixos.org` から取得し、Actions の cache は使いません。また、pnpm store cache の hit も、この文書では確認していません。実際の hit や miss は workflow の実行ログで確認します。
+`.github/workflows/claude-role-*.yml` の各 workflow は、`actions/cache` で `~/.local/share/pnpm/store` を保存・復元します。キーは `.github/agent/pnpm-lock.yaml` の hash です。この cache の対象は `.github/agent` の pnpm 依存で、Nix の成果物や `docs/site` の依存は含みません。Dispatcher は依存パッケージを使わないため、cache も使いません。これらの workflow は Nix をインストールも実行もしません。Nix を使うのは [CI](ci.md) の Lean の job だけで、`cache.nixos.org` から取得し、Actions の cache は使いません。また、pnpm store cache の hit も、この文書では確認していません。実際の hit や miss は workflow の実行ログで確認します。
 
 Blume の依存関係は `docs/site/pnpm-lock.yaml` と frozen-lockfile install で固定します。
 

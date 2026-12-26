@@ -1,4 +1,4 @@
-import type { HarnessConfig } from "./types.js";
+import type { HarnessConfig } from "./types.ts";
 
 export const DEFAULT_CONFIG = {
   roles: {

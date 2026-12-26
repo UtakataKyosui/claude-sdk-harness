@@ -4,11 +4,11 @@ import { cp, mkdir, mkdtemp, readdir, rm, symlink, unlink, writeFile } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { format } from "node:util";
-import { collectAgentResult, loadPinnedSkills, redactSensitiveOutput, runMastraWorkflow, writeRunArtifact } from "./mastra-runner.js";
-import { loadConfig, repositoryRoot } from "./config.js";
-import { describeFailure, HarnessError, reportFailure } from "./failure.js";
-import { DEFAULT_CONFIG } from "./default-config.js";
-import type { HarnessConfig } from "./types.js";
+import { collectAgentResult, loadPinnedSkills, redactSensitiveOutput, runMastraWorkflow, writeRunArtifact } from "./mastra-runner.ts";
+import { loadConfig, repositoryRoot } from "./config.ts";
+import { describeFailure, HarnessError, reportFailure } from "./failure.ts";
+import { DEFAULT_CONFIG } from "./default-config.ts";
+import type { HarnessConfig } from "./types.ts";
 
 test("Mastra runs the SDK operation as a workflow step and returns its output", async () => {
   const result = await runMastraWorkflow("task", async (prompt) => `answer:${prompt}`);

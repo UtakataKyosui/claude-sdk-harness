@@ -12,7 +12,7 @@ import ael.ref
 
 ael.Component("types") {
     title = "Shared types"
-    statement = "Role vocabulary, identifier pattern, and the config and webhook event types shared by every other component."
+    statement = "Role and tool vocabulary, identifier check, and the config and webhook event types shared by every other component."
     forbids = [
         ael.Forbid(ref.component("config")) { reason = "types is a leaf below config; importing upward creates a cycle." }
         ael.Forbid(ref.component("github_tools")) { reason = "types is a leaf below github_tools; importing upward creates a cycle." }
@@ -44,7 +44,7 @@ ael.Component("github_tools") {
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
     ]
     forbids = [
-        ael.Forbid(ref.component("config")) { reason = "config.ts imports github-tools.ts to learn the tool names; the reverse import would be a cycle." }
+        ael.Forbid(ref.component("config")) { reason = "The tools take the token, repository and event values as arguments and do not depend on the configuration." }
         ael.Forbid(ref.component("protocol")) { reason = "github-tools is below the command parser; importing upward creates a cycle." }
         ael.Forbid(ref.component("dispatcher")) { reason = "github-tools is below the dispatcher; importing upward creates a cycle." }
         ael.Forbid(ref.component("runner")) { reason = "github-tools is below the runner; importing upward creates a cycle." }
@@ -59,14 +59,14 @@ ael.Component("github_tools") {
 
 ael.Component("config") {
     title = "Configuration"
-    statement = "Loads agent.config.ts (or the bundled default) and validates roles, skill profiles and MCP allowlists against the tools that github_tools actually defines."
+    statement = "Loads agent.config.ts (or the bundled default) and validates roles, skill profiles and MCP allowlists against the fixed tool vocabulary."
     uses = [
-        ael.Use(ref.component("types")) { purpose = "Uses the role vocabulary and the HarnessConfig type." }
-        ael.Use(ref.component("github_tools")) { purpose = "validateConfig derives the set of valid tool names from createGitHubTools." }
+        ael.Use(ref.component("types")) { purpose = "Uses the role and tool vocabulary, isIdentifier and the HarnessConfig type." }
         ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
     ]
     forbids = [
-        ael.Forbid(ref.component("protocol")) { reason = "protocol.ts imports config.ts for isIdentifier; the reverse import would be a cycle." }
+        ael.Forbid(ref.component("github_tools")) { reason = "github_tools loads the Claude Agent SDK. The dispatcher loads config before any package is installed." }
+        ael.Forbid(ref.component("protocol")) { reason = "The configuration does not depend on the comment grammar." }
         ael.Forbid(ref.component("dispatcher")) { reason = "dispatcher imports config; the reverse import would be a cycle." }
         ael.Forbid(ref.component("runner")) { reason = "runner imports config; the reverse import would be a cycle." }
     ]
@@ -80,10 +80,10 @@ ael.Component("protocol") {
     title = "Command protocol"
     statement = "Pure parser for the comment command and the repository identity check; it touches no I/O."
     uses = [
-        ael.Use(ref.component("types")) { purpose = "Uses the fixed role vocabulary and the command type." }
-        ael.Use(ref.component("config")) { purpose = "Uses isIdentifier to validate option values." }
+        ael.Use(ref.component("types")) { purpose = "Uses the fixed role vocabulary, isIdentifier and the command type." }
     ]
     forbids = [
+        ael.Forbid(ref.component("config")) { reason = "The grammar does not depend on the configuration; dispatcher resolves selections against it." }
         ael.Forbid(ref.component("github_tools")) { reason = "The parser handles untrusted comment text and must not reach the GitHub API tools." }
         ael.Forbid(ref.component("runner")) { reason = "The parser handles untrusted comment text and must not reach the agent execution path." }
         ael.Forbid(ref.component("dispatcher")) { reason = "dispatcher imports protocol; the reverse import would be a cycle." }
@@ -102,16 +102,17 @@ ael.Component("dispatcher") {
     ]
     forbids = [
         ael.Forbid(ref.component("runner")) {
-            reason = "The dispatcher job runs with read-only permissions (asserted by workflows.test.ts) and must not load the agent execution path. Direct imports only: it reaches github_tools indirectly through config.validateConfig."
+            reason = "The dispatcher job runs with read-only permissions (asserted by workflows.test.ts) and must not load the agent execution path, whose packages are not installed in that job."
         }
         ael.Forbid(ref.component("github_tools")) {
-            reason = "The dispatcher must not import the GitHub write tools directly. The indirect path through config.validateConfig, which only reads tool names, is accepted and not checked."
+            reason = "The dispatcher must not reach the GitHub write tools, and github_tools loads the Claude Agent SDK, which is not installed in that job."
         }
     ]
     preserves = [
         ref.invariant("owner_gate")
         ref.invariant("dispatch_output_is_role_only")
         ref.invariant("configured_selections_only")
+        ref.invariant("gate_needs_no_packages")
     ]
 }
 
@@ -228,6 +229,13 @@ ael.Invariant("configured_selections_only") {
     title = "Configured selections only"
     statement = "A stack or MCP that agent.config.ts does not define fails the dispatcher without writing any output."
     scope = [ref.component("dispatcher")]
+}
+
+ael.Invariant("gate_needs_no_packages") {
+    category = "security"
+    title = "Gate runs before any package"
+    statement = "The dispatcher runs on Node.js alone: its import graph contains no installed package, and its job installs none. Nothing is therefore downloaded or executed from the registry before the comment has been checked."
+    scope = [ref.component("dispatcher"), ref.component("config"), ref.component("workflows")]
 }
 
 ael.Invariant("mcp_allowlist_matches_defined_tools") {
@@ -356,7 +364,10 @@ ael.Decision("pinned_repo_owned_skills_only") {
 # Bindings: ownership
 # ---------------------------------------------------------------------------
 
-impl.Bind(ref.component("types")) { owns = [impl.glob(".github/agent/src/types.ts")] }
+impl.Bind(ref.component("types")) {
+    owns = [impl.glob(".github/agent/src/types.ts")]
+    code = [impl.symbol("isIdentifier")]
+}
 
 impl.Bind(ref.component("failure")) {
     owns = [impl.glob(".github/agent/src/failure.ts")]
@@ -378,7 +389,6 @@ impl.Bind(ref.component("config")) {
     code = [
         impl.symbol("loadConfig")
         impl.symbol("validateConfig")
-        impl.symbol("isIdentifier")
     ]
 }
 
@@ -485,6 +495,13 @@ impl.Bind(ref.invariant("configured_selections_only")) {
     verified_by = [
         impl.symbol("resolves_only_configured_stack_and_mcp_selections")
         impl.symbol("unknown_stack_or_mcp_selections_fail_the_dispatcher_without_any_output")
+    ]
+}
+
+impl.Bind(ref.invariant("gate_needs_no_packages")) {
+    verified_by = [
+        impl.symbol("the_dispatcher_runs_on_node_js_alone_before_any_package_is_installed")
+        impl.symbol("workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text")
     ]
 }
 

@@ -1,7 +1,7 @@
 # Agent harness runtime
 
 This directory is distributed with the repository and has its own package
-manifest and requires Node.js 22.13 or newer. Install and validate it with:
+manifest and requires Node.js 22.18 or newer. Install and validate it with:
 
 ```sh
 pnpm --dir .github/agent install --frozen-lockfile
@@ -25,6 +25,10 @@ re-run by anyone but the owner (`GITHUB_TRIGGERING_ACTOR`), validates the
 repository identity, and rejects malformed, unknown, and duplicate options. The
 instruction is never placed in a workflow output, shell command, or workflow
 expression; the only output is `role=<one of the five fixed roles>`.
+
+`node .github/agent/dispatch.ts` runs this check with Node.js alone. Keep every module
+it imports free of installed packages (type-only imports are erased) and import
+local files with their `.ts` extension; `src/gate-entry.test.ts` checks this.
 
 The exact owner match means an organization-owned repository cannot be started
 by an ordinary user comment, because the organization login never equals a

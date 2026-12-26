@@ -23,7 +23,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 | Lean の定義 | 対応する TypeScript |
 | --- | --- |
 | `takeToken`, `trim`, `isWs` | `protocol.ts` の `takeToken`、`String.prototype.trim`、正規表現の `\s` |
-| `isIdentifier`, `supportedRoles` | `config.ts` の `isIdentifier`、`types.ts` の `supportedRoles` |
+| `isIdentifier`, `supportedRoles` | `types.ts` の `isIdentifier` と `supportedRoles` |
 | `parseOpts`, `parseCommand` | `protocol.ts` の `parseCommand`（option の `while` loop を含む） |
 | `repositoryIdentity` | `protocol.ts` の `repositoryIdentity` |
 | `isAuthorizedIssueComment`, `gate` | `dispatch.ts` の `isAuthorizedIssueComment` と、`GITHUB_EVENT_NAME === "issue_comment"` の判定 |

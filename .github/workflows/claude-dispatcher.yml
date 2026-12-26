@@ -34,26 +34,12 @@ jobs:
         uses: actions/setup-node@v7.2.0
         with:
           node-version: 24.11.1
+          package-manager-cache: false
 
-      - name: Set up pnpm with Corepack
-        run: |
-          corepack enable
-          corepack prepare pnpm@9.15.4 --activate
-
-      - name: Cache pnpm store
-        uses: actions/cache@v6.1.0
-        with:
-          path: ~/.local/share/pnpm/store
-          key: ${{ runner.os }}-${{ runner.arch }}-pnpm-v9-${{ hashFiles('.github/agent/pnpm-lock.yaml') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-pnpm-v9-
-
-      - name: Install agent dependencies
-        run: pnpm --dir .github/agent install --frozen-lockfile
-
+      # The gate uses only Node.js, so nothing is installed before the comment has been checked.
       - name: Dispatch comment
         id: dispatch
-        run: pnpm --dir .github/agent exec tsx dispatch.ts
+        run: node .github/agent/dispatch.ts
 
   implementation:
     needs: dispatch

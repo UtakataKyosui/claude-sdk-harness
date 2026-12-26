@@ -63,9 +63,9 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 宣言した `uses` は現在の import と一致します（`ael reconcile` で divergence 0、absence 0）。主な禁止境界は次のとおりです。
 
-- `protocol` は `runner`、`github_tools`、`dispatcher` を import してはいけません。
-- `dispatcher` は `runner` と `github_tools` を直接 import してはいけません。
-- `github_tools` と `config` は、上位のコンポーネントへ向かう import を禁止します（`config.ts` が `github-tools.ts` を import するため、逆向きは循環になります）。
+- `protocol` は `runner`、`github_tools`、`dispatcher`、`config` を import してはいけません。
+- `dispatcher` と、それが読む `config` は、`runner` と `github_tools` を import してはいけません。どちらも Claude Agent SDK を読み込みますが、dispatcher の job には依存パッケージを入れないためです。
+- `github_tools` は、上位のコンポーネントと `config` へ向かう import を禁止します。
 - `types` はどのコンポーネントにも依存しません。
 - `failure` は SDK の型だけを使い、どのコンポーネントにも依存しません。
 
@@ -81,6 +81,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `strict_command_grammar` | 未知・重複・値なしの option、空や重複の MCP、識別子でない値を parser が拒否する | `protocol.test.ts` |
 | `dispatch_output_is_role_only` | `GITHUB_OUTPUT` には固定 role の1行だけを書く。workflow の `run:` で式や非信頼テキストを展開しない | `protocol.test.ts`、`workflows.test.ts` |
 | `configured_selections_only` | 設定にない stack や MCP は出力なしで失敗する | `protocol.test.ts` |
+| `gate_needs_no_packages` | dispatcher は Node.js だけで動き、comment の確認が済むまで依存パッケージを入れない | `gate-entry.test.ts`、`workflows.test.ts` |
 | `mcp_allowlist_matches_defined_tools` | 設定の tool 名は github MCP server の定義と一致し、role と server の両方が許可した tool だけを公開する | `config.test.ts`、`mastra-execution.test.ts`、`github-tools.test.ts` |
 | `pinned_repo_owned_skills` | skill は `.github/agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
 | `contents_permission_by_role` | `contents` は reviewer が `read`、他の4 role が `write`。3 permission だけを宣言する | `workflows.test.ts` |
@@ -101,16 +102,16 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 ```text
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
-ael check: 31 entities | 0 active changes | 0 errors, 0 warnings
+ael check: 32 entities | 0 active changes | 0 errors, 0 warnings
 coverage:  42/42 public TypeScript symbols covered by component ownership or explicit anchors (100%)
-verified by: 47/47 anchors resolved (not executed; run your test suite)
+verified by: 49/49 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと
 
 - **テストの合否。** `verified_by` は、束縛したテストが存在し、変更されていないことだけを確認します。実行しません。テストは別に `pnpm --dir .github/agent test` で実行します。
 - **workflow の YAML の中身。** AEL は YAML を構文解析しません。`workflows` コンポーネントはファイル全体への anchor だけを持ち、`ael contract` は各 `.yml` を「所有者なし」と表示します。owner 条件や permission の検査は `workflows.test.ts` だけが担います。
-- **間接的な依存。** `dispatcher` から `github_tools` への `forbids` は直接の import だけを検出します。`dispatcher` は `config` を経由し、`config.validateConfig` が `createGitHubTools` を呼ぶため、間接的には到達します。この経路は検査せず、`forbids` の理由にも書いています。
+- **間接的な依存。** `forbids` は直接の import だけを検出します。dispatcher が外部パッケージに間接的にも依存しないことは、`gate-entry.test.ts` が `node_modules` のない場所で実際に動かして確かめます。
 - **ランタイム固有のテスト。** `mastra-execution.test.ts` のうち、role ごとに title を組み立てるテスト（`tools exposed at runtime match ...`）は AEL が索引化できず、束縛していません。tool 名の一致は同じファイルの別のテストで束縛しています。
 - **ドキュメントと skill の Markdown。** `docs/**` は AEL の既定で検査対象外です。`.github/agent/skills` の Markdown はソースとして解析されません。
 - **設定値のモデル化。** `agent.config.ts` の設定値（role ごとの tool など）を `Config` として表していません。

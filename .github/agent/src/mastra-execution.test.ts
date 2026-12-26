@@ -7,12 +7,12 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { format } from "node:util";
 import type { query } from "@anthropic-ai/claude-agent-sdk";
-import { loadConfig, repositoryRoot } from "./config.js";
-import { DEFAULT_CONFIG } from "./default-config.js";
-import { createGitHubTools } from "./github-tools.js";
-import { reportFailure } from "./failure.js";
-import { runHarness } from "./mastra-runner.js";
-import { supportedRoles, type HarnessConfig } from "./types.js";
+import { loadConfig, repositoryRoot } from "./config.ts";
+import { DEFAULT_CONFIG } from "./default-config.ts";
+import { createGitHubTools } from "./github-tools.ts";
+import { reportFailure } from "./failure.ts";
+import { runHarness } from "./mastra-runner.ts";
+import { supportedRoles, type HarnessConfig } from "./types.ts";
 
 const sourceRoot = repositoryRoot();
 // A `.github`-only distribution has no root agent.config.ts and uses the bundled default.

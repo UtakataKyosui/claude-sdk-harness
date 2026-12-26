@@ -1,4 +1,4 @@
-import { createGitHubTools } from "./github-tools.js";
+import { createGitHubTools } from "./github-tools.ts";
 
 const toolNames = createGitHubTools("", "").map(({ name }) => JSON.stringify(name)).sort();
 process.stdout.write([

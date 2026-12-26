@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolve } from "node:path";
-import { loadConfig, repositoryRoot, validateConfig } from "./config.js";
-import { DEFAULT_CONFIG } from "./default-config.js";
+import { loadConfig, repositoryRoot, validateConfig } from "./config.ts";
+import { DEFAULT_CONFIG } from "./default-config.ts";
 
 test("repository root is based on module location, not the pnpm working directory", () => {
   assert.equal(repositoryRoot("file:///repo/.github/agent/src/config.js", ""), "/repo");

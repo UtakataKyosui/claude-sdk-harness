@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import test from "node:test";
-import { loadConfig, repositoryRoot } from "./config.js";
-import { supportedRoles } from "./types.js";
+import { loadConfig, repositoryRoot } from "./config.ts";
+import { supportedRoles } from "./types.ts";
 
 const root = repositoryRoot();
 const workflowDirectory = resolve(root, ".github/workflows");
@@ -203,6 +203,7 @@ test("workflow shell steps never interpolate expressions or untrusted event text
   }
   const dispatcher = await workflow("claude-dispatcher.yml");
   assert.match(dispatcher, /^    outputs:\n      role: \$\{\{ steps\.dispatch\.outputs\.role \}\}\n/m);
+  assert.deepEqual(runScripts(dispatcher), ["node .github/agent/dispatch.ts"], "the gate installs nothing");
   assert.deepEqual([...dispatcher.matchAll(/steps\.dispatch\.outputs\.(\w+)/g)].map((match) => match[1]), ["role"]);
 });
 

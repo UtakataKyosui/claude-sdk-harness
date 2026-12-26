@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_CONFIG } from "./default-config.js";
-import { dispatch, isAuthorizedIssueComment, resolveSelections } from "./dispatch.js";
-import { parseCommand, repositoryIdentity } from "./protocol.js";
-import { repositoryRoot } from "./config.js";
-import { supportedRoles } from "./types.js";
+import { DEFAULT_CONFIG } from "./default-config.ts";
+import { dispatch, isAuthorizedIssueComment, resolveSelections } from "./dispatch.ts";
+import { parseCommand, repositoryIdentity } from "./protocol.ts";
+import { repositoryRoot } from "./config.ts";
+import { supportedRoles } from "./types.ts";
 
 test("parses a role command and preserves its instruction as data", () => {
   assert.deepEqual(
