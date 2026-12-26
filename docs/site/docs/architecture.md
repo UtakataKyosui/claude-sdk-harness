@@ -10,7 +10,7 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 | 層 | 場所 | 責任 |
 | --- | --- | --- |
 | Action | `action.yml` | 入力と、確認、install、実行、完了の印、記録の保存の各 step |
-| 設定 | `.github/agent/src/default-config.ts`、`config.ts` | role ごとの model、effort、tool と skill の既定。Action の入力で上書きする |
+| 設定 | `.github/agent/src/default-config.ts`、`config.ts` | role ごとの model、effort、往復の上限、tool と skill の既定。Action の入力で上書きする |
 | Dispatcher | `.github/agent/src/dispatch.ts`、`protocol.ts` | owner の comment かを確認し、role だけを次の step に渡す |
 | Runner | `.github/agent/src/mastra-runner.ts` | event・設定・skill を検証し、Mastra workflow 内で Claude Agent SDK を実行 |
 | GitHub API | `.github/agent/src/github-api.ts`、`reactions.ts`、`finish.ts` | API の呼び出しと、起動 comment のリアクション |
@@ -33,8 +33,12 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 | `roles` | この job で動かす role。カンマ区切り | 5つすべて |
 | `model` | 全 role で使う model | `claude-sonnet-5-6` |
 | `effort` | 全 role で使う effort（`low`、`medium`、`high`、`xhigh`、`max`） | `medium` |
+| `max_turns` | 全 role で使う、model との往復の上限。1から100の整数 | `reviewer` と `architect` は 16、ほかは 12 |
+| `max_budget_usd` | 1回の run の費用の上限（USD）。0より大きく1000以下 | なし |
 
 設定はワークフローのファイルに書くので、別の設定ファイルはありません。`issue_comment` は既定ブランチの内容で動くため、PR でワークフローを書き換えても、マージするまで効きません。使う側から任意のコード（hooks）や skill を渡すことはできません。
+
+`max_budget_usd` は Claude Agent SDK の `maxBudgetUsd` に渡します。SDK が計算する費用は見積もりで、請求額ではありません。サブスクリプションの token で動かす場合も同じ見積もりで止まり、実際の請求や利用枠の残りとは対応しません。
 
 `roles` に含まれない role を指定した comment には、何もせず正常に終わります。job を2つに分け、role ごとに違う権限を割り当てるための入力です。
 

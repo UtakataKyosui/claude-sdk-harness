@@ -47,6 +47,19 @@ interface RunnerEnvironment extends NodeJS.ProcessEnv {
   HARNESS_ARTIFACT_DIRECTORY?: string;
 }
 
+/**
+ * What a run used, and its text if a limit stopped it. Kept outside the Mastra
+ * step and its errors, because Mastra logs the errors of a step.
+ */
+export interface AgentRunRecord {
+  costUsd: number | null;
+  numTurns: number | null;
+  durationMs: number | null;
+  /** Set only when the turn or cost limit stopped the run. May contain anything the model wrote. */
+  unfinished?: { limit: LimitCode; text: string };
+}
+type LimitCode = "error_max_turns" | "error_max_budget_usd";
+
 export async function runHarness(
   env: RunnerEnvironment = process.env,
   fetcher: Fetcher = fetch,
@@ -151,6 +164,8 @@ export async function runHarness(
   let commentUrl = "";
   let artifactPath = "";
   let failureReason = "";
+  const record: AgentRunRecord = { costUsd: null, numTurns: null, durationMs: null };
+  let limitError: unknown;
   try {
     const output = await runMastraWorkflow(prompt, async (input) => {
     const response = queryAgent({
@@ -174,18 +189,27 @@ export async function runHarness(
         mcpServers: { [MCP_SERVER_NAME]: server },
         allowedTools: mcpTools.map(({ name }) => `mcp__${MCP_SERVER_NAME}__${name}`),
         permissionMode: "dontAsk",
-        maxTurns: 8
+        maxTurns: role.max_turns,
+        maxBudgetUsd: role.max_budget_usd
       }
     });
-      return collectAgentResult(response);
+      return collectAgentResult(response, record);
+    }).catch((error: unknown) => {
+      if (!record.unfinished) throw error;
+      // The unfinished text is posted like an answer, and then the run still fails with this error.
+      limitError = error;
+      return `${unfinishedNotice(record.unfinished.limit, role)}\n\n${record.unfinished.text}`;
     });
     const safeOutput = redactSensitiveOutput(output, [token, credential.value]);
     const commentBody = `## Claude ${roleName}\n\n${safeOutput}${missingPermissionNote(missing)}`;
     const posted = await postIssueComment(token, repository, issueNumber, commentBody, fetcher);
     outputLength = safeOutput.length;
     commentUrl = posted.html_url;
+    if (limitError) throw limitError;
     status = "completed";
-  } catch (error) {
+  } catch (caught) {
+    const error = limitError ?? caught;
+    if (error !== caught) console.error(`The unfinished output could not be posted: ${describeFailure(caught)}`);
     failureReason = describeFailure(error);
     throw error;
   } finally {
@@ -199,7 +223,10 @@ export async function runHarness(
       model: role.model,
       status,
       outputLength,
-      commentUrl
+      commentUrl,
+      costUsd: record.costUsd,
+      numTurns: record.numTurns,
+      durationMs: record.durationMs
     };
     artifactPath = await recordRun(root, env, metadata, failureReason);
   }
@@ -321,20 +348,40 @@ export async function runMastraWorkflow(
   return result.result.text;
 }
 
-export async function collectAgentResult(messages: AsyncIterable<unknown>): Promise<string> {
+/** Returns the answer. Fills `record` with the usage and, when a limit stopped the run, the text so far. */
+export async function collectAgentResult(
+  messages: AsyncIterable<unknown>,
+  record: AgentRunRecord = { costUsd: null, numTurns: null, durationMs: null }
+): Promise<string> {
   let text: string | null = null;
+  const written = new Map<unknown, string>();
   let apiError: unknown;
   const guarded = withSafeErrors(messages, () => apiError);
   for await (const value of guarded) {
     if (!isRecord(value)) continue;
+    // The SDK withdraws messages, for example a refused attempt that another model answers again.
+    for (const ids of [value.supersedes, value.retracted_message_uuids]) {
+      if (Array.isArray(ids)) ids.forEach((id) => written.delete(id));
+    }
     if (value.type === "assistant") {
+      // The text of a message with an error is the raw API error, not the model's.
+      const messageText = value.error === undefined ? assistantText(value.message) : "";
+      if (messageText) written.set(value.uuid ?? Symbol(), messageText);
       // Keep only the latest message's state: the SDK may recover from an API error.
       apiError = value.error;
       continue;
     }
     if (value.type !== "result") continue;
+    record.costUsd = usageNumber(value.total_cost_usd);
+    record.numTurns = usageNumber(value.num_turns);
+    record.durationMs = usageNumber(value.duration_ms);
     // An API failure can arrive as subtype "success" with is_error set and the error text as result.
     if (value.subtype !== "success" || value.is_error === true) {
+      const soFar = [...written.values()].join("\n\n");
+      if (soFar && apiError === undefined &&
+          (value.subtype === "error_max_turns" || value.subtype === "error_max_budget_usd")) {
+        record.unfinished = { limit: value.subtype, text: soFar };
+      }
       throw claudeFailure([apiError, value.subtype], value.api_error_status);
     }
     if (typeof value.result !== "string") {
@@ -344,6 +391,26 @@ export async function collectAgentResult(messages: AsyncIterable<unknown>): Prom
   }
   if (text === null || !text.trim()) throw new HarnessError("Claude SDK completed without useful output");
   return text;
+}
+
+function assistantText(message: unknown): string {
+  const content = isRecord(message) ? message.content : undefined;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((block: unknown) => isRecord(block) && block.type === "text" && typeof block.text === "string" ? block.text.trim() : "")
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function usageNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function unfinishedNotice(limit: LimitCode, role: AgentRoleConfig): string {
+  const reason = limit === "error_max_turns"
+    ? `やり取りの上限（${role.max_turns}回）`
+    : `費用の上限（見積もりで ${role.max_budget_usd} USD）`;
+  return `> **未完了:** ${reason}に達したため、答えが出る前に止まりました（\`${limit}\`）。以下は、それまでに書かれた内容です。`;
 }
 
 /** Replaces an error thrown by the SDK, whose message may contain process output. */
@@ -402,6 +469,9 @@ async function writeRunSummary(
     failureReason: string;
     artifactPath: string;
     commentUrl: string;
+    costUsd: number | null;
+    numTurns: number | null;
+    durationMs: number | null;
   }
 ): Promise<void> {
   if (!summaryPath) return;
@@ -415,6 +485,9 @@ async function writeRunSummary(
     `- MCP: \`${metadata.mcps.join(",")}\``,
     `- Status: ${metadata.status}`,
     ...(metadata.failureReason ? [`- Failure reason: ${metadata.failureReason}`] : []),
+    `- Cost (estimate): ${metadata.costUsd === null ? "unavailable" : `${metadata.costUsd.toFixed(4)} USD`}`,
+    `- Turns: ${metadata.numTurns ?? "unavailable"}`,
+    `- Duration: ${metadata.durationMs === null ? "unavailable" : `${(metadata.durationMs / 1000).toFixed(1)} s`}`,
     `- Metadata artifact: \`${basename(metadata.artifactPath)}\``,
     ...(metadata.commentUrl ? [`- Result comment: ${metadata.commentUrl}`] : [])
   ].join("\n") + "\n";
@@ -435,6 +508,10 @@ export async function writeRunArtifact(
     status: "completed" | "failed";
     outputLength: number;
     commentUrl: string;
+    /** An estimate by the SDK, not a bill. The three values are null when the SDK returned no result. */
+    costUsd: number | null;
+    numTurns: number | null;
+    durationMs: number | null;
   }
 ): Promise<string> {
   const runId = safeRunId(env.GITHUB_RUN_ID);
@@ -443,7 +520,7 @@ export async function writeRunArtifact(
   const artifactDirectory = resolve(env.HARNESS_ARTIFACT_DIRECTORY || resolve(root, ".github/agent/artifacts"));
   const path = resolve(artifactDirectory, filename);
   const payload = {
-    schema_version: 1,
+    schema_version: 2,
     ...metadata,
     recorded_at: new Date().toISOString()
   };

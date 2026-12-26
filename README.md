@@ -112,7 +112,7 @@ issue か PR の会話欄に、所有者本人が新しい comment を投稿し�
 | --- | --- |
 | 👀 | 依頼を受け付けた |
 | 👍 | 結果を投稿した |
-| 😕 | 失敗した。結果は投稿されない |
+| 😕 | 失敗した。結果は投稿されない。やり取りか費用の上限で止まったときだけは、途中までの内容が「未完了」として届く |
 
 **😕 が付いたとき**は、Actions タブでその実行を開くと、理由が1行で表示されます。よくあるのは次の4つです。ほかの表示は[失敗理由の一覧](docs/site/docs/dispatcher.md#失敗理由の表示)にあります。
 
@@ -121,7 +121,7 @@ issue か PR の会話欄に、所有者本人が新しい comment を投稿し�
 | `No Claude credential is set` | secret の名前と、ワークフローの `with:` を確かめる |
 | `authentication_failed` | API キーか token を作り直して、secret に登録し直す |
 | `rate_limit` | Claude の利用上限が戻ってから、もう一度頼む |
-| `error_max_turns` | 答えが出る前に、やり取りの上限（8回）に達している。依頼を小さく分ける |
+| `error_max_turns` | 答えが出る前に、やり取りの上限に達している。依頼を小さく分けるか、`max_turns` を増やす |
 
 **何も付かないとき**は、Actions タブの「Claude」の実行を見ます。
 
@@ -141,7 +141,11 @@ issue か PR の会話欄に、所有者本人が新しい comment を投稿し�
 | `roles` | 使える役割。カンマ区切り | 5つすべて |
 | `model` | 全役割で使う model | `claude-sonnet-5-6` |
 | `effort` | 考える深さ。`low`、`medium`、`high`、`xhigh`、`max` のどれか | `medium` |
+| `max_turns` | Claude とのやり取りの上限。1から100の整数で、全役割に効く | `reviewer` と `architect` は 16、ほかは 12 |
+| `max_budget_usd` | 1回の依頼にかける費用の上限（USD）。0より大きく1000以下 | なし |
 | `github_token` | GitHub API に使う token | その job の `GITHUB_TOKEN` |
+
+`max_budget_usd` は、Claude Agent SDK の見積もりで判断します。請求額とは一致しないことがあり、上限を少し超えてから止まることもあります。サブスクリプションの token で使う場合も、同じ見積もりで止まります。実際に請求される金額や、残りの利用枠を表す値ではありません。
 
 たとえば、レビューと設計だけを、より深く考えさせて使う場合は次のように書きます。
 
@@ -171,9 +175,10 @@ Claude が使える道具は、ワークフローの `permissions:` で減らせ
 - **PR への comment:** 変更内容の読み取りと、結果の投稿。`pull-requests: write` だけでも投稿できるかは分からないので、手順どおりに `issues: write` を許可してください。
 - **ファイルの読み取り以外の道具:** コード検索、issue や PR の作成。
 - **`implementation`、`maintainer`、`designer` の役割:** `pull-requests: write` の権限の判定も含みます。判定が外れると、PR を作る道具が使えません。
-- **既定と違う設定:** `roles`、`model`、`effort` を渡した場合の動作。
+- **既定と違う設定:** `roles`、`model`、`effort`、`max_turns`、`max_budget_usd` を渡した場合の動作。
 - **権限が足りないときの動作:** 使えない道具の案内と、`issues: write` がない場合に Claude を呼ばずに止まること。
 - **失敗したときの 😕:** 印を付ける処理はテストだけで確かめています。
+- **上限で止まったときの動作:** 途中までの内容の投稿と、費用、やり取りの回数、所要時間の記録。
 - **所有者以外による再実行の拒否:** 別のアカウントでの再実行。
 
 うまく動かないときは、[Issue](https://github.com/UtakataKyosui/claude-sdk-harness/issues/new) で知らせてください。Actions のログのエラー、ワークフローの `permissions:` と `with:`、使った comment があると原因を調べやすくなります。token や API キーの値は書かないでください。

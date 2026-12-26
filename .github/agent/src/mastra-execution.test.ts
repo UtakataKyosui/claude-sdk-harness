@@ -144,6 +144,8 @@ test("skill and MCP configuration reach the Claude SDK call through the Mastra w
         ...DEFAULT_CONFIG.roles.reviewer,
         model: "configured-model",
         effort: "high",
+        max_turns: 5,
+        max_budget_usd: 0.5,
         instructions: "Configured reviewer instructions.",
         tools: ["read_file", "create_issue"]
       }
@@ -166,6 +168,8 @@ test("skill and MCP configuration reach the Claude SDK call through the Mastra w
   const options = model.calls[0].options as QueryOptions;
   assert.equal(options.model, "configured-model");
   assert.equal(options.effort, "high");
+  assert.equal(options.maxTurns, 5);
+  assert.equal(options.maxBudgetUsd, 0.5);
   assert.deepEqual(options.tools, []);
   assert.deepEqual(options.settingSources, []);
   assert.deepEqual(Object.keys(options.mcpServers ?? {}), ["github"]);
@@ -304,6 +308,58 @@ test("a rejected credential fails the run, posts nothing, and leaks nothing to t
   assert.ok(summaryText.includes(`- Status: failed\n- Failure reason: ${reason}\n`));
   assert.deepEqual(github.posted, []);
   assert.doesNotMatch(logged.join("\n") + summaryText, /raw-api-detail|private-instruction|test-secret/);
+});
+
+test("a run stopped by a limit posts its redacted text as unfinished and still fails", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const logged: string[] = [];
+  for (const method of ["log", "info", "warn", "error"] as const) {
+    t.mock.method(console, method, (...args: unknown[]) => { logged.push(format(...args)); });
+  }
+  const text = `partial finding github-test-secret oauth-test-secret ghp_${"1".repeat(30)} ${"x".repeat(70_000)}`;
+  for (const { limit, notice, reason, written = text, postStatus = 201 } of [
+    { limit: "error_max_turns", notice: "やり取りの上限（16回）", reason: /turn limit was reached/ },
+    { limit: "error_max_budget_usd", notice: "費用の上限（見積もりで 0.5 USD）", reason: /cost limit was reached/ },
+    { limit: "error_max_turns", notice: "やり取りの上限（16回）", reason: /turn limit was reached/, postStatus: 500 },
+    { limit: "error_max_turns", notice: null, reason: /turn limit was reached/, written: "" }
+  ]) {
+    const summary = join(workspace, "summary.md");
+    await writeFile(summary, "");
+    logged.length = 0;
+    const github = fakeGitHub({ commentBody, pullRequest: false, postStatus });
+    const queryAgent = (() => (async function* () {
+      yield { type: "assistant", message: { content: [{ type: "text", text: written }] } };
+      yield { type: "result", subtype: limit, is_error: true, total_cost_usd: 0.51, num_turns: 17, duration_ms: 1234 };
+    })()) as unknown as typeof query;
+
+    await assert.rejects(
+      runHarness(
+        runnerEnv(workspace, eventPath, "reviewer", { GITHUB_STEP_SUMMARY: summary, HARNESS_MAX_BUDGET_USD: "0.5" }),
+        github.fetcher,
+        queryAgent
+      ),
+      reason
+    );
+
+    assert.equal(github.posted.length, notice ? 1 : 0);
+    if (notice) {
+      const [body] = github.posted;
+      assert.ok(body.startsWith(`## Claude reviewer\n\n> **未完了:** ${notice}に達したため`), body.slice(0, 200));
+      assert.ok(body.includes(`\`${limit}\``));
+      assert.match(body, /partial finding \[REDACTED\] \[REDACTED\] \[REDACTED\] x+\n\n\[Response truncated by harness\.\]$/);
+      assert.ok(body.length < 61_000);
+    }
+    const artifact = JSON.parse(await readFile(join(workspace, "artifacts/run-424242-1.json"), "utf8"));
+    assert.equal(artifact.status, "failed");
+    assert.equal(artifact.commentUrl !== "", notice !== null && postStatus === 201);
+    assert.deepEqual([artifact.costUsd, artifact.numTurns, artifact.durationMs], [0.51, 17, 1234]);
+    const summaryText = await readFile(summary, "utf8");
+    assert.match(summaryText, /- Status: failed\n- Failure reason: .*\n- Cost \(estimate\): 0\.5100 USD\n- Turns: 17\n- Duration: 1\.2 s\n/);
+    assert.equal(logged.some((line) => line === "The unfinished output could not be posted: GitHub API request failed (500)"), postStatus === 500);
+    assert.doesNotMatch(logged.join("\n") + summaryText + JSON.stringify(artifact), /partial finding|test-secret/);
+  }
 });
 
 test("permissions that the job does not grant remove tools and are named in the result comment", async (t) => {

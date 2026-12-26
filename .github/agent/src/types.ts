@@ -30,6 +30,10 @@ export type AnyMCPToolName = SdkMcpToolDefinition["name"];
 export interface AgentRoleConfig {
   model: string;
   effort?: Options["effort"];
+  /** Round trips with the model before the run stops. */
+  max_turns: number;
+  /** Estimated cost in USD at which the run stops. No limit when it is not set. */
+  max_budget_usd?: number;
   instructions: string;
   tools: readonly AnyMCPToolName[];
 }
