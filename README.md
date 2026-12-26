@@ -14,6 +14,19 @@ GitHub の issue や PR に comment すると、指定した役割の Claude が
 
 `v1` はまだ公開していません。ワークフロー全体と必要な権限は[導入と配布](docs/site/docs/distribution.md)にあります。このリポジトリは、Claude Agent SDK を使ったハーネスの設計と運用のドキュメントも含みます。実装済みの機能と今後の設計案は区別して書いています。
 
+## 未検証のこと
+
+テスト、型チェック、仕様の検査は通っていますが、実際の GitHub Actions では次の点をまだ確かめていません。
+
+- **起動から完了まで:** 依存パッケージの導入、Claude の実行、結果の投稿、👀・👍・😕 の印、ログの保存。実際の Actions で確かめたのは、Action が読み込まれ、対象外の event で終わるところまでです。
+- **ほかのリポジトリからの呼び出し:** `uses: UtakataKyosui/claude-sdk-harness@<commit SHA>` での実行。
+- **権限の判定:** 許可されていない権限を見分けることは確かめました。許可されている権限を正しく見分けることは確かめていません。判定が外れると、`issues: write` を許可していても 😕 が付いて止まるか、使えるはずの道具が減ります。
+- **API キーでの実行:** `anthropic_api_key` を渡した場合の動作。
+- **PR への comment で `pull-requests: write` だけを許可した場合:** 結果を投稿できるかどうか。手順どおりに `issues: write` を許可してください。
+- **所有者以外による再実行の拒否:** 別のアカウントでの再実行。
+
+うまく動かないときは、[Issue](https://github.com/UtakataKyosui/claude-sdk-harness/issues/new) で知らせてください。Actions のログのエラー、ワークフローの `permissions:` と `with:`、使った comment があると原因を調べやすくなります。token や API キーの値は書かないでください。
+
 ## ドキュメント
 
 ドキュメントサイトは [Blume](https://useblume.dev/) で構築しています。Node.js 22.19 以上が必要です。
