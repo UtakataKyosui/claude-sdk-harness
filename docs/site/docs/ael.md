@@ -33,7 +33,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
 ```sh
 AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 lock
 AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 reconcile
-AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
+AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 ```
 
 `reconcile` は仕様とコード上の実際の import を比較します。`contract <file>` はそのファイルの所有者、禁止 import、不変条件、編集後に走らせるテストを表示します。
@@ -50,7 +50,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 | コンポーネント | 所有するファイル |
 | --- | --- |
-| `types` | `.github/agent/src/types.ts` |
+| `types` | `agent/src/types.ts` |
 | `failure` | `src/failure.ts`（公開ログに出してよいエラー） |
 | `github_api` | `src/github-api.ts`、`src/reactions.ts` |
 | `job_permissions` | `src/permissions.ts` |
@@ -58,8 +58,8 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `github_tools` | `src/github-tools.ts`、`src/generate-mcp-types.ts` |
 | `config` | `src/config.ts`、`src/default-config.ts` |
 | `protocol` | `src/protocol.ts` |
-| `dispatcher` | `src/dispatch.ts`、`src/finish.ts` と、`.github/agent` 直下の同名の entrypoint |
-| `runner` | `src/mastra-runner.ts`、`.github/agent/mastra-runner.ts` |
+| `dispatcher` | `src/dispatch.ts`、`src/finish.ts` と、`agent` 直下の同名の entrypoint |
+| `runner` | `src/mastra-runner.ts`、`agent/mastra-runner.ts` |
 | `workflows` | `action.yml`、`.github/workflows/*.yml`、`.github/dependabot.yml`（全文ファイルの anchor のみ。所有はしない） |
 
 宣言した `uses` は現在の import と一致します（`ael reconcile` で divergence 0、absence 0）。主な禁止境界は次のとおりです。
@@ -85,7 +85,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 | `configured_selections_only` | 設定にない stack や MCP、不正な Action の入力は、出力なしで失敗する | `protocol.test.ts`、`config.test.ts` |
 | `gate_needs_no_packages` | dispatcher は Node.js だけで動き、comment の確認が済むまで依存パッケージを入れない | `gate-entry.test.ts`、`workflows.test.ts` |
 | `mcp_allowlist_matches_defined_tools` | 設定の tool 名は github MCP server の定義と一致し、role と server の両方が許可した tool だけを公開する | `config.test.ts`、`mastra-execution.test.ts`、`github-tools.test.ts` |
-| `pinned_repo_owned_skills` | skill は `.github/agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
+| `pinned_repo_owned_skills` | skill は `agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
 | `action_uses_only_its_own_files` | Action は自身の場所のファイルだけを使い、使う側の workspace と cache を読まない。中の action は commit で固定し、Claude の認証情報は agent の step だけに渡す | `workflows.test.ts`、`config.test.ts` |
 | `tools_fit_role_and_job_permissions` | 渡す tool は、role の上限と、許可された権限の両方に収まる。応答が不明な権限は、ないものとして扱う | `permissions.test.ts`、`mastra-execution.test.ts` |
 | `one_claude_credential` | Claude の認証情報はちょうど1つで、Claude のプロセスにはそれだけを渡す | `mastra-execution.test.ts`、`reactions.test.ts` |
@@ -115,11 +115,11 @@ verified by: 62/62 anchors resolved (not executed; run your test suite)
 
 ## 検査しないこと
 
-- **テストの合否。** `verified_by` は、束縛したテストが存在し、変更されていないことだけを確認します。実行しません。テストは別に `pnpm --dir .github/agent test` で実行します。
+- **テストの合否。** `verified_by` は、束縛したテストが存在し、変更されていないことだけを確認します。実行しません。テストは別に `pnpm --dir agent test` で実行します。
 - **workflow の YAML の中身。** AEL は YAML を構文解析しません。`workflows` コンポーネントはファイル全体への anchor だけを持ち、`ael contract` は各 `.yml` を「所有者なし」と表示します。owner 条件や permission の検査は `workflows.test.ts` だけが担います。
 - **間接的な依存。** `forbids` は直接の import だけを検出します。dispatcher が外部パッケージに間接的にも依存しないことは、`gate-entry.test.ts` が `node_modules` のない場所で実際に動かして確かめます。
 - **ランタイム固有のテスト。** `mastra-execution.test.ts` のうち、role ごとに title を組み立てるテスト（`tools exposed at runtime match ...`）は AEL が索引化できず、束縛していません。tool 名の一致は同じファイルの別のテストで束縛しています。
-- **ドキュメントと skill の Markdown。** `docs/**` は AEL の既定で検査対象外です。`.github/agent/skills` の Markdown はソースとして解析されません。
+- **ドキュメントと skill の Markdown。** `docs/**` は AEL の既定で検査対象外です。`agent/skills` の Markdown はソースとして解析されません。
 - **設定値のモデル化。** 設定値（role ごとの tool など）を `Config` として表していません。
 - **実行時の連携。** AEL は Action から呼ばれません。
 

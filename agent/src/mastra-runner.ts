@@ -30,7 +30,7 @@ import type {
   McpConfig
 } from "./types.ts";
 
-export const SKILLS_DIRECTORY = ".github/agent/skills";
+export const SKILLS_DIRECTORY = "agent/skills";
 export const MCP_SERVER_NAME = "github";
 
 interface RunnerEnvironment extends NodeJS.ProcessEnv {
@@ -225,7 +225,7 @@ export function selectExposedTools<T extends SdkMcpToolDefinition<any>>(
 }
 
 /**
- * Loads skills only from `.github/agent/skills/<name>/SKILL.md` in the
+ * Loads skills only from `agent/skills/<name>/SKILL.md` in the
  * harness itself, never from the calling repository. Each file must resolve to exactly that path (no symlinks), and
  * a skill that is missing from the directory is an error. The content is
  * passed to the model as plain Markdown; no upstream plugin format, manifest,
@@ -440,7 +440,7 @@ export async function writeRunArtifact(
   const runId = safeRunId(env.GITHUB_RUN_ID);
   const attempt = safeRunId(env.GITHUB_RUN_ATTEMPT) || "1";
   const filename = `run-${runId}-${attempt}.json`;
-  const artifactDirectory = resolve(env.HARNESS_ARTIFACT_DIRECTORY || resolve(root, ".github/agent/artifacts"));
+  const artifactDirectory = resolve(env.HARNESS_ARTIFACT_DIRECTORY || resolve(root, "agent/artifacts"));
   const path = resolve(artifactDirectory, filename);
   const payload = {
     schema_version: 1,

@@ -3,7 +3,7 @@ title: Skill・MCP・Mod の実行契約
 description: Mastra runner が Skill と MCP を実行へ渡す経路、allowlist の一致条件、Mod の契約（未合意・未実装）
 ---
 
-このページは `.github/agent/src/mastra-runner.ts` の実際の動作と、まだ合意されていない Mod の契約を分けて記述します。Mod は実装されておらず、統合済みの機能としては扱いません。
+このページは `agent/src/mastra-runner.ts` の実際の動作と、まだ合意されていない Mod の契約を分けて記述します。Mod は実装されておらず、統合済みの機能としては扱いません。
 
 ## 実行経路
 
@@ -35,14 +35,14 @@ description: Mastra runner が Skill と MCP を実行へ渡す経路、allowlis
 
 ## Skill の読み込み
 
-Skill は Action に同梱した固定のファイル `.github/agent/skills/<name>/SKILL.md` だけから読み込みます。使う側のリポジトリにある skill は読みません。
+Skill は Action に同梱した固定のファイル `agent/skills/<name>/SKILL.md` だけから読み込みます。使う側のリポジトリにある skill は読みません。
 
 - `<name>` は設定で宣言された識別子（`^[a-z0-9][a-z0-9-]{0,62}$`）に限ります。パス区切りや `..` を含む名前は設定の検証で拒否されます。
-- 解決後の実パスが `.github/agent/skills/<name>/SKILL.md` と完全に一致しない場合（symlink を含む）は拒否します。
+- 解決後の実パスが `agent/skills/<name>/SKILL.md` と完全に一致しない場合（symlink を含む）は拒否します。
 - 設定にあってもディレクトリに存在しない Skill は拒否します。未設定の stack も拒否します。
 - 読み込むのは Markdown の本文そのものです。外部 plugin の manifest、hook、frontmatter の意味は解釈せず、外部の実装との互換性は仮定しません。
 
-同梱の pstack 由来の Markdown はこのリポジトリのファイルとして管理します（ライセンスは `.github/agent/skills/LICENSE-pstack`）。
+同梱の pstack 由来の Markdown はこのリポジトリのファイルとして管理します（ライセンスは `agent/skills/LICENSE-pstack`）。
 
 ## Mod の契約（未合意・未実装）
 

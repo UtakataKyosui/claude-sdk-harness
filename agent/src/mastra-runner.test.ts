@@ -127,8 +127,8 @@ test("metadata artifacts contain no prompts or model output", async (t) => {
 async function skillWorkspace(t: import("node:test").TestContext): Promise<string> {
   const workspace = await mkdtemp(join(tmpdir(), "harness-skills-"));
   t.after(() => rm(workspace, { recursive: true, force: true }));
-  await mkdir(join(workspace, ".github/agent"), { recursive: true });
-  await cp(resolve(repositoryRoot(), ".github/agent/skills"), join(workspace, ".github/agent/skills"), { recursive: true });
+  await mkdir(join(workspace, "agent"), { recursive: true });
+  await cp(resolve(repositoryRoot(), "agent/skills"), join(workspace, "agent/skills"), { recursive: true });
   return workspace;
 }
 
@@ -140,7 +140,7 @@ test("the skills directory contains exactly the configured skills and their lice
   const root = repositoryRoot();
   const config = loadConfig({});
   const configured = [...new Set(Object.values(config.skills).flat())];
-  const entries = await readdir(resolve(root, ".github/agent/skills"));
+  const entries = await readdir(resolve(root, "agent/skills"));
   assert.deepEqual(entries.sort(), [...configured, "LICENSE-pstack"].sort());
 });
 
@@ -183,15 +183,15 @@ test("rejects a skill that resolves outside the skills directory through a symli
   const outside = await mkdtemp(join(tmpdir(), "harness-outside-"));
   t.after(() => rm(outside, { recursive: true, force: true }));
   await writeFile(join(outside, "SKILL.md"), "# Outside\n");
-  await symlink(outside, join(workspace, ".github/agent/skills/linked-skill"));
+  await symlink(outside, join(workspace, "agent/skills/linked-skill"));
   await assert.rejects(
     loadPinnedSkills(workspace, configWithSkills({ pstack: ["linked-skill"] }), "pstack"),
     /escapes/
   );
 
-  const sibling = join(workspace, ".github/agent/skills/principle-prove-it-works/SKILL.md");
-  await mkdir(join(workspace, ".github/agent/skills/aliased"));
-  await symlink(sibling, join(workspace, ".github/agent/skills/aliased/SKILL.md"));
+  const sibling = join(workspace, "agent/skills/principle-prove-it-works/SKILL.md");
+  await mkdir(join(workspace, "agent/skills/aliased"));
+  await symlink(sibling, join(workspace, "agent/skills/aliased/SKILL.md"));
   await assert.rejects(
     loadPinnedSkills(workspace, configWithSkills({ pstack: ["aliased"] }), "pstack"),
     /escapes/

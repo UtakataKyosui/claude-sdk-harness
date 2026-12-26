@@ -45,13 +45,13 @@ runs:
         HARNESS_EFFORT: ${{ inputs.effort }}
         HARNESS_HAS_OAUTH_TOKEN: ${{ inputs.claude_code_oauth_token != '' }}
         HARNESS_HAS_API_KEY: ${{ inputs.anthropic_api_key != '' }}
-      run: node "$GITHUB_ACTION_PATH/.github/agent/dispatch.ts"
+      run: node "$GITHUB_ACTION_PATH/agent/dispatch.ts"
 
     - name: Install the agent
       if: steps.gate.outputs.role != ''
       shell: bash
       run: |
-        cd "$GITHUB_ACTION_PATH/.github/agent"
+        cd "$GITHUB_ACTION_PATH/agent"
         corepack pnpm install --frozen-lockfile --prod --ignore-scripts
 
     - name: Run the agent
@@ -67,7 +67,7 @@ runs:
         HARNESS_MODEL: ${{ inputs.model }}
         HARNESS_EFFORT: ${{ inputs.effort }}
         HARNESS_ARTIFACT_DIRECTORY: ${{ runner.temp }}/claude-sdk-harness
-      run: node "$GITHUB_ACTION_PATH/.github/agent/mastra-runner.ts"
+      run: node "$GITHUB_ACTION_PATH/agent/mastra-runner.ts"
 
     # always() also covers a failed install and a cancelled run.
     - name: Mark the comment
@@ -76,7 +76,7 @@ runs:
       env:
         GITHUB_TOKEN: ${{ inputs.github_token }}
         HARNESS_RUN_OUTCOME: ${{ steps.run.outcome }}
-      run: node "$GITHUB_ACTION_PATH/.github/agent/finish.ts"
+      run: node "$GITHUB_ACTION_PATH/agent/finish.ts"
 
     - name: Upload run metadata
       if: always() && steps.gate.outputs.role != ''

@@ -1,5 +1,5 @@
 {
- "$comment": "Shared differential table: .github/agent/src/differential.test.ts runs it against the real TypeScript; proofs/Proofs/Differential.lean runs it against the Lean model. Edit both sides' expectations only through this file.",
+ "$comment": "Shared differential table: agent/src/differential.test.ts runs it against the real TypeScript; proofs/Proofs/Differential.lean runs it against the Lean model. Edit both sides' expectations only through this file.",
  "version": 1,
  "supportedRoles": [
   "implementation",

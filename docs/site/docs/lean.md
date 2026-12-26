@@ -5,7 +5,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 
 ## 状態
 
-`proofs/` に Lean 4 の project があり、`.github/agent/src/protocol.ts` と `dispatch.ts` の安全性に関わる論理を **モデル化して証明** しています。Lean は開発時の検証で、[CI](ci.md) では関係するファイルを変えた PR と `main` への push で実行します。AEL と同じく、Action からは呼ばれません（[AEL による機械検査](ael.md)）。
+`proofs/` に Lean 4 の project があり、`agent/src/protocol.ts` と `dispatch.ts` の安全性に関わる論理を **モデル化して証明** しています。Lean は開発時の検証で、[CI](ci.md) では関係するファイルを変えた PR と `main` への push で実行します。AEL と同じく、Action からは呼ばれません（[AEL による機械検査](ael.md)）。
 
 次は実装していません。
 
@@ -77,7 +77,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 
 モデルと実装のずれを部分的に検出するため、共通の表 `proofs/fixtures/protocol-cases.json` を両方で評価します。
 
-- TypeScript: `.github/agent/src/differential.test.ts` が、実際の `parseCommand`、`isAuthorizedIssueComment`、`dispatch` に表を適用します。`pnpm test` に含まれ、Lean は不要です（JSON を読むだけです）。
+- TypeScript: `agent/src/differential.test.ts` が、実際の `parseCommand`、`isAuthorizedIssueComment`、`dispatch` に表を適用します。`pnpm test` に含まれ、Lean は不要です（JSON を読むだけです）。
 - Lean: `proofs/Proofs/Differential.lean` が同じ表をモデルに適用します。`lake build` の中で実行され、不一致があれば build が失敗します。
 
 表は parse、gate、dispatch の 3 種類で、空白の種類（NBSP、全角空白、BOM、` `）、識別子の長さの境界、重複・未知・不正な option、数値の安全整数の境界、GitHub App 経由の投稿、owner 以外による再実行、organization の repository、instruction への注入文字列を含みます。両側の期待値は同じファイルから読むため、どちらかが食い違うと、その側のテストが失敗します。
@@ -110,7 +110,7 @@ nix develop ..#lean -c lake env lean --run Proofs/Differential.lean
 TypeScript 側は次です。
 
 ```sh
-cd .github/agent
+cd agent
 pnpm test
 pnpm typecheck
 ```

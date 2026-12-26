@@ -10,7 +10,7 @@ import { supportedRoles, type IssueCommentEvent } from "./types.ts";
 // Differential test against the Lean model in proofs/ (issue #7).
 // The same table is evaluated by `lake env lean --run Proofs/Differential.lean` against the model.
 // This test reads the JSON only; Lean is not required to run it.
-const tablePath = fileURLToPath(new URL("../../../proofs/fixtures/protocol-cases.json", import.meta.url));
+const tablePath = fileURLToPath(new URL("../../proofs/fixtures/protocol-cases.json", import.meta.url));
 
 interface Table {
   supportedRoles: string[];

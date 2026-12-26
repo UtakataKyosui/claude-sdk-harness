@@ -15,7 +15,7 @@ async function copyWithoutPackages(t: TestContext): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "harness-gate-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   for (const path of ["dispatch.ts", "finish.ts", "package.json", "src"]) {
-    await cp(join(agentDirectory, path), join(directory, ".github/agent", path), { recursive: true });
+    await cp(join(agentDirectory, path), join(directory, "agent", path), { recursive: true });
   }
   return directory;
 }
@@ -41,11 +41,11 @@ test("the gate and the last step run on Node.js alone, before any package is ins
       GITHUB_REPOSITORY_OWNER: "owner",
       GITHUB_TRIGGERING_ACTOR: "owner"
     };
-    const gate = await run(process.execPath, [join(directory, ".github/agent/dispatch.ts")], { env });
+    const gate = await run(process.execPath, [join(directory, "agent/dispatch.ts")], { env });
     assert.equal(gate.stdout, output ? "Selected role: reviewer\n" : "");
     assert.equal(await readFile(outputPath, "utf8"), output);
 
-    const finish = await run(process.execPath, [join(directory, ".github/agent/finish.ts")], { env });
+    const finish = await run(process.execPath, [join(directory, "agent/finish.ts")], { env });
     assert.equal(/confused reaction could not be added/.test(finish.stderr), author === "owner");
   }
 });

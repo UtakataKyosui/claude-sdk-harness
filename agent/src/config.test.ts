@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG } from "./default-config.ts";
 import { supportedRoles } from "./types.ts";
 
 test("the harness root comes from the module location, never from the caller's workspace", () => {
-  assert.equal(repositoryRoot("file:///action/.github/agent/src/config.ts"), "/action");
+  assert.equal(repositoryRoot("file:///action/agent/src/config.ts"), "/action");
 });
 
 test("empty action inputs leave the bundled configuration unchanged", () => {

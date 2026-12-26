@@ -1,5 +1,5 @@
 # Machine-checked architecture for the Claude Agent SDK harness.
-# Scope: the TypeScript runtime under .github/agent, action.yml, and the
+# Scope: the TypeScript runtime under agent/, action.yml, and the
 # GitHub Actions workflows under .github/workflows. See docs/site/docs/ael.md.
 
 import ael
@@ -302,7 +302,7 @@ ael.Invariant("mcp_allowlist_matches_defined_tools") {
 ael.Invariant("pinned_repo_owned_skills") {
     category = "security"
     title = "Pinned repository-owned skills"
-    statement = "Skills load only from .github/agent/skills/<name>/SKILL.md in the harness itself, never from the calling repository. The resolved path must be exactly that file (symlinks rejected), the pstack profile is always loaded, and a configured skill that is missing fails the run."
+    statement = "Skills load only from agent/skills/<name>/SKILL.md in the harness itself, never from the calling repository. The resolved path must be exactly that file (symlinks rejected), the pstack profile is always loaded, and a configured skill that is missing fails the run."
     scope = [ref.component("config"), ref.component("runner")]
 }
 
@@ -387,7 +387,7 @@ ael.Invariant("published_failure_reasons_are_safe") {
 }
 
 # ---------------------------------------------------------------------------
-# Assumptions (documented in .github/agent/README.md and docs/site/docs/dispatcher.md)
+# Assumptions (documented in agent/README.md and docs/site/docs/dispatcher.md)
 # ---------------------------------------------------------------------------
 
 ael.Assumption("github_drops_unsettable_labels") {
@@ -443,8 +443,8 @@ ael.Decision("label_in_issue_request_pr_best_effort_close") {
 
 ael.Decision("pinned_repo_owned_skills_only") {
     title = "Pinned, repository-owned skills only"
-    statement = "Vendor the skill Markdown under .github/agent/skills and load it by exact path; do not interpret any upstream plugin manifest, hook or frontmatter. A caller cannot pass code or skills."
-    rationale = "The agent receives untrusted issue content, so the instructions it loads must be fixed, reviewable repository files rather than fetched or path-addressed content (.github/agent/README.md)."
+    statement = "Vendor the skill Markdown under agent/skills and load it by exact path; do not interpret any upstream plugin manifest, hook or frontmatter. A caller cannot pass code or skills."
+    rationale = "The agent receives untrusted issue content, so the instructions it loads must be fixed, reviewable repository files rather than fetched or path-addressed content (agent/README.md)."
     motivated_by = [ref.invariant("pinned_repo_owned_skills")]
     governs = [ref.component("runner"), ref.component("config")]
 }
@@ -454,12 +454,12 @@ ael.Decision("pinned_repo_owned_skills_only") {
 # ---------------------------------------------------------------------------
 
 impl.Bind(ref.component("types")) {
-    owns = [impl.glob(".github/agent/src/types.ts")]
+    owns = [impl.glob("agent/src/types.ts")]
     code = [impl.symbol("isIdentifier")]
 }
 
 impl.Bind(ref.component("failure")) {
-    owns = [impl.glob(".github/agent/src/failure.ts")]
+    owns = [impl.glob("agent/src/failure.ts")]
     code = [
         impl.symbol("HarnessError")
         impl.symbol("claudeFailure")
@@ -471,8 +471,8 @@ impl.Bind(ref.component("failure")) {
 
 impl.Bind(ref.component("config")) {
     owns = [
-        impl.glob(".github/agent/src/config.ts")
-        impl.glob(".github/agent/src/default-config.ts")
+        impl.glob("agent/src/config.ts")
+        impl.glob("agent/src/default-config.ts")
     ]
     code = [
         impl.symbol("loadConfig")
@@ -482,8 +482,8 @@ impl.Bind(ref.component("config")) {
 
 impl.Bind(ref.component("github_api")) {
     owns = [
-        impl.glob(".github/agent/src/github-api.ts")
-        impl.glob(".github/agent/src/reactions.ts")
+        impl.glob("agent/src/github-api.ts")
+        impl.glob("agent/src/reactions.ts")
     ]
     code = [
         impl.symbol("githubRequest")
@@ -492,7 +492,7 @@ impl.Bind(ref.component("github_api")) {
 }
 
 impl.Bind(ref.component("job_permissions")) {
-    owns = [impl.glob(".github/agent/src/permissions.ts")]
+    owns = [impl.glob("agent/src/permissions.ts")]
     code = [
         impl.symbol("probeJobPermissions")
         impl.symbol("requireCommentPermission")
@@ -501,7 +501,7 @@ impl.Bind(ref.component("job_permissions")) {
 }
 
 impl.Bind(ref.component("credentials")) {
-    owns = [impl.glob(".github/agent/src/credentials.ts")]
+    owns = [impl.glob("agent/src/credentials.ts")]
     code = [
         impl.symbol("claudeCredential")
         impl.symbol("claudeEnvironment")
@@ -510,8 +510,8 @@ impl.Bind(ref.component("credentials")) {
 
 impl.Bind(ref.component("github_tools")) {
     owns = [
-        impl.glob(".github/agent/src/github-tools.ts")
-        impl.glob(".github/agent/src/generate-mcp-types.ts")
+        impl.glob("agent/src/github-tools.ts")
+        impl.glob("agent/src/generate-mcp-types.ts")
     ]
     code = [
         impl.symbol("createGitHubTools")
@@ -520,16 +520,16 @@ impl.Bind(ref.component("github_tools")) {
 }
 
 impl.Bind(ref.component("protocol")) {
-    owns = [impl.glob(".github/agent/src/protocol.ts")]
+    owns = [impl.glob("agent/src/protocol.ts")]
     code = [impl.symbol("repositoryIdentity")]
 }
 
 impl.Bind(ref.component("dispatcher")) {
     owns = [
-        impl.glob(".github/agent/src/dispatch.ts")
-        impl.glob(".github/agent/dispatch.ts")
-        impl.glob(".github/agent/src/finish.ts")
-        impl.glob(".github/agent/finish.ts")
+        impl.glob("agent/src/dispatch.ts")
+        impl.glob("agent/dispatch.ts")
+        impl.glob("agent/src/finish.ts")
+        impl.glob("agent/finish.ts")
     ]
     code = [
         impl.symbol("finish")
@@ -540,8 +540,8 @@ impl.Bind(ref.component("dispatcher")) {
 
 impl.Bind(ref.component("runner")) {
     owns = [
-        impl.glob(".github/agent/src/mastra-runner.ts")
-        impl.glob(".github/agent/mastra-runner.ts")
+        impl.glob("agent/src/mastra-runner.ts")
+        impl.glob("agent/mastra-runner.ts")
     ]
     code = [
         impl.symbol("runHarness")
@@ -572,7 +572,7 @@ impl.Bind(ref.component("github_tools").operation("create_issue")) { code = [imp
 impl.Bind(ref.component("github_tools").operation("create_pull_request")) { code = [impl.symbol("createPullRequest")] }
 
 # ---------------------------------------------------------------------------
-# Bindings: verifiers (existing tests under .github/agent/src/*.test.ts)
+# Bindings: verifiers (existing tests under agent/src/*.test.ts)
 # Not bindable: the per-role runtime tool exposure test in mastra-execution.test.ts
 # uses a template-literal title, which AEL does not index.
 # ---------------------------------------------------------------------------

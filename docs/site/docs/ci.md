@@ -7,7 +7,7 @@ description: PR と main への push で自動実行する検査、Lean を省�
 
 | job（check の名前） | 内容 | 実行する条件 |
 | --- | --- | --- |
-| `Agent tests and types` | `.github/agent` の `pnpm test` と `pnpm typecheck` | 毎回 |
+| `Agent tests and types` | `agent` の `pnpm test` と `pnpm typecheck` | 毎回 |
 | `Action gate` | `action.yml` を実際の runner で読み込む。comment の event ではないので、最初の確認で終わる | 毎回 |
 | `AEL specification` | `ael check --strict`。仕様の変更点を step summary に表示 | 毎回 |
 | `Documentation build` | `docs/site` の build と `blume doctor` | 毎回 |
@@ -33,7 +33,7 @@ public repository の PR は、fork から任意のコードを持ち込めま�
 
 [GitHub のドキュメント](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)によれば、PR の実行が作る cache はその PR の再実行からしか復元できません。一方、`main` への push が作る cache は、`issue_comment` で起動する実行から復元できます。CI は cache を書かず、Action も cache を読まないため、CI の中で動いた依存パッケージが、token を持つ実行に影響する経路はありません。
 
-これらの制限は `workflows.test.ts` が検査し、AEL の不変条件 `ci_is_unprivileged` に束縛しています。制限を1つずつ緩めた `ci.yml` が拒否されることも、同じテストで確認しています。ただし、PR は `ci.yml` とテストの両方を書き換えられます。`.github/` と `.ael/` の変更は、check の成否とは別にレビューしてください。
+これらの制限は `workflows.test.ts` が検査し、AEL の不変条件 `ci_is_unprivileged` に束縛しています。制限を1つずつ緩めた `ci.yml` が拒否されることも、同じテストで確認しています。ただし、PR は `ci.yml` とテストの両方を書き換えられます。`.github/`、`agent/`、`.ael/` の変更は、check の成否とは別にレビューしてください。
 
 ## Action の固定
 
@@ -42,6 +42,8 @@ public repository の PR は、fork から任意のコードを持ち込めま�
 ## Dependabot と自動マージ
 
 `.github/dependabot.yml` により、Dependabot が週に1回、依存の更新を PR にします。脆弱性の修正は例外で、見つかりしだい PR にします。
+
+エージェントのコードは、`.github/` の下ではなく直下の `agent` に置きます。npm の対象が `.github/` 配下にあると、Dependabot は更新を計算できても、PR の作成を GitHub に拒否されるためです（[dependabot-core の報告](https://github.com/dependabot/dependabot-core/issues/15237)）。
 
 ### 通常の更新
 

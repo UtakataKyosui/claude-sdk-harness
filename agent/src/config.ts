@@ -8,7 +8,7 @@ const effortLevels = ["low", "medium", "high", "xhigh", "max"];
 
 /** Root of the harness itself. GITHUB_WORKSPACE belongs to the calling repository and is never read. */
 export function repositoryRoot(moduleUrl = import.meta.url): string {
-  return resolve(dirname(fileURLToPath(moduleUrl)), "../../..");
+  return resolve(dirname(fileURLToPath(moduleUrl)), "../..");
 }
 
 /** The bundled configuration, narrowed and overridden by the inputs of the action. */

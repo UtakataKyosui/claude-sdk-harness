@@ -122,4 +122,4 @@ GitHub Marketplace には載せていません。載せなくても `uses:` で�
 
 ## ライセンス
 
-このリポジトリのコードは MIT、取り込んだ pstack スキルも MIT です。それぞれの著作権表示とライセンスを保持します。Claude Agent SDK の README は [Anthropic Commercial Terms](https://www.anthropic.com/legal/commercial-terms) を参照しています。`.github/agent/package.json` は依存関係を管理するための非公開パッケージで、npm では配布しません。
+このリポジトリのコードは MIT、取り込んだ pstack スキルも MIT です。それぞれの著作権表示とライセンスを保持します。Claude Agent SDK の README は [Anthropic Commercial Terms](https://www.anthropic.com/legal/commercial-terms) を参照しています。`agent/package.json` は依存関係を管理するための非公開パッケージで、npm では配布しません。

@@ -157,7 +157,7 @@ test("every step of the action after the gate depends on the role that the gate 
   ]);
   const [, gate, , agent, mark] = steps;
   assert.match(gate.text, /^      id: gate$/m);
-  assert.deepEqual(runScripts(gate.text), ['node "$GITHUB_ACTION_PATH/.github/agent/dispatch.ts"']);
+  assert.deepEqual(runScripts(gate.text), ['node "$GITHUB_ACTION_PATH/agent/dispatch.ts"']);
   assert.match(agent.text, /^      id: run$/m);
   assert.match(agent.text, /^        AGENT_ROLE: \$\{\{ steps\.gate\.outputs\.role \}\}$/m);
   assert.match(mark.text, /^        HARNESS_RUN_OUTCOME: \$\{\{ steps\.run\.outcome \}\}$/m);
@@ -178,13 +178,13 @@ test("only the agent step of the action receives the Claude credential", async (
 test("the action runs its own files and never the caller's", async () => {
   const text = await actionFile();
   for (const script of runScripts(text)) {
-    assert.match(script, /\$GITHUB_ACTION_PATH\/\.github\/agent/);
+    assert.match(script, /\$GITHUB_ACTION_PATH\/agent/);
     assert.doesNotMatch(script, /GITHUB_WORKSPACE/);
   }
   assert.doesNotMatch(text, /github\.workspace|hashFiles|actions\/cache|actions\/checkout/);
   assert.match(text, /corepack pnpm install --frozen-lockfile --prod --ignore-scripts$/m);
   assert.match(text, /^        package-manager-cache: false$/m);
-  const manifest = JSON.parse(await readFile(resolve(root, ".github/agent/package.json"), "utf8"));
+  const manifest = JSON.parse(await readFile(resolve(root, "agent/package.json"), "utf8"));
   assert.match(manifest.packageManager, /^pnpm@\d+\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/);
 });
 
@@ -216,8 +216,8 @@ test("CI stays read-only, secret-free and apart from the privileged workflows", 
     ["extra permission", "  contents: read\n", "  contents: read\n  id-token: write\n"],
     ["quoted permission", "  contents: read\n", '  contents: read\n  "issues": "write"\n'],
     ["job permission", "    timeout-minutes: 10\n", "    timeout-minutes: 10\n    permissions: read-all\n"],
-    ["secret", "        run: pnpm --dir .github/agent test\n", "        env:\n          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n        run: pnpm --dir .github/agent test\n"],
-    ["job token", "        run: pnpm --dir .github/agent test\n", "        env:\n          TOKEN: ${{ github.token }}\n        run: pnpm --dir .github/agent test\n"],
+    ["secret", "        run: pnpm --dir agent test\n", "        env:\n          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n        run: pnpm --dir agent test\n"],
+    ["job token", "        run: pnpm --dir agent test\n", "        env:\n          TOKEN: ${{ github.token }}\n        run: pnpm --dir agent test\n"],
     ["event text", "group: ci-${{ github.ref }}", "group: ci-${{ github.head_ref }}"],
     ["kept credentials", "persist-credentials: false", "persist-credentials: true"],
     ["default credentials", "          persist-credentials: false\n", ""],
@@ -269,7 +269,7 @@ test("auto-merge takes only npm security fixes and listed minor and patch update
     /^    groups:\n((?: {6}.*\n)+)/m.exec(update)?.[1]
   ]), [
     ["github-actions", "/", undefined],
-    ["npm", "/.github/agent", security + listed(
+    ["npm", "/agent", security + listed(
       '"@octokit/openapi-types", "@octokit/openapi-webhooks-types", "@types/node", tsx, typescript'
     )],
     ["npm", "/docs/site", security + listed("blume")]
@@ -285,7 +285,7 @@ test("auto-merge takes only npm security fixes and listed minor and patch update
       // Below 1.0.0 a minor or patch version may break its users.
       assert.match({ ...manifest.dependencies, ...manifest.devDependencies }[name] ?? "", /^[1-9]\d*\./, name);
       // The packages that the action runs with the Claude token get only security fixes without a review.
-      if (directory === ".github/agent") assert.equal(manifest.dependencies[name], undefined, name);
+      if (directory === "agent") assert.equal(manifest.dependencies[name], undefined, name);
     }
   }
 });

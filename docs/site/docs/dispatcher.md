@@ -3,7 +3,7 @@ title: Dispatcher、認証、label、artifact
 description: コマンド解析、owner 認証の範囲と設計案、label の失敗時挙動、artifact の扱い
 ---
 
-このページは `.github/agent/src/dispatch.ts`、`protocol.ts`、`github-tools.ts`、`mastra-runner.ts` と `action.yml` の現行実装が保証する範囲を記録します。「認証の設計案」は未実装です。
+このページは `agent/src/dispatch.ts`、`protocol.ts`、`github-tools.ts`、`mastra-runner.ts` と `action.yml` の現行実装が保証する範囲を記録します。「認証の設計案」は未実装です。
 
 ## 実行対象
 

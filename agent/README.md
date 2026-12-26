@@ -4,9 +4,9 @@ This is the code behind the repository's `action.yml`. It has its own package
 manifest and requires Node.js 22.18 or newer. Install and validate it with:
 
 ```sh
-pnpm --dir .github/agent install --frozen-lockfile
-pnpm --dir .github/agent test
-pnpm --dir .github/agent typecheck
+pnpm --dir agent install --frozen-lockfile
+pnpm --dir agent test
+pnpm --dir agent typecheck
 ```
 
 The issue-comment dispatcher accepts:
@@ -26,7 +26,7 @@ repository identity, and rejects malformed, unknown, and duplicate options. The
 instruction is never placed in a workflow output, shell command, or workflow
 expression; the only output is `role=<one of the five fixed roles>`.
 
-`node .github/agent/dispatch.ts` runs this check with Node.js alone. Keep every module
+`node agent/dispatch.ts` runs this check with Node.js alone. Keep every module
 it imports free of installed packages (type-only imports are erased) and import
 local files with their `.ts` extension; `src/gate-entry.test.ts` checks this.
 
@@ -35,7 +35,7 @@ by an ordinary user comment, because the organization login never equals a
 user login. Team membership, collaborator permission, and `author_association`
 are not consulted. An authentication design proposal for this case, and the
 label/artifact failure semantics below, are documented in
-[`docs/site/docs/dispatcher.md`](../../docs/site/docs/dispatcher.md).
+[`docs/site/docs/dispatcher.md`](../docs/site/docs/dispatcher.md).
 
 `action.yml` runs three entry points, all with plain Node.js:
 
@@ -58,7 +58,7 @@ The `skills` map defines named skill profiles. The runner always loads the
 profile contains two Markdown skills from the
 [pstack Claude Code port](https://github.com/michael-denyer/pstack-claude/tree/6ebb13ae532cc41940b4b03a1034cb2bcf981fbb/plugins/pstack/skills).
 Their [MIT license](skills/LICENSE-pstack) accompanies the vendored files.
-Skills are read only from `.github/agent/skills/<name>/SKILL.md` in the
+Skills are read only from `agent/skills/<name>/SKILL.md` in the
 harness itself. The resolved path must be exactly that file (symlinks are
 rejected), and a configured skill that is missing from the directory fails the
 run. The loader passes the Markdown text through and does not interpret any
@@ -68,7 +68,7 @@ upstream plugin manifest, hook, or frontmatter. A caller cannot pass skills or c
 from the skill and MCP configuration to the arguments of the Claude SDK call,
 including that the tools exposed at runtime equal the configured
 allowlists for every role. Mods are not implemented; their contract is
-unagreed (see [`docs/site/docs/runtime.md`](../../docs/site/docs/runtime.md)).
+unagreed (see [`docs/site/docs/runtime.md`](../docs/site/docs/runtime.md)).
 
 Each role sets `effort` and its own tool allowlist. The bundled roles use
 Claude Sonnet 5.6 with `medium` effort. A selected MCP server
@@ -76,9 +76,9 @@ exposes only registered tools allowed both by the role and by that server's
 `allowed_tools`. The server's `deny_tools` takes precedence. `github` is the
 default MCP selection and the currently supported server. To generate
 TypeScript tool names from the current server definitions, run
-`pnpm --dir .github/agent --silent mcp:types` from the repository root.
+`pnpm --dir agent --silent mcp:types` from the repository root.
 
-The [workflow dependency lockfile](../workflows/actions.lock) records the
+The [workflow dependency lockfile](../.github/workflows/actions.lock) records the
 resolved Action commits, including the ones that `action.yml` pins by commit.
 Run `gh actions-lock` after changing them and use `gh actions-lock --verify-local`
 to check coverage. Callers do not have this lockfile, so keep the commit pins in

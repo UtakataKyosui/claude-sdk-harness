@@ -14,7 +14,7 @@ result-*
 .nix-check/
 
 # Runtime-generated artifacts of a local run
-.github/agent/artifacts/
+agent/artifacts/
 
 # Lean/Lake build output
 proofs/.lake/

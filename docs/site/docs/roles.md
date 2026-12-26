@@ -3,7 +3,7 @@ title: エージェントの役割
 description: 設定された role、権限、GitHub tools
 ---
 
-role 名・model・tools は `.github/agent/src/default-config.ts` に基づきます。使う role、model、effort は Action の入力で変えられます（[入力](architecture.md#入力)）。Action は Mastra/Claude Agent SDK runner を呼び出しますが、書き込み能力は GitHub API tools に限定されています。
+role 名・model・tools は `agent/src/default-config.ts` に基づきます。使う role、model、effort は Action の入力で変えられます（[入力](architecture.md#入力)）。Action は Mastra/Claude Agent SDK runner を呼び出しますが、書き込み能力は GitHub API tools に限定されています。
 
 | role | 責任 | 利用可能な GitHub tools |
 | --- | --- | --- |
