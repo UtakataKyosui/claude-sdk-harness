@@ -10,9 +10,9 @@ GitHub の issue や PR に comment すると、指定した役割の Claude が
 
 - **個人アカウントのリポジトリで使います。** organization のリポジトリでは動きません。
 - **書き込める人が所有者だけのリポジトリに限ってください。** ほかに書き込める人がいると、その人は別のワークフローで認証情報を読み出せます。
-- **できるのは、答えることと、issue や PR を作ることです。** ファイルの変更、commit、ブランチの作成、差分の行への review comment はできません。PR は、すでにあるブランチから作ります。
-- **会話は続きません。** Claude に渡るのは、その issue か PR の題名と本文、起動した comment だけです。ほかの comment や前回の答えは読まないので、必要なことは毎回 comment に書いてください。
-- **読めるファイルは限られます。** 既定のブランチにある 50 KB までのコードや文書を読めます。`.json`、名前が `.` で始まるファイル、名前に `token` や `secret` などを含むファイルは読めません。PR では、これに加えて差分も読めます。
+- **できるのは、答えることと、issue や PR を作ることです。** 差分の行への review comment はできません。PR は、すでにあるブランチから作ります。Claude の変更案を draft PR にし、その PR に修正を足せる [`implement.yml`](docs/site/docs/implementation-design.md) もありますが、未リリースで、実際の GitHub Actions では未検証です。
+- **覚えているのは、同じ issue か PR の会話だけです。** `implement.yml` が作った PR では、元の Issue の会話も渡ります。Claude に渡るのは、題名と本文、起動した comment、それより前の所有者の comment と Claude の答えです。渡すのは新しいものから20件までで、投稿後に編集した comment とほかの人の comment は渡しません（[詳細](docs/site/docs/dispatcher.md#過去の-comment)）。
+- **読めるファイルは限られます。** 既定のブランチにある 50 KB までのコードや文書を読めます。`.json`、名前が `.` で始まるファイル、名前に `token` や `secret` などを含むファイルは読めません。PR では、これに加えて、その PR の変更後のファイルも同じ制限で読めます。`reviewer` は差分も読めます。名前のために渡さなかったファイルや、読まなかった差分の一覧があれば、結果 comment の最後に書きます。
 - **依頼のたびに費用がかかります。** Claude の利用（API の料金か、サブスクリプションの利用枠）と、GitHub Actions の実行時間を使います。
 
 issue や PR の文章に、Claude への指示が仕込まれることもあります。その対策と残る危険は[使う前に知っておくこと](docs/site/docs/distribution.md#使う前に知っておくこと)にあります。
@@ -112,7 +112,7 @@ issue か PR の会話欄に、所有者本人が新しい comment を投稿し�
 | --- | --- |
 | 👀 | 依頼を受け付けた |
 | 👍 | 結果を投稿した |
-| 😕 | 失敗した。結果は投稿されない |
+| 😕 | 失敗した。結果は投稿されない。やり取りか費用の上限で止まったときだけは、途中までの内容が「未完了」として届く |
 
 **😕 が付いたとき**は、Actions タブでその実行を開くと、理由が1行で表示されます。よくあるのは次の4つです。ほかの表示は[失敗理由の一覧](docs/site/docs/dispatcher.md#失敗理由の表示)にあります。
 
@@ -121,7 +121,7 @@ issue か PR の会話欄に、所有者本人が新しい comment を投稿し�
 | `No Claude credential is set` | secret の名前と、ワークフローの `with:` を確かめる |
 | `authentication_failed` | API キーか token を作り直して、secret に登録し直す |
 | `rate_limit` | Claude の利用上限が戻ってから、もう一度頼む |
-| `error_max_turns` | 答えが出る前に、やり取りの上限（8回）に達している。依頼を小さく分ける |
+| `error_max_turns` | 答えが出る前に、やり取りの上限に達している。依頼を小さく分けるか、`max_turns` を増やす |
 
 **何も付かないとき**は、Actions タブの「Claude」の実行を見ます。
 
@@ -141,7 +141,11 @@ issue か PR の会話欄に、所有者本人が新しい comment を投稿し�
 | `roles` | 使える役割。カンマ区切り | 5つすべて |
 | `model` | 全役割で使う model | `claude-sonnet-5-6` |
 | `effort` | 考える深さ。`low`、`medium`、`high`、`xhigh`、`max` のどれか | `medium` |
+| `max_turns` | Claude とのやり取りの上限。1から100の整数で、全役割に効く | `reviewer` と `architect` は 16、ほかは 12 |
+| `max_budget_usd` | 1回の依頼にかける費用の上限（USD）。0より大きく1000以下 | なし |
 | `github_token` | GitHub API に使う token | その job の `GITHUB_TOKEN` |
+
+`max_budget_usd` は、Claude Agent SDK の見積もりで判断します。請求額とは一致しないことがあり、上限を少し超えてから止まることもあります。サブスクリプションの token で使う場合も、同じ見積もりで止まります。実際に請求される金額や、残りの利用枠を表す値ではありません。
 
 たとえば、レビューと設計だけを、より深く考えさせて使う場合は次のように書きます。
 
@@ -168,12 +172,15 @@ Claude が使える道具は、ワークフローの `permissions:` で減らせ
 
 - **ほかのリポジトリからの呼び出し:** `uses: UtakataKyosui/claude-sdk-harness@v1` での実行。
 - **API キーでの実行:** `anthropic_api_key` を渡した場合の動作。
-- **PR への comment:** 変更内容の読み取りと、結果の投稿。`pull-requests: write` だけでも投稿できるかは分からないので、手順どおりに `issues: write` を許可してください。
+- **PR への comment:** 変更内容と変更後のファイルの読み取り（fork からの PR を含む）と、結果の投稿。`pull-requests: write` だけでも投稿できるかは分からないので、手順どおりに `issues: write` を許可してください。
 - **ファイルの読み取り以外の道具:** コード検索、issue や PR の作成。
 - **`implementation`、`maintainer`、`designer` の役割:** `pull-requests: write` の権限の判定も含みます。判定が外れると、PR を作る道具が使えません。
-- **既定と違う設定:** `roles`、`model`、`effort` を渡した場合の動作。
+- **既定と違う設定:** `roles`、`model`、`effort`、`max_turns`、`max_budget_usd` を渡した場合の動作。
 - **権限が足りないときの動作:** 使えない道具の案内と、`issues: write` がない場合に Claude を呼ばずに止まること。
+- **`implement.yml`:** 変更案の受け渡し、ブランチと draft PR の作成、その PR の更新、CI の承認待ちを含むすべての動作。
 - **失敗したときの 😕:** 印を付ける処理はテストだけで確かめています。
+- **上限で止まったときの動作:** 途中までの内容の投稿と、費用、やり取りの回数、所要時間の記録。
+- **過去の comment を踏まえた答え:** 前回の答えと所有者の comment が渡ること。取得と選別はテストだけで確かめています。
 - **所有者以外による再実行の拒否:** 別のアカウントでの再実行。
 
 うまく動かないときは、[Issue](https://github.com/UtakataKyosui/claude-sdk-harness/issues/new) で知らせてください。Actions のログのエラー、ワークフローの `permissions:` と `with:`、使った comment があると原因を調べやすくなります。token や API キーの値は書かないでください。
@@ -198,7 +205,7 @@ corepack pnpm --dir docs/site dev
 
 ## 状態と責任範囲
 
-ハーネス全体が、リポジトリ直下の `action.yml` で定義した1つの Action です。コードは非公開パッケージ `.github/agent` にあり、役割、model、effort は Action の入力で渡します。Claude が使える道具は、呼ぶ側の job が `permissions:` で許可した範囲に合わせて減ります（[構成と入力](docs/site/docs/architecture.md)）。実行入口は owner-authored issue comment のみで、GitHub App が owner の名前で投稿した comment と、owner 以外による再実行は拒否します。現行の owner-login 完全一致条件では organization-owned repository を通常の個人コメントで起動できません。Mastra/Claude Agent SDK runner は限定された GitHub MCP tools を使い、結果を元 issue/PR の通常コメントとして投稿します。ファイル書き込み・commit・ブランチ作成や inline review comment は未提供です。アーキテクチャ境界と不変条件は `.ael/` の [AEL](https://github.com/0xff-ai/ael) 仕様で検査でき（`AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth`、詳細は [docs](docs/site/docs/ael.md)）、Action からは呼ばれません。`proofs/` の Lean 4 project は、command parser と owner 認可 gate をモデル化して証明し、TypeScript との differential test を持ちます（`cd proofs && nix develop ..#lean -c lake build`、詳細は [docs](docs/site/docs/lean.md)）。証明の対象はモデルで、実装そのものではありません。これも Action からは呼ばれず、agent が Lean を操作する連携は未実装です。テスト、型チェック、AEL、Lean、ドキュメントの検査は、PR と `main` への push で `ci.yml` が実行します（[docs](docs/site/docs/ci.md)）。詳細と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) とその子 Issue を参照してください。
+ハーネス全体が、リポジトリ直下の `action.yml` で定義した1つの Action です。コードは非公開パッケージ `agent` にあり、役割、model、effort は Action の入力で渡します。Claude が使える道具は、呼ぶ側の job が `permissions:` で許可した範囲に合わせて減ります（[構成と入力](docs/site/docs/architecture.md)）。実行入口は owner-authored issue comment のみで、GitHub App が owner の名前で投稿した comment と、owner 以外による再実行は拒否します。現行の owner-login 完全一致条件では organization-owned repository を通常の個人コメントで起動できません。Mastra/Claude Agent SDK runner は限定された GitHub MCP tools を使い、結果を元 issue/PR の通常コメントとして投稿します。inline review comment は未提供です。ファイルの変更は、`implement.yml` の別の job だけが行います（[詳細](docs/site/docs/implementation-design.md)）。アーキテクチャ境界と不変条件は `.ael/` の [AEL](https://github.com/0xff-ai/ael) 仕様で検査でき（`AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth`、詳細は [docs](docs/site/docs/ael.md)）、Action からは呼ばれません。`proofs/` の Lean 4 project は、command parser と owner 認可 gate をモデル化して証明し、TypeScript との differential test を持ちます（`cd proofs && nix develop ..#lean -c lake build`、詳細は [docs](docs/site/docs/lean.md)）。証明の対象はモデルで、実装そのものではありません。これも Action からは呼ばれず、agent が Lean を操作する連携は未実装です。テスト、型チェック、AEL、Lean、ドキュメントの検査は、PR と `main` への push で `ci.yml` が実行します（[docs](docs/site/docs/ci.md)）。詳細と受け入れ条件は [親 Issue #2](https://github.com/UtakataKyosui/claude-sdk-harness/issues/2) とその子 Issue を参照してください。
 
 ## ドキュメント開発
 

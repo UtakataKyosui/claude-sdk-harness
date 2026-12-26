@@ -5,7 +5,7 @@ import Proofs.Protocol
 # Differential test: Lean model vs. the shared case table
 
 `fixtures/protocol-cases.json` is the single table of inputs and expected outputs. The TypeScript
-side (`.github/agent/src/differential.test.ts`) runs the same table against the real
+side (`agent/src/differential.test.ts`) runs the same table against the real
 `parseCommand` / `isAuthorizedIssueComment` / `dispatch`; this executable runs it against the
 Lean model. If the model and the implementation disagree on any case, one of the two fails.
 

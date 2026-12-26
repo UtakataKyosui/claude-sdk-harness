@@ -14,7 +14,7 @@ updates:
 
   # Not in `auto-merge`: the tests replace the Claude Agent SDK, and the runtime packages handle the Claude token.
   - package-ecosystem: npm
-    directory: /.github/agent
+    directory: /agent
     schedule:
       interval: weekly
     cooldown:

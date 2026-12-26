@@ -1,5 +1,5 @@
 /-!
-# Model of `.github/agent/src/protocol.ts` and the dispatcher gate
+# Model of `agent/src/protocol.ts` and the dispatcher gate
 
 Everything here is a *model*: a small, executable Lean translation of the TypeScript
 security logic. Each definition names the TypeScript function it mirrors.

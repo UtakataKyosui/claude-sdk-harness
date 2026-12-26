@@ -3,7 +3,7 @@ title: Dispatcher、認証、label、artifact
 description: コマンド解析、owner 認証の範囲と設計案、label の失敗時挙動、artifact の扱い
 ---
 
-このページは `.github/agent/src/dispatch.ts`、`protocol.ts`、`github-tools.ts`、`mastra-runner.ts` と `action.yml` の現行実装が保証する範囲を記録します。「認証の設計案」は未実装です。
+このページは `agent/src/dispatch.ts`、`protocol.ts`、`github-tools.ts`、`mastra-runner.ts` と `action.yml` の現行実装が保証する範囲を記録します。「認証の設計案」は未実装です。
 
 ## 実行対象
 
@@ -77,10 +77,10 @@ owner の判定は「comment 作者の login」と「repository owner の login�
 | 項目 | 内容 |
 | --- | --- |
 | 生成元 | `mastra-runner.ts` の `writeRunArtifact()`。gate は artifact を作りません |
-| 内容 | `schema_version`、role、repository、issue 番号、comment id、stack、MCP、model、`status`（`completed`/`failed`）、出力の長さ、結果 comment の URL、時刻。instruction、model の出力、token は含みません |
+| 内容 | `schema_version`、role、repository、issue 番号、comment id、stack、MCP、model、`status`（`completed`/`failed`）、出力の長さ、結果 comment の URL、費用の見積もり（`costUsd`、USD）、往復数（`numTurns`）、所要時間（`durationMs`、ミリ秒）、時刻。費用、往復数、所要時間は SDK の結果から取り、結果が返らなかったときは `null` です。instruction、model の出力、token は含みません |
 | 保存場所 | runner 上の `${{ runner.temp }}/claude-sdk-harness/run-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>.json`（file 0600、directory 0700）。Actions artifact は `claude-<role>-<試行回数>`（`actions/upload-artifact` v7.0.2）。public repository の artifact は、サインインした人なら取得できます。保持期間は repository の設定に従います |
 | upload 条件 | gate が role を選んだとき、agent の step の成否にかかわらず `always()` で実行します。`if-no-files-found: warn` |
-| 書き込みの時点 | event と設定を検証し、GitHub API で comment と issue を確認した後の `try` の `finally` で書き込みます。agent の実行や結果 comment の投稿が失敗した場合は `status: "failed"` で残ります |
+| 書き込みの時点 | event と設定を検証し、GitHub API で comment と issue を確認した後の `try` の `finally` で書き込みます。agent の実行や結果 comment の投稿が失敗した場合は `status: "failed"` で残ります。上限で止まり、途中の内容を投稿した場合も `failed` で、結果 comment の URL と出力の長さが入ります（`schema_version` 2 から） |
 | 失敗時 | 検証の前に失敗した場合（環境変数の欠落、owner/event の不一致、設定の不備、comment の確認失敗、skill の読み込み失敗、有効な tool がない場合）はファイルが作られず、upload は warning を出し、job は agent の step の失敗で失敗します。`finally` 内の metadata や step summary の書き込みが失敗した場合は、機密を含まないログだけを残し、元のエラーや結果を置き換えません。upload step 自体の失敗は `continue-on-error` を指定していないため job の失敗になります |
 
 ## 起動 comment のリアクション
@@ -99,9 +99,57 @@ Action は、起動した comment に GitHub のリアクションを付けま�
 - リアクションには `issues: write` が必要です。PR の comment でも同じ API を使います。
 - 完了の印は最後の step が付けます。runner の異常終了のように最後の step も動かない場合は、👀 だけが残ります。失敗した run を再実行すると、前の 😕 は残ったまま新しい印が加わります。
 
+## 過去の comment
+
+Runner は、起動した comment より前の comment を GitHub API で読み、次のものだけを古い順に prompt へ渡します。処理は `src/conversation.ts` にあります。
+
+| 渡すもの | 条件 |
+| --- | --- |
+| owner の comment | 作者の login が owner と完全一致し、`performed_via_github_app` が null |
+| ハーネスの結果 | 作者が `github-actions[bot]` か owner で、本文が印 `<!-- claude-sdk-harness:result -->` の行で始まる |
+
+どちらも、投稿後に編集されたもの（`created_at` と `updated_at` が違うもの）は渡しません。リポジトリに書き込める人は他人の comment を編集でき、この API の応答では誰が編集したか分からないためです。owner 自身が直した comment も渡らないので、必要なら書き直してください。リアクションが付いても `updated_at` は変わりません（このリポジトリの comment で確認）。
+
+### 結果の見分け方
+
+`GITHUB_TOKEN` で投稿した comment の作者は、どのワークフローでも `github-actions[bot]` です。見出し `## Claude <role>` は偶然一致し得るため、結果の先頭に、画面には表示されない印を付けます。
+
+- **保証できること:** 第三者や別の bot が印を書いても、作者が違うので渡りません。同じリポジトリの別のワークフローの comment も、先頭に印がなければ渡りません。
+- **保証できないこと:** 印は公開の文字列で、署名ではありません。別のワークフローが、第三者の書いた文章をそのまま先頭に置いて投稿すると、印ごと偽造できます。書き込める人が作ったワークフローも偽造できます。編集の判定は秒単位なので、投稿と同じ秒の編集は見分けられません。
+- **署名を使わない理由:** 署名には秘密の値が要りますが、書き込める人はワークフローから secret を読めるので、その人の偽造は防げません。偽造されても、過去の comment は issue の本文と同じ非信頼データとして扱われ、使える tool は増えません。
+
+印のない過去の結果（この機能より前の版が投稿したもの）は、別のワークフローの comment と区別できないため渡しません。
+
+`github_token` に別の token を渡すと、結果の作者が変わります。owner の personal access token なら、印のある comment を結果として渡します。GitHub App の token やほかのアカウントの token では作者を確かめられないため、結果は渡さず、owner の comment だけを渡します。
+
+### Issue から作った PR
+
+`implement.yml` が Issue から作った PR で起動すると、元の Issue の題名と本文、そこでの過去の comment も渡します。comment の条件は上と同じで、起動した comment より後のものは渡しません。
+
+次のすべてを満たす PR だけが対象です。PR の本文にある `#番号` は誰でも書けるため、使いません。
+
+- 作者が `github-actions[bot]`
+- head がこのリポジトリのブランチ（fork ではない）
+- ブランチ名が `claude/issue-<番号>-<run id>-<試行回数>`
+
+リポジトリに書き込める人は、この条件を満たす PR を作れます。それで渡るのは同じリポジトリの Issue だけで、非信頼データとして扱い、使える tool は増えません。`github_token` に別の token を渡して PR を作った場合は、作者が違うため対象になりません。
+
+### 上限と失敗
+
+- 新しいものから20件、合計30,000文字までを渡します。元の Issue も渡すときは、PR の comment を優先し、残りの枠を Issue の本文、comment の順に使います。1件は8,000文字で切り、切ったことを示します。合計を超えたところで止め、それより古いものは渡しません。
+- GitHub API は comment を古い順にしか返しません。issue の comment 数から最後のページを求め、そこから前へ、1ページ100件で3ページまで読みます。
+- 古い comment、最新の comment、編集された comment が欠けている可能性があるときは、そのことをモデルに伝えます。
+- 取得に失敗したら、Claude を呼ばずに止まります。履歴なしで続けると、「前回の案で進めて」のような依頼に、見当違いの答えを費用をかけて返すためです。元の Issue だけが読めないときは、止めずにそのことをモデルに伝えます。Issue を消すと、その PR で二度と頼めなくなるためです。
+
+prompt では、過去の comment を非信頼データとして扱い、起動した comment の指示を優先し、過去の依頼を改めて実行しないよう指示します。モデルが必ず従う保証はありません。
+
+権限は増やしていません。comment の一覧に必要なのは `issues` の読み取りで、必須の `issues: write` に含まれる想定です。job の token で一覧を取得できることは、issue と PR のどちらでもまだ確かめていません。
+
 ## 失敗理由の表示
 
-失敗した run は、理由を1行の error annotation としてログと run のページに出します。agent の実行まで進んで失敗した場合は、step summary にも `Failure reason` が残ります。結果 comment は投稿せず、起動した comment に 😕 を付けます。
+失敗した run は、理由を1行の error annotation としてログと run のページに出します。agent の実行まで進んで失敗した場合は、step summary にも `Failure reason` が残ります。起動した comment に 😕 を付け、次の場合を除いて結果 comment は投稿しません。
+
+往復か費用の上限（`error_max_turns`、`error_max_budget_usd`）で止まり、それまでに model が書いた文章があるときは、「未完了」と理由を先頭に書いて投稿します。秘密情報を伏せる処理と長さの上限は、通常の結果と同じです。run は失敗のままです。この投稿に失敗したときは、ログに残し、元の失敗理由を変えません。
 
 公開 repository のログは誰でも読めるため、理由は `src/failure.ts` の `HarnessError` だけから作ります。文面は固定の文章、設定の識別子、環境変数の名前、HTTP status などの番号に限ります。token、comment や issue の本文、model の出力、SDK などの依存ライブラリが返したエラー文は含めません。想定外のエラーは、詳細を省いたことだけを表示します。
 
@@ -113,7 +161,9 @@ Action は、起動した comment に GitHub のリアクションを付けま�
 | `authentication_failed` | token か API キーが無効、または期限切れ |
 | `rate_limit`、`billing_error` | Claude の利用上限、または支払い |
 | `model_not_found` | 指定した model が使えない |
-| `error_max_turns` | 答えが出る前に turn の上限（8回）に達した |
+| `error_max_turns` | 答えが出る前に往復の上限（`max_turns`）に達した |
+| `error_max_budget_usd` | 費用の見積もりが上限（`max_budget_usd`）に達した |
+| `The earlier comments could not be read` | 過去の comment の取得に失敗。Claude は呼ばれていないので、もう一度頼むか再実行する |
 | `GitHub API request failed (<status>)` | comment や issue の取得、または結果の投稿に失敗 |
 
 SDK は API のエラーを `subtype: "success"` と `is_error: true` の組で返すことがあります。この結果は失敗として扱い、エラー文を結果 comment に投稿しません。
