@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,7 +13,11 @@ import { runHarness } from "./mastra-runner.js";
 import { supportedRoles, type HarnessConfig } from "./types.js";
 
 const sourceRoot = repositoryRoot();
-const sourceConfigUrl = pathToFileURL(resolve(sourceRoot, "agent.config.ts")).href;
+// A `.github`-only distribution has no root agent.config.ts and uses the bundled default.
+const rootConfigPath = resolve(sourceRoot, "agent.config.ts");
+const sourceConfig = existsSync(rootConfigPath)
+  ? `export { default } from ${JSON.stringify(pathToFileURL(rootConfigPath).href)};`
+  : `export { DEFAULT_CONFIG as default } from ${JSON.stringify(new URL("./default-config.ts", import.meta.url).href)};`;
 const OWNER_REPOSITORY = "owner/repo";
 const ISSUE_NUMBER = 7;
 const COMMENT_ID = 11;
@@ -22,7 +27,7 @@ type QueryOptions = NonNullable<QueryParams["options"]>;
 
 async function makeWorkspace(
   t: TestContext,
-  configSource = `export { default } from ${JSON.stringify(sourceConfigUrl)};`
+  configSource = sourceConfig
 ): Promise<string> {
   const workspace = await mkdtemp(join(tmpdir(), "harness-workspace-"));
   t.after(() => rm(workspace, { recursive: true, force: true }));
@@ -63,14 +68,19 @@ function runnerEnv(workspace: string, eventPath: string, role: string, extra: Re
   };
 }
 
-function fakeGitHub(options: { commentBody: string; pullRequest: boolean; postStatus?: number }) {
+function fakeGitHub(options: {
+  commentBody: string;
+  pullRequest: boolean;
+  postStatus?: number;
+  commentAuthor?: string;
+}) {
   const posted: string[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     const base = `https://api.github.com/repos/${OWNER_REPOSITORY}`;
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
     if (url === `${base}/issues/comments/${COMMENT_ID}`) {
-      return json(200, { id: COMMENT_ID, body: options.commentBody, user: { login: "owner" } });
+      return json(200, { id: COMMENT_ID, body: options.commentBody, user: { login: options.commentAuthor ?? "owner" } });
     }
     if (url === `${base}/issues/${ISSUE_NUMBER}`) {
       return json(200, {
@@ -181,6 +191,25 @@ test("an unconfigured stack or MCP never reaches the SDK", async (t) => {
     const model = fakeQuery();
     await assert.rejects(runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, model.queryAgent));
     assert.equal(model.calls.length, 0);
+  }
+});
+
+test("a comment whose author or body differs on GitHub never reaches the SDK", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  for (const actual of [
+    { commentBody, commentAuthor: "someone-else" },
+    { commentBody: "@claude --role reviewer edited after the event", commentAuthor: "owner" }
+  ]) {
+    const github = fakeGitHub({ ...actual, pullRequest: false });
+    const model = fakeQuery();
+    await assert.rejects(
+      runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, model.queryAgent),
+      /triggering comment could not be verified/
+    );
+    assert.equal(model.calls.length, 0);
+    assert.deepEqual(github.posted, []);
   }
 });
 
