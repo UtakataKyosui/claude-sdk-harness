@@ -241,3 +241,16 @@ test("the evaluation needs consent and a credential, and refuses to run on CI", 
   for (const runs of ["0", "21", "x"]) assert.throws(() => evalOptions(["--yes", "--runs", runs], env), /--runs/);
   assert.throws(() => evalOptions(["--unknown"], env), /Usage/);
 });
+
+
+test("unsupported mock requests invalidate the evaluation even when the model answered", async () => {
+  const defect = await runCase(caseOf("coupon-limit"), 1, testEnv, fakeQuery("coupon.ts は Math.min にすべきです。").queryAgent);
+  const clean = await runCase(caseOf("report-total"), 1, testEnv, fakeQuery("問題なし").queryAgent);
+  const runs = [defect, clean].map(run => ({ ...run, unknownRequests: ["GET /unsupported"] }));
+  const report = formatReport({}, cases, runs);
+  assert.match(report, /実行: 2 回（失敗 2 回）/);
+  assert.match(report, /発見 0 \/ 1、要確認 0、見落とし 0、実行の失敗 1/);
+  assert.match(report, /指摘なし 0 \/ 1/);
+  assert.match(report, /Mock GitHub did not support/);
+  assert.match(report, /0\.5000 USD、往復 6 回/);
+});

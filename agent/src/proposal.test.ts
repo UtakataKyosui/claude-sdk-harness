@@ -253,6 +253,34 @@ test("when the pull request fails, only the branch of this run is deleted", asyn
   assert.match(stuck.comment(), new RegExp(`${BRANCH}.*残っている可能性`));
 });
 
+test("ambiguous ref or pull request creation never deletes a branch", async (t) => {
+  // Ref creation was rejected: even a pre-existing ref at the same commit is not ours to delete.
+  const sameCommit = fakeGitHub({ branchHead: COMMIT, fail: { "POST /git/refs": 422 } });
+  await assert.rejects(writeProposal(await writerEnv(t), sameCommit.fetcher), /422/);
+  assert.ok(!sameCommit.requests().some((request) => request.startsWith("DELETE")));
+  assert.ok(!sameCommit.requests().includes("POST /pulls"));
+
+  // A failed response may have arrived after GitHub created the PR.
+  for (const status of [422, 429, 500, 503]) {
+    const uncertain = fakeGitHub({ fail: { "POST /pulls": status } });
+    await assert.rejects(writeProposal(await writerEnv(t), uncertain.fetcher), new RegExp(String(status)));
+    assert.ok(!uncertain.requests().some((request) => request.startsWith("DELETE")));
+    assert.match(uncertain.comment(), new RegExp(BRANCH));
+  }
+
+  const missingResponse = fakeGitHub();
+  const dropped: Fetcher = async (input, init) => {
+    if (String(input).endsWith("/pulls") && init?.method === "POST") {
+      await missingResponse.fetcher(input, init);
+      throw new TypeError("connection lost");
+    }
+    return missingResponse.fetcher(input, init);
+  };
+  await assert.rejects(writeProposal(await writerEnv(t), dropped), /connection lost/);
+  assert.ok(!missingResponse.requests().some((request) => request.startsWith("DELETE")));
+  assert.match(missingResponse.comment(), new RegExp(BRANCH));
+});
+
 test("when the label fails, the pull request is closed and its branch is named", async (t) => {
   const github = fakeGitHub({ fail: { "POST /issues/9/labels": 500 } });
   await assert.rejects(writeProposal(await writerEnv(t), github.fetcher), /#9 created, but label assignment failed/);

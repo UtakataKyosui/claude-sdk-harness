@@ -31,7 +31,7 @@ pnpm --dir agent run eval --yes --runs 3
 
 Action と同じ `runHarness()` を使うので、プロンプト、道具、往復の上限は `reviewer` と同じです。違うのは GitHub API だけで、`eval/github.ts` が事例の内容を返します。本物の GitHub には何も送らず、手元の `GITHUB_TOKEN` も使いません。モデルが作ろうとした issue は、作らずに結果に載せます。
 
-偽の API は、`reviewer` が今使う request と、PR の情報や head のファイルの読み取りに答えます。答えられない request には 404 を返し、結果に「答えられなかった request」として載せます。これが出たときは、評価の結果ではなく `eval/github.ts` の不足を疑ってください。
+偽の API は、`reviewer` が今使う request と、PR の情報や head のファイルの読み取りに答えます。答えられない request には 404 を返し、結果に「答えられなかった request」として載せます。これが1件でも出た run は失敗として扱い、発見率や指摘なしの集計には加えません。終了コードは 1 になり、費用と答えは結果に残ります。評価の結果ではなく `eval/github.ts` の不足を疑ってください。
 
 ## 事例
 

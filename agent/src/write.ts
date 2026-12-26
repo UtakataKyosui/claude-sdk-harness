@@ -107,10 +107,12 @@ async function openPullRequest(
   await ensureAgentGeneratedLabel(token, repository, fetcher);
 
   let pull: { number: number; html_url: string };
+  let refCreated = false;
   try {
     progress.left = `ブランチ \`${branch}\` が残っている可能性があります。不要なら削除してください。`;
     // Only creates: GitHub refuses a name that exists.
     await post("/git/refs", { ref: `refs/heads/${branch}`, sha: commit });
+    refCreated = true;
     pull = await post("/pulls", {
       title: proposal.title,
       body: [
@@ -125,7 +127,10 @@ async function openPullRequest(
       draft: true
     });
   } catch (error) {
-    if (await removeOwnBranch(token, repository, branch, commit, fetcher)) progress.left = NO_BRANCH;
+    // A failed ref creation can mean a branch already exists, even at the same SHA.
+    // An ambiguous PR response can mean the PR already exists. Keep the branch in either case.
+    const rejected = error instanceof HarnessError && /^GitHub API request failed \((400|401|403|404)\)$/.test(error.message);
+    if (refCreated && rejected && await removeOwnBranch(token, repository, branch, commit, fetcher)) progress.left = NO_BRANCH;
     throw error;
   }
   await labelPullRequest(token, repository, pull.number, fetcher);
