@@ -18,7 +18,7 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 
 ## イベントから結果まで
 
-1. `claude-dispatcher.yml` は `issue_comment` の `created` のみで起動し、コメント作成者が `github.repository_owner` と一致することを workflow と dispatcher の両方で確認します。この完全一致条件では organization-owned repository を通常の個人アカウントのコメントから起動できません（[詳細と認証の設計案](dispatcher.md)）。
+1. `claude-dispatcher.yml` は `issue_comment` の `created` のみで起動し、コメント作成者が `github.repository_owner` と一致し、GitHub App 経由の投稿でないことを workflow と dispatcher の両方で確認します。この完全一致条件では organization-owned repository を通常の個人アカウントのコメントから起動できません（[詳細と認証の設計案](dispatcher.md)）。
 2. Dispatcher は repository owner/name、event action、comment を検証し、コマンドが設定済み role に解決された場合だけ `role=<name>` を `GITHUB_OUTPUT` に書きます。指示本文を output や shell expression に入れません。
 3. Workflow は選択した role の `workflow_call` を呼び、同じ issue-comment event を渡します。各 reusable workflow は固定の `AGENT_ROLE`、GitHub event/repository 情報、`GITHUB_TOKEN`、`CLAUDE_CODE_OAUTH_TOKEN` を runner に渡します。
 4. Runner は `GITHUB_WORKSPACE` またはソース位置から repository root を求めます。ルート `agent.config.ts` を読み込み、存在しない場合は bundled default config を使います。GitHub API で元 comment と issue/PR を再確認し、issue/comment text は非信頼データとして prompt に渡します。
@@ -29,7 +29,7 @@ Dispatcher workflow の入口は `issue_comment` のみ、role workflows は `wo
 
 ## Role、tools、権限
 
-設定済み role は `implementation`、`reviewer`、`designer`、`architect`、`maintainer` で、すべて 既定で `claude-sonnet-4-6` と `effort: "medium"` を指定します。Dispatcher の判定 job は `contents: read`。Reviewer workflow は `contents: read`、`issues: write`、`pull-requests: write`、他の4 role はこれら3 permission の write を宣言します。実際にモデルへ渡す tools は role config によってさらに制限されます。
+設定済み role は `implementation`、`reviewer`、`designer`、`architect`、`maintainer` で、すべて 既定で `claude-sonnet-5-6` と `effort: "medium"` を指定します。Dispatcher の判定 job は `contents: read`。Reviewer workflow は `contents: read`、`issues: write`、`pull-requests: write`、他の4 role はこれら3 permission の write を宣言します。実際にモデルへ渡す tools は role config によってさらに制限されます。
 
 全 role は eligible text file の read と repository code search、issue 作成を利用できます。`implementation` と `maintainer` は追加で既存 branch から PR を作成できます。他の role に PR 作成は許可されていません。いずれの role にも file write、branch push、commit、inline PR review comment tool はありません。そのため implementation も新しいコード変更を branch に作成して提出できず、reviewer は差分行への review comment ではなく通常の conversation comment を投稿します。
 

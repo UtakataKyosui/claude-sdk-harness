@@ -16,7 +16,7 @@
       "verifier_symbols": {
         ".github::agent::src::workflows.test::configured_roles_role_workflows_and_dispatcher_jobs_are_the_same_five_roles": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "dad94d071f8ee07c82ee763bd1700047105bc0a943ee6d60072cf97f8f13a375"
+          "body_hash": "be76f420ae52fea83d29f6c000dfa99680300436f62627bfee1a32af8cf8fa16"
         },
         ".github::agent::src::workflows.test::role_workflow_permissions_cover_the_configured_tools_and_pin_contents_access": {
           "file": ".github/agent/src/workflows.test.ts",
@@ -40,7 +40,7 @@
         },
         ".github::agent::src::workflows.test::workflow_shell_steps_never_interpolate_expressions_or_untrusted_event_text": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "dff7b06420d2510705a568500536d3d0c033789cacf259386a108d9773abb2bf"
+          "body_hash": "59fe66fd06aebaa5942c6007ac233c4980dcecc8577d7cce5270efb7b081553f"
         }
       }
     },
@@ -56,7 +56,7 @@
         },
         ".github::agent::src::github-tools.test::rejects_an_issue_whose_response_does_not_confirm_the_label": {
           "file": ".github/agent/src/github-tools.test.ts",
-          "body_hash": "b6e11818788d76b0bbbbac6fac348040e93176c6419bbefc9d048922fc2fa2ce"
+          "body_hash": "7894310e420003e0469a6d7548d9da4a1426b750f86b1206396262ad298c7490"
         }
       }
     },
@@ -78,6 +78,18 @@
     },
     "invariant.owner_gate": {
       "verifier_symbols": {
+        ".github::agent::src::mastra-execution.test::a_comment_posted_through_a_github_app_or_not_confirmed_otherwise_never_reaches_the_sdk": {
+          "file": ".github/agent/src/mastra-execution.test.ts",
+          "body_hash": "f225c2881d098647a6cac03588a3f2884e5786812119a2691d235c4fae3dec43"
+        },
+        ".github::agent::src::mastra-execution.test::a_comment_whose_author_or_body_differs_on_github_never_reaches_the_sdk": {
+          "file": ".github/agent/src/mastra-execution.test.ts",
+          "body_hash": "55e8e8a2d9232be01627eb4dd91621fa726621699059d22c52d46e6f937f5786"
+        },
+        ".github::agent::src::protocol.test::a_comment_that_a_github_app_posted_as_the_owner_does_not_reach_the_output": {
+          "file": ".github/agent/src/protocol.test.ts",
+          "body_hash": "2068a00b653e4a375e8514ee6916d95838fda2f9833ddc7f61afebab258d8cd9"
+        },
         ".github::agent::src::protocol.test::an_organization_repository_is_not_triggered_by_an_ordinary_user_comment": {
           "file": ".github/agent/src/protocol.test.ts",
           "body_hash": "e7932c15fd3c2f36bd58e1a2b427f97081809f4bd39b9e71de47d71ca19727cd"
@@ -90,9 +102,13 @@
           "file": ".github/agent/src/protocol.test.ts",
           "body_hash": "4a5b4c123d14d8957d0e2d012836d4ff7f07d9dbdaa7a2665ae90f3628089bb5"
         },
+        ".github::agent::src::workflows.test::configured_roles_role_workflows_and_dispatcher_jobs_are_the_same_five_roles": {
+          "file": ".github/agent/src/workflows.test.ts",
+          "body_hash": "be76f420ae52fea83d29f6c000dfa99680300436f62627bfee1a32af8cf8fa16"
+        },
         ".github::agent::src::workflows.test::every_job_that_can_run_the_agent_is_gated_on_an_owner_authored_created_issue_comment": {
           "file": ".github/agent/src/workflows.test.ts",
-          "body_hash": "85ccf7160189a4ee2d45c95c5acee3bcdb620055e37c5c2e9d61c6fcbd4ab201"
+          "body_hash": "108ebc01d8a1b1806a4b3d41732aae6937ab5483a85987309b064a32f0410cce"
         }
       }
     },
@@ -136,7 +152,27 @@
         },
         ".github::agent::src::github-tools.test::reports_the_label_failure_even_when_closing_the_unlabeled_pr_also_fails": {
           "file": ".github/agent/src/github-tools.test.ts",
-          "body_hash": "715b298729fc17abfa2c5b55cd8ac070b82e9511b37bc895056b1d1d8b493514"
+          "body_hash": "e452add1d85afd59f235d7ab27c4b183463551913dc31cd3db1e528e252986f8"
+        }
+      }
+    },
+    "invariant.published_failure_reasons_are_safe": {
+      "verifier_symbols": {
+        ".github::agent::src::mastra-execution.test::a_rejected_credential_fails_the_run_posts_nothing_and_leaks_nothing_to_the_log_or_summary": {
+          "file": ".github/agent/src/mastra-execution.test.ts",
+          "body_hash": "767161265e6613109abb346b80fbb53d2fd84266844425c945054dfd8f398628"
+        },
+        ".github::agent::src::mastra-runner.test::a_published_failure_reason_is_one_annotation_line_and_hides_unknown_errors": {
+          "file": ".github/agent/src/mastra-runner.test.ts",
+          "body_hash": "d61d10cd775120ecc00fb4087fc04cb4164b9165bd5bb5832362411682c69825"
+        },
+        ".github::agent::src::mastra-runner.test::an_unexpected_step_error_is_replaced_before_mastra_logs_it": {
+          "file": ".github/agent/src/mastra-runner.test.ts",
+          "body_hash": "45f3b6f41015739a542fad8c02daa7f8abb66415f6c42b840c92cdc44b7e533a"
+        },
+        ".github::agent::src::mastra-runner.test::sdk_failures_name_a_known_code_and_never_repeat_sdk_text": {
+          "file": ".github/agent/src/mastra-runner.test.ts",
+          "body_hash": "25cfcdaad945077760d0f9780a7cc3ef63eee379acdf954ea75c3486af34e02e"
         }
       }
     },
@@ -189,6 +225,30 @@
         ".github::agent::src::dispatch::resolveSelections": {
           "file": ".github/agent/src/dispatch.ts",
           "signature_hash": "48958b5bb9ae54fb0b7be00352be27bd30d90c3e9ef66315a55e70328d347f3c"
+        }
+      }
+    },
+    "component.failure": {
+      "signatures": {
+        ".github::agent::src::failure::HarnessError": {
+          "file": ".github/agent/src/failure.ts",
+          "signature_hash": "50f48e67ddaede0abb8644230cdb09deb9f96cb08b7c8bc1d945758bfeeb3bf7"
+        },
+        ".github::agent::src::failure::claudeFailure": {
+          "file": ".github/agent/src/failure.ts",
+          "signature_hash": "1ffa2eded3fe5def5010f6fce89184e26ab80221aec7426a3c71122e1f34266f"
+        },
+        ".github::agent::src::failure::describeFailure": {
+          "file": ".github/agent/src/failure.ts",
+          "signature_hash": "2089cc5c32e39ff50f4416bf62000a7016093ff906b6e873ee48504963e25c01"
+        },
+        ".github::agent::src::failure::reportFailure": {
+          "file": ".github/agent/src/failure.ts",
+          "signature_hash": "0af7625b28456218aef359fc36edd31d494b91404c08da47141263f7f30e3d2c"
+        },
+        ".github::agent::src::failure::safeError": {
+          "file": ".github/agent/src/failure.ts",
+          "signature_hash": "a4fc0d4f65d911d6bef5bc307f13950894fca8175caf1776ad23f26d9d4db2a0"
         }
       }
     },
