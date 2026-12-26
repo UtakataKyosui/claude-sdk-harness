@@ -1,6 +1,7 @@
 # Node.js dependencies and generated Blume output
 node_modules/
 .blume/
+.wrangler/
 dist/
 .env.local
 
