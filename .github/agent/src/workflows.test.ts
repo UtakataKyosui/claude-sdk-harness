@@ -165,7 +165,11 @@ test("every step of the action after the gate depends on the role that the gate 
 
 test("only the agent step of the action receives the Claude credential", async () => {
   for (const { name, text } of actionSteps(await actionFile())) {
-    assert.equal(/claude_code_oauth_token/i.test(text), name === "Run the agent", name);
+    // The gate learns only whether each one is set.
+    const secrets = text.replace(/\$\{\{ inputs\.(?:claude_code_oauth_token|anthropic_api_key) != '' \}\}/g, "");
+    for (const input of ["inputs.claude_code_oauth_token", "inputs.anthropic_api_key"]) {
+      assert.equal(secrets.includes(input), name === "Run the agent", `${name}: ${input}`);
+    }
     assert.equal(/github_token/i.test(text), ["Check the comment", "Run the agent", "Mark the comment"].includes(name), name);
   }
 });

@@ -19,6 +19,7 @@ export const githubToolNames = [
   "create_issue",
   "create_pull_request"
 ] as const;
+export type GitHubToolName = (typeof githubToolNames)[number];
 
 export function isIdentifier(value: unknown): value is string {
   return typeof value === "string" && identifierPattern.test(value);

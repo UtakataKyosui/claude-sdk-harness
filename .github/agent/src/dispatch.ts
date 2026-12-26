@@ -1,5 +1,6 @@
 import { appendFile, readFile } from "node:fs/promises";
 import { loadConfig, validateConfig } from "./config.ts";
+import { checkCredentialCount } from "./credentials.ts";
 import { HarnessError } from "./failure.ts";
 import type { Fetcher } from "./github-api.ts";
 import { parseCommand, repositoryIdentity } from "./protocol.ts";
@@ -38,6 +39,9 @@ export async function dispatch(
     // Another job of the calling workflow may handle this role.
     if (!config.roles[command.role]) return null;
     resolveSelections(config, command.stack, command.mcps);
+    if (env.HARNESS_HAS_OAUTH_TOKEN !== undefined || env.HARNESS_HAS_API_KEY !== undefined) {
+      checkCredentialCount(env.HARNESS_HAS_OAUTH_TOKEN === "true", env.HARNESS_HAS_API_KEY === "true");
+    }
   } catch (error) {
     await mark("failed");
     throw error;

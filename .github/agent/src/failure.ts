@@ -18,7 +18,7 @@ const resultReasons: Record<SDKResultError["subtype"], string> = {
   error_max_structured_output_retries: "the structured output retries were used up"
 };
 const apiReasons: Record<SDKAssistantMessageError, string> = {
-  authentication_failed: "Claude rejected the credential; check the CLAUDE_CODE_OAUTH_TOKEN secret",
+  authentication_failed: "Claude rejected the credential; check the secret passed to the action",
   oauth_org_not_allowed: "the credential's organization is not allowed",
   account_on_hold: "the Claude account is on hold",
   verification_required: "the Claude account needs verification",

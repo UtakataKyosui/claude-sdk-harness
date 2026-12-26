@@ -60,7 +60,9 @@ test("the gate marks the comment that it lets through as started", async () => {
 test("a selection or an input that the gate rejects marks the comment as failed", async () => {
   for (const [event, env] of [
     [commentBy({ body: "@claude --role reviewer --stack unknown Review" }), {}],
-    [ownerEvent, { HARNESS_ROLES: "unknown" }]
+    [ownerEvent, { HARNESS_ROLES: "unknown" }],
+    [ownerEvent, { HARNESS_HAS_OAUTH_TOKEN: "false", HARNESS_HAS_API_KEY: "false" }],
+    [ownerEvent, { HARNESS_HAS_OAUTH_TOKEN: "true", HARNESS_HAS_API_KEY: "true" }]
   ] as const) {
     const github = fakeGitHub();
     await assert.rejects(gate(github, event, env));
