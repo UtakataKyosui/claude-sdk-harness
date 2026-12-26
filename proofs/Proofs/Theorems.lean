@@ -155,48 +155,56 @@ theorem parse_only_known_options {b : Str} {c : Command} {seen : List Str}
 /-! ## Authorization gate -/
 
 /-- (T9) The gate accepts only a `created` `issue_comment` event whose author login is exactly
-the repository owner, that no GitHub App posted, and whose repository identity is consistent
-with that owner. -/
-theorem gate_sound {en : Str} {e : Event} {repository owner : Str}
-    (h : gate en e repository owner = true) :
+the repository owner, that no GitHub App posted, whose repository identity is consistent with
+that owner, and whose run the owner started. -/
+theorem gate_sound {en : Str} {e : Event} {repository owner actor : Str}
+    (h : gate en e repository owner actor = true) :
     en = lit "issue_comment" ∧ e.action = lit "created" ∧ e.commentLogin = some owner ∧
     e.commentViaApp = false ∧ e.repoOwnerLogin = some owner ∧ e.repoFullName = some repository ∧
-    repositoryIdentity repository owner = true := by
+    repositoryIdentity repository owner = true ∧ actor = owner := by
   simp only [gate, isAuthorizedIssueComment, Bool.and_eq_true, beq_iff_eq,
     Bool.not_eq_true'] at h
-  obtain ⟨hen, ⟨⟨⟨⟨⟨⟨ha, hl⟩, hv⟩, _⟩, _⟩, ho⟩, hf⟩, hr⟩ := h
-  exact ⟨hen, ha, hl, hv, ho, hf, hr⟩
+  obtain ⟨hen, ⟨⟨⟨⟨⟨⟨⟨hact, ha⟩, hl⟩, hv⟩, _⟩, _⟩, ho⟩, hf⟩, hr⟩ := h
+  exact ⟨hen, ha, hl, hv, ho, hf, hr, hact⟩
 
 /-- (T10) A different action (`edited`, `deleted`, ...) is rejected. -/
-theorem gate_rejects_other_action {en : Str} {e : Event} {repository owner : Str}
-    (h : e.action ≠ lit "created") : gate en e repository owner = false := by
-  cases hg : gate en e repository owner
+theorem gate_rejects_other_action {en : Str} {e : Event} {repository owner actor : Str}
+    (h : e.action ≠ lit "created") : gate en e repository owner actor = false := by
+  cases hg : gate en e repository owner actor
   · rfl
   · exact absurd (gate_sound hg).2.1 h
 
 /-- (T11) A different event name is rejected. -/
-theorem gate_rejects_other_event {en : Str} {e : Event} {repository owner : Str}
-    (h : en ≠ lit "issue_comment") : gate en e repository owner = false := by
-  cases hg : gate en e repository owner
+theorem gate_rejects_other_event {en : Str} {e : Event} {repository owner actor : Str}
+    (h : en ≠ lit "issue_comment") : gate en e repository owner actor = false := by
+  cases hg : gate en e repository owner actor
   · rfl
   · exact absurd (gate_sound hg).1 h
 
 /-- (T12) A comment author that is not exactly the owner login (including a different case,
 or a missing author) is rejected. -/
-theorem gate_rejects_other_author {en : Str} {e : Event} {repository owner : Str}
-    (h : e.commentLogin ≠ some owner) : gate en e repository owner = false := by
-  cases hg : gate en e repository owner
+theorem gate_rejects_other_author {en : Str} {e : Event} {repository owner actor : Str}
+    (h : e.commentLogin ≠ some owner) : gate en e repository owner actor = false := by
+  cases hg : gate en e repository owner actor
   · rfl
   · exact absurd (gate_sound hg).2.2.1 h
 
 /-- (T20) A comment that a GitHub App posted is rejected, even when its author login is the owner. -/
-theorem gate_rejects_app_comment {en : Str} {e : Event} {repository owner : Str}
-    (h : e.commentViaApp = true) : gate en e repository owner = false := by
-  cases hg : gate en e repository owner
+theorem gate_rejects_app_comment {en : Str} {e : Event} {repository owner actor : Str}
+    (h : e.commentViaApp = true) : gate en e repository owner actor = false := by
+  cases hg : gate en e repository owner actor
   · rfl
   · have hv := (gate_sound hg).2.2.2.1
     rw [h] at hv
     cases hv
+
+/-- (T22) A run that anyone other than the owner started is rejected, even for the owner's comment.
+A re-run by a collaborator keeps the original event and differs only in this value. -/
+theorem gate_rejects_other_actor {en : Str} {e : Event} {repository owner actor : Str}
+    (h : actor ≠ owner) : gate en e repository owner actor = false := by
+  cases hg : gate en e repository owner actor
+  · rfl
+  · exact absurd (gate_sound hg).2.2.2.2.2.2.2 h
 
 /-- (T13) Organization-owned repositories: if the owner is an organization login, and GitHub
 user logins and organization logins are disjoint, then no comment written by a user passes the
@@ -204,10 +212,10 @@ gate. (`isUser`/`isOrg` are abstract predicates; the gate compares logins with `
 stricter than GitHub's case-insensitive identity, so disjointness is the only assumption.) -/
 theorem gate_org_never_accepts (isUser isOrg : Str → Prop)
     (hdisj : ∀ l, isOrg l → ¬ isUser l)
-    {en : Str} {e : Event} {repository owner : Str}
+    {en : Str} {e : Event} {repository owner actor : Str}
     (howner : isOrg owner) (hauthor : ∀ l, e.commentLogin = some l → isUser l) :
-    gate en e repository owner = false := by
-  cases hg : gate en e repository owner
+    gate en e repository owner actor = false := by
+  cases hg : gate en e repository owner actor
   · rfl
   · exact absurd (hauthor owner (gate_sound hg).2.2.1) (hdisj owner howner)
 
@@ -222,7 +230,7 @@ role is one of the five configured roles. -/
 theorem dispatch_emitted_sound {cfg : Config} {env : Env} {p : Option Event} {r : Str}
     (h : dispatch cfg env p = .emitted r) :
     r ∈ supportedRoles ∧
-    ∃ e body c, p = some e ∧ gate env.eventName e env.repository env.owner = true ∧
+    ∃ e body c, p = some e ∧ gate env.eventName e env.repository env.owner env.triggeringActor = true ∧
       e.commentBody = some body ∧ parseCommand body = some c ∧ c.role = r := by
   unfold dispatch at h
   split at h
@@ -280,8 +288,8 @@ theorem dispatch_outputs_single_line :
 
 /-- (T17) The gate decision does not depend on the comment body, so instruction text can never
 make an unauthorized event pass. -/
-theorem gate_ignores_body (en : Str) (e : Event) (body : Option Str) (repository owner : Str) :
-    gate en { e with commentBody := body } repository owner = gate en e repository owner := by
+theorem gate_ignores_body (en : Str) (e : Event) (body : Option Str) (repository owner actor : Str) :
+    gate en { e with commentBody := body } repository owner actor = gate en e repository owner actor := by
   rfl
 
 /-- (T18) Organization-owned repositories never emit an output for a user-authored comment. -/
@@ -295,7 +303,7 @@ theorem dispatch_org_never_emits (isUser isOrg : Str → Prop)
   have he : e' = e := (Option.some.inj hp).symm
   subst he
   have := gate_org_never_accepts isUser isOrg hdisj howner hauthor
-    (en := env.eventName) (repository := env.repository)
+    (en := env.eventName) (repository := env.repository) (actor := env.triggeringActor)
   rw [this] at hg
   cases hg
 
@@ -314,6 +322,14 @@ theorem dispatch_app_comment_never_emits {cfg : Config} {env : Env} {e : Event}
   have he : e' = e := (Option.some.inj hp).symm
   subst he
   rw [gate_rejects_app_comment h] at hg
+  cases hg
+
+/-- (T23) A run that anyone other than the owner started never emits an output. -/
+theorem dispatch_other_actor_never_emits {cfg : Config} {env : Env} {p : Option Event}
+    (h : env.triggeringActor ≠ env.owner) : ∀ r, dispatch cfg env p ≠ .emitted r := by
+  intro r hd
+  obtain ⟨_, _, _, _, _, hg, _⟩ := dispatch_emitted_sound hd
+  rw [gate_rejects_other_actor h] at hg
   cases hg
 
 end Proofs

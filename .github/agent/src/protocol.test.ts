@@ -66,12 +66,13 @@ test("dispatcher authorization requires exact owner login and repository identit
     issue: { number: 7 },
     comment: { id: 8, user: { login: "owner" }, body: "@claude --role reviewer Review" }
   };
-  assert.equal(isAuthorizedIssueComment(event, "owner/project", "owner"), true);
+  assert.equal(isAuthorizedIssueComment(event, "owner/project", "owner", "owner"), true);
+  assert.equal(isAuthorizedIssueComment(event, "owner/project", "owner", "someone"), false);
   assert.equal(isAuthorizedIssueComment({
     ...event,
     comment: { ...event.comment, user: { login: "Owner" } }
-  }, "owner/project", "owner"), false);
-  assert.equal(isAuthorizedIssueComment(event, "owner/project-fork", "owner"), false);
+  }, "owner/project", "owner", "owner"), false);
+  assert.equal(isAuthorizedIssueComment(event, "owner/project-fork", "owner", "owner"), false);
   assert.equal(repositoryIdentity("owner/project", "owner"), true);
   assert.equal(repositoryIdentity("owner/project/other", "owner"), false);
 });
@@ -98,6 +99,7 @@ test("dispatcher writes only the resolved role to GITHUB_OUTPUT", async () => {
     GITHUB_OUTPUT: "output.txt",
     GITHUB_REPOSITORY: "owner/project",
     GITHUB_REPOSITORY_OWNER: "owner",
+    GITHUB_TRIGGERING_ACTOR: "owner",
     GITHUB_EVENT_NAME: "issue_comment",
     GITHUB_WORKSPACE: repositoryRoot()
   }, async () => JSON.stringify(event), async (_path, value) => { outputs.push(value); });
@@ -136,6 +138,7 @@ async function runDispatch(
     GITHUB_OUTPUT: "output.txt",
     GITHUB_REPOSITORY: "owner/project",
     GITHUB_REPOSITORY_OWNER: "owner",
+    GITHUB_TRIGGERING_ACTOR: "owner",
     GITHUB_EVENT_NAME: "issue_comment",
     GITHUB_WORKSPACE: repositoryRoot(),
     ...overrides
@@ -171,13 +174,24 @@ test("a comment that a GitHub App posted as the owner does not reach the output"
   assert.equal((await runDispatch(commentVia(null))).selected, "reviewer");
 });
 
+test("a run that someone other than the owner re-ran does not reach the output", async () => {
+  for (const actor of ["collaborator", "OWNER"]) {
+    assert.deepEqual(
+      await runDispatch(ownerEvent, { GITHUB_TRIGGERING_ACTOR: actor }),
+      { selected: null, outputs: [] },
+      actor
+    );
+  }
+  await assert.rejects(runDispatch(ownerEvent, { GITHUB_TRIGGERING_ACTOR: "" }), /environment is missing/);
+});
+
 test("an organization repository is not triggered by an ordinary user comment", async () => {
   const organizationEvent = {
     ...ownerEvent,
     repository: { ...ownerEvent.repository, full_name: "acme/project", owner: { login: "acme" } },
     comment: { ...ownerEvent.comment, user: { login: "alice" } }
   };
-  const environment = { GITHUB_REPOSITORY: "acme/project", GITHUB_REPOSITORY_OWNER: "acme" };
+  const environment = { GITHUB_REPOSITORY: "acme/project", GITHUB_REPOSITORY_OWNER: "acme", GITHUB_TRIGGERING_ACTOR: "alice" };
   assert.deepEqual(await runDispatch(organizationEvent, environment), { selected: null, outputs: [] });
 });
 
@@ -214,6 +228,7 @@ test("unknown stack or MCP selections fail the dispatcher without any output", a
       GITHUB_OUTPUT: "output.txt",
       GITHUB_REPOSITORY: "owner/project",
       GITHUB_REPOSITORY_OWNER: "owner",
+      GITHUB_TRIGGERING_ACTOR: "owner",
       GITHUB_EVENT_NAME: "issue_comment",
       GITHUB_WORKSPACE: repositoryRoot()
     }, async () => JSON.stringify(event), async (_path, value) => { outputs.push(value); }), selection);

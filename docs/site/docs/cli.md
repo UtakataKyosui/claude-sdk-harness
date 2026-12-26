@@ -41,7 +41,7 @@ Nix を使う場合は `nix develop` で開発シェルに入ってから同じ�
 - option の重複・未知の option、空の instruction、未知の role は dispatcher が拒否します。このとき dispatcher は何も出力せずに正常終了するため、run は成功と表示され、返信は付きません。
 - 設定にない stack/MCP を指定すると、dispatcher の job が失敗します。role の実行中に失敗した場合も返信は付かず、起動した comment に 😕 が付きます。理由は run のページに出ます（[失敗理由の表示](dispatcher.md#失敗理由の表示)）。
 - 起動は owner-authored `issue_comment` `created` のみです。手動 `workflow_dispatch` はありません。
-- 認証条件は comment author login と `GITHUB_REPOSITORY_OWNER` の完全一致で、GitHub App 経由で投稿された comment は拒否します。owner login の条件により、通常の個人アカウントでは organization-owned repository で起動できません。
+- 認証条件は comment author login と `GITHUB_REPOSITORY_OWNER` の完全一致で、GitHub App 経由で投稿された comment と、owner 以外による再実行は拒否します。owner login の条件により、通常の個人アカウントでは organization-owned repository で起動できません。
 - Dispatcher は選択した `role` だけを `GITHUB_OUTPUT` に書き、instruction text を workflow output / shell command に渡しません。
 
 Example:

@@ -15,7 +15,8 @@ jobs:
       github.event_name == 'issue_comment' &&
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
-      github.event.comment.performed_via_github_app == null
+      github.event.comment.performed_via_github_app == null &&
+      github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -61,6 +62,7 @@ jobs:
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
       github.event.comment.performed_via_github_app == null &&
+      github.triggering_actor == github.repository_owner &&
       needs.dispatch.outputs.role == 'implementation'
     uses: ./.github/workflows/claude-role-implementation.yml
     permissions:
@@ -76,6 +78,7 @@ jobs:
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
       github.event.comment.performed_via_github_app == null &&
+      github.triggering_actor == github.repository_owner &&
       needs.dispatch.outputs.role == 'reviewer'
     uses: ./.github/workflows/claude-role-reviewer.yml
     permissions:
@@ -91,6 +94,7 @@ jobs:
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
       github.event.comment.performed_via_github_app == null &&
+      github.triggering_actor == github.repository_owner &&
       needs.dispatch.outputs.role == 'designer'
     uses: ./.github/workflows/claude-role-designer.yml
     permissions:
@@ -106,6 +110,7 @@ jobs:
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
       github.event.comment.performed_via_github_app == null &&
+      github.triggering_actor == github.repository_owner &&
       needs.dispatch.outputs.role == 'architect'
     uses: ./.github/workflows/claude-role-architect.yml
     permissions:
@@ -121,6 +126,7 @@ jobs:
       github.event.action == 'created' &&
       github.event.comment.user.login == github.repository_owner &&
       github.event.comment.performed_via_github_app == null &&
+      github.triggering_actor == github.repository_owner &&
       needs.dispatch.outputs.role == 'maintainer'
     uses: ./.github/workflows/claude-role-maintainer.yml
     permissions:

@@ -65,6 +65,7 @@ function runnerEnv(workspace: string, eventPath: string, role: string, extra: Re
     GITHUB_RUN_ATTEMPT: "1",
     GITHUB_RUN_ID: "424242",
     GITHUB_TOKEN: "github-test-secret",
+    GITHUB_TRIGGERING_ACTOR: "owner",
     GITHUB_WORKSPACE: workspace,
     ...extra
   };
@@ -315,6 +316,30 @@ test("a comment that does not pass the owner gate gets no reaction", async (t) =
       runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, fakeQuery().queryAgent),
       /Only an owner-authored issue comment/
     );
+    assert.deepEqual(github.writes, []);
+  }
+});
+
+test("a run that someone other than the owner re-ran stops before any request", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer review";
+  const eventPath = await writeEvent(workspace, commentBody);
+  for (const [actor, reason] of [
+    ["collaborator", /run by the owner/],
+    ["Owner", /run by the owner/],
+    ["", /environment is missing: GITHUB_TRIGGERING_ACTOR$/]
+  ] as const) {
+    const github = fakeGitHub({ commentBody, pullRequest: false });
+    const model = fakeQuery();
+    await assert.rejects(
+      runHarness(
+        runnerEnv(workspace, eventPath, "reviewer", { GITHUB_TRIGGERING_ACTOR: actor, GITHUB_RUN_ATTEMPT: "2" }),
+        github.fetcher,
+        model.queryAgent
+      ),
+      reason
+    );
+    assert.equal(model.calls.length, 0);
     assert.deepEqual(github.writes, []);
   }
 });

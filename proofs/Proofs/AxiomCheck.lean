@@ -53,6 +53,7 @@ end Proofs
   Proofs.gate_rejects_other_author Proofs.gate_rejects_app_comment Proofs.gate_org_never_accepts
   Proofs.dispatch_emitted_sound Proofs.dispatch_output_fixed Proofs.dispatch_outputs_single_line
   Proofs.gate_ignores_body Proofs.dispatch_org_never_emits Proofs.dispatch_wrong_event_never_emits
-  Proofs.dispatch_app_comment_never_emits
+  Proofs.dispatch_app_comment_never_emits Proofs.gate_rejects_other_actor
+  Proofs.dispatch_other_actor_never_emits
 
 #check_all_axioms Proofs

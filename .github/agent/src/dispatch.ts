@@ -15,7 +15,8 @@ export async function dispatch(
   const outputPath = env.GITHUB_OUTPUT;
   const repository = env.GITHUB_REPOSITORY;
   const owner = env.GITHUB_REPOSITORY_OWNER;
-  if (!eventPath || !outputPath || !repository || !owner) {
+  const triggeringActor = env.GITHUB_TRIGGERING_ACTOR;
+  if (!eventPath || !outputPath || !repository || !owner || !triggeringActor) {
     throw new HarnessError("Required GitHub Actions environment is missing");
   }
 
@@ -28,7 +29,7 @@ export async function dispatch(
     throw new HarnessError("GitHub event payload is invalid");
   }
 
-  if (!isAuthorizedIssueComment(event, repository, owner)) return null;
+  if (!isAuthorizedIssueComment(event, repository, owner, triggeringActor)) return null;
   const command = parseCommand(event.comment.body);
   if (!command) return null;
 
@@ -45,9 +46,12 @@ export async function dispatch(
 export function isAuthorizedIssueComment(
   event: IssueCommentEvent,
   repository: string,
-  owner: string
+  owner: string,
+  // The user who started this attempt. A re-run keeps the original event, so only this names who re-ran it.
+  triggeringActor: string
 ): boolean {
-  return event.action === "created" &&
+  return triggeringActor === owner &&
+    event.action === "created" &&
     event.comment?.user?.login === owner &&
     // Set when a GitHub App (for example an AI assistant) posted on the owner's behalf.
     event.comment.performed_via_github_app == null &&

@@ -43,6 +43,7 @@ interface RunnerEnvironment extends NodeJS.ProcessEnv {
   GITHUB_REPOSITORY_OWNER?: string;
   GITHUB_STEP_SUMMARY?: string;
   GITHUB_TOKEN?: string;
+  GITHUB_TRIGGERING_ACTOR?: string;
   GITHUB_WORKSPACE?: string;
 }
 
@@ -54,12 +55,13 @@ export async function runHarness(
   const eventPath = env.GITHUB_EVENT_PATH;
   const repository = env.GITHUB_REPOSITORY;
   const owner = env.GITHUB_REPOSITORY_OWNER;
+  const triggeringActor = env.GITHUB_TRIGGERING_ACTOR;
   const token = env.GITHUB_TOKEN;
-  if (!eventPath || !repository || !owner || !token) throw missingEnvironment(env);
+  if (!eventPath || !repository || !owner || !triggeringActor || !token) throw missingEnvironment(env);
 
   const event = await readEvent(eventPath);
-  if (!isAuthorizedIssueComment(event, repository, owner)) {
-    throw new HarnessError("Only an owner-authored issue comment can run this agent");
+  if (!isAuthorizedIssueComment(event, repository, owner, triggeringActor)) {
+    throw new HarnessError("Only an owner-authored issue comment, run by the owner, can run this agent");
   }
   // The gate has passed, so a reaction can only land on the owner's own comment.
   const react = (reaction: CommentReaction) =>
@@ -80,6 +82,7 @@ function missingEnvironment(env: RunnerEnvironment): HarnessError {
     "GITHUB_EVENT_PATH",
     "GITHUB_REPOSITORY",
     "GITHUB_REPOSITORY_OWNER",
+    "GITHUB_TRIGGERING_ACTOR",
     "GITHUB_TOKEN",
     "CLAUDE_CODE_OAUTH_TOKEN",
     "AGENT_ROLE"
