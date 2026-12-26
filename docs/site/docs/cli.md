@@ -39,10 +39,10 @@ Nix を使う場合は `nix develop` で開発シェルに入ってから同じ�
 - `--role` は必須で、最初の option でなければなりません。
 - `--stack` は省略時 `pstack`。`--mcp` は省略時 `github` です。MCP は comma-separated ですが、現在設定されている MCP id は `github` のみです。
 - option の重複・未知の option、空の instruction、未知の role は dispatcher が拒否します。このとき dispatcher は何も出力せずに正常終了するため、run は成功と表示され、返信は付きません。
-- 設定にない stack/MCP を指定すると、dispatcher の job が失敗します。role の実行中に失敗した場合も返信は付かず、起動した comment に 😕 が付きます。理由は run のページに出ます（[失敗理由の表示](dispatcher.md#失敗理由の表示)）。
-- 起動は owner-authored `issue_comment` `created` のみです。手動 `workflow_dispatch` はありません。
+- 設定にない stack/MCP を指定した場合や、role の実行中に失敗した場合は、返信は付かず、起動した comment に 😕 が付きます。理由は run のページに出ます（[失敗理由の表示](dispatcher.md#失敗理由の表示)）。
+- 起動は owner-authored `issue_comment` `created` のみです。
 - 認証条件は comment author login と `GITHUB_REPOSITORY_OWNER` の完全一致で、GitHub App 経由で投稿された comment と、owner 以外による再実行は拒否します。owner login の条件により、通常の個人アカウントでは organization-owned repository で起動できません。
-- Dispatcher は選択した `role` だけを `GITHUB_OUTPUT` に書き、instruction text を workflow output / shell command に渡しません。
+- Dispatcher は選択した `role` だけを `GITHUB_OUTPUT` に書き、instruction text を output や shell command に渡しません。
 
 Example:
 
@@ -52,20 +52,14 @@ Example:
 
 ## 実行入口と結果
 
-Dispatcher workflow 内の entrypoint:
+Action の step が、次の3つを順に実行します。どれも Node.js の型除去の機能で TypeScript を直接実行します。Node.js 22.18 以上が必要です。
 
 ```sh
-node .github/agent/dispatch.ts
+node .github/agent/dispatch.ts      # comment の確認と role の選択
+node .github/agent/mastra-runner.ts # agent の実行と結果の投稿
+node .github/agent/finish.ts        # 起動した comment への完了の印
 ```
 
-依存パッケージを入れずに、Node.js の型除去の機能で TypeScript を直接実行します。Node.js 22.18 以上が必要です。
+依存パッケージが要るのは2番目だけです。GitHub Actions の環境変数と secret が必要な entrypoint で、単独のローカル利用者 CLI ではありません。最終結果は元 issue/PR に通常の conversation comment として投稿されます。起動した comment には、処理中は 👀、完了後は 👍 が付きます（[リアクション](dispatcher.md#起動-comment-のリアクション)）。Reviewer も inline PR review comment ではなく通常 comment を使います。
 
-Role workflow は同じ issue-comment event を受け取り、固定 `AGENT_ROLE` と GitHub/OAuth secrets を設定して runner を起動します。
-
-```sh
-pnpm --dir .github/agent exec tsx mastra-runner.ts
-```
-
-これは GitHub Actions の環境変数と secrets が必要な workflow entrypoint で、単独のローカル利用者 CLI ではありません。Runner の最終結果は元 issue/PR に通常の conversation comment として投稿されます。起動した comment には、処理中は 👀、完了後は 👍 が付きます（[リアクション](dispatcher.md#起動-comment-のリアクション)）。Reviewer も inline PR review comment ではなく通常 comment を使います。
-
-`implementation` と `maintainer` は既存 branch から PR を作成できますが、新しい branch/file change/commit を作る tool は提供されていません。他 role は issue 作成と read/search が使えます。Artifact は `.github/agent/artifacts/run-<run-id>-<attempt>.json` に非機密 metadata を保存し、workflow が upload します。
+`implementation` と `maintainer` は既存 branch から PR を作成できますが、新しい branch/file change/commit を作る tool は提供されていません。他 role は issue 作成と read/search が使えます。非機密の metadata は `run-<run-id>-<attempt>.json` に保存し、Actions artifact として upload します。

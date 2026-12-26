@@ -7,7 +7,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 
 ## 状態
 
-`proofs/` に Lean 4 の project があり、`.github/agent/src/protocol.ts` と `dispatch.ts` の安全性に関わる論理を **モデル化して証明** しています。Lean は開発時の検証で、[CI](ci.md) では関係するファイルを変えた PR と `main` への push で実行します。AEL と同じく、runner、dispatcher、role workflow からは呼ばれません（[AEL による機械検査](ael.md)）。
+`proofs/` に Lean 4 の project があり、`.github/agent/src/protocol.ts` と `dispatch.ts` の安全性に関わる論理を **モデル化して証明** しています。Lean は開発時の検証で、[CI](ci.md) では関係するファイルを変えた PR と `main` への push で実行します。AEL と同じく、Action からは呼ばれません（[AEL による機械検査](ael.md)）。
 
 次は実装していません。
 
@@ -68,10 +68,10 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 証明が保証するのはモデルの性質で、TypeScript の実装そのものではありません。差は次のとおりです。
 
 - **文字列。** モデルは Unicode code point の列、JavaScript は UTF-16 の code unit の列です。`\s` と `trim` の空白集合は BMP の範囲で同じものを `isWs` に書いていますが、これは JavaScript の仕様を読んで写したもので、機械的な照合ではありません。role や option のように比較する token は ASCII です。
-- **設定。** モデルの `Config` は role、skill profile（stack）、MCP の key だけです。`validateConfig` が見る workflow のパス、tool 名、model、effort は含まず、`loadConfig` と `agent.config.ts` による上書きも扱いません。
+- **設定。** モデルの `Config` は role、skill profile（stack）、MCP の key だけです。`validateConfig` が見る tool 名、model、effort は含まず、`loadConfig` による Action の入力の反映も扱いません。role の一部だけを使う設定は `Config` で表せます。
 - **event。** モデルは `dispatch` が読む field だけを持つ `Event` です。表の `eventRaw`（event file の生の文字列）は、内容によらず「解析できない payload」としてモデルに渡し、`failed` と見なします。JSON として正しい `null` は TypeScript でも `TypeError` で `failed` ですが、`5` のような object でない値は TypeScript では `skipped` になりえ、モデルとは結果が分かれます（どちらも出力は生じません。表には解析できない文字列だけを含めています）。`performed_via_github_app` は、null か欠落なら `false`、それ以外なら `true` の1つの値（`commentViaApp`）として持ちます。数値は、指数が 0 の JSON 整数だけを整数として読むため、`8.0` のような表記は TypeScript と異なる扱いになりえます。
 - **runner の再確認。** runner が GitHub API で comment を取り直し、作者、本文、`performed_via_github_app` を確かめる処理はモデルの外です。`mastra-execution.test.ts` で確認しています。
-- **出力の書き込み。** ファイルへの書き込みの失敗、`GITHUB_OUTPUT` の内容そのもの、workflow 側の解釈はモデルの外です。
+- **出力の書き込み。** ファイルへの書き込みの失敗、`GITHUB_OUTPUT` の内容そのもの、Action の step の解釈、起動した comment のリアクションはモデルの外です。
 - **定理 `gate_org_never_accepts` の仮定。** GitHub のユーザー名と organization 名は同じ名前空間にあり、重ならないことを仮定します。この仮定は Lean の中では証明していません。実装は login を大文字小文字を区別して比較するため、実際の判定は仮定より厳しくなります。
 - **parser の再帰。** `parseOpts` は入力の長さで停止性を証明した再帰関数で、TypeScript の `while` と対応します。
 

@@ -11,7 +11,7 @@ description: Mastra runner が Skill と MCP を実行へ渡す経路、allowlis
 
 `runHarness()` は次の順に Skill と MCP の設定を実行へ渡します。
 
-1. ルート `agent.config.ts`（なければ bundled default）を読み込み、`validateConfig()` で検証します。
+1. `loadConfig()` が、同梱の既定の設定に Action の入力（`roles`、`model`、`effort`）を反映し、`validateConfig()` で検証します。
 2. コメントの `--stack` と `--mcp` を `resolveSelections()` で設定済みの値に解決します。未設定の値はここで失敗し、SDK は呼ばれません。
 3. `loadPinnedSkills()` が Skill の Markdown を読み込み、system prompt の末尾に連結します。
 4. `createGitHubTools()` が定義するツールから `selectExposedTools()` が公開対象を選び、その集合で `createSdkMcpServer()` を作ります。
@@ -30,13 +30,13 @@ description: Mastra runner が Skill と MCP を実行へ渡す経路、allowlis
 
 テストは次を確認します。
 
-- `agent.config.ts` の `mcps.github.allowed_tools` が、`createGitHubTools()` が定義するツール名の集合と一致する。
+- 設定の `mcps.github.allowed_tools` と、tool 名の定数 `githubToolNames` が、`createGitHubTools()` が定義するツール名の集合と一致する。
 - 全 role の `tools` が `allowed_tools` に含まれる。
 - 全 role と、issue・pull request の両方の起動元で、`query()` に渡る `allowedTools` と MCP server に登録されたツール名が、設定から計算した期待値と一致する。
 
 ## Skill の読み込み
 
-Skill はこのリポジトリが所有する固定のファイル `.github/agent/skills/<name>/SKILL.md` だけから読み込みます。
+Skill は Action に同梱した固定のファイル `.github/agent/skills/<name>/SKILL.md` だけから読み込みます。使う側のリポジトリにある skill は読みません。
 
 - `<name>` は設定で宣言された識別子（`^[a-z0-9][a-z0-9-]{0,62}$`）に限ります。パス区切りや `..` を含む名前は設定の検証で拒否されます。
 - 解決後の実パスが `.github/agent/skills/<name>/SKILL.md` と完全に一致しない場合（symlink を含む）は拒否します。
@@ -49,7 +49,7 @@ Skill はこのリポジトリが所有する固定のファイル `.github/agen
 
 現時点で Mod は次の状態です。
 
-- `agent.config.ts`、型定義、runner のいずれにも Mod の項目や読み込み処理はありません。
+- 設定、型定義、runner のいずれにも Mod の項目や読み込み処理はありません。
 - 以下の各項目は合意されていません。合意されるまで、Mod を実装済み・統合済みと記述しません。
 
 | 項目 | 状態 |
