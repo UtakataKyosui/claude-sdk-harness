@@ -60,6 +60,6 @@ node .github/agent/mastra-runner.ts # agent の実行と結果の投稿
 node .github/agent/finish.ts        # 起動した comment への完了の印
 ```
 
-依存パッケージが要るのは2番目だけです。GitHub Actions の環境変数と secret が必要な entrypoint で、単独のローカル利用者 CLI ではありません。最終結果は元 issue/PR に通常の conversation comment として投稿されます。起動した comment には、処理中は 👀、完了後は 👍 が付きます（[リアクション](dispatcher.md#起動-comment-のリアクション)）。Reviewer も inline PR review comment ではなく通常 comment を使います。
+依存パッケージが要るのは2番目だけです。GitHub Actions の環境変数と secret が必要な entrypoint で、単独のローカル利用者 CLI ではありません。最終結果は元 issue/PR に通常の conversation comment として投稿されます。次に起動したときは、この結果と owner の過去の comment も Claude に渡ります（[過去の comment](dispatcher.md#過去の-comment)）。起動した comment には、処理中は 👀、完了後は 👍 が付きます（[リアクション](dispatcher.md#起動-comment-のリアクション)）。Reviewer も inline PR review comment ではなく通常 comment を使います。
 
 `implementation` と `maintainer` は既存 branch から PR を作成できますが、新しい branch/file change/commit を作る tool は提供されていません。他 role は issue 作成と read/search が使えます。非機密の metadata は `run-<run-id>-<attempt>.json` に保存し、Actions artifact として upload します。

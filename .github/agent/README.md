@@ -125,6 +125,9 @@ published; an error from a dependency is replaced because its text may contain
 sensitive data.
 
 Issue/comment text is untrusted prompt data even when authored by the owner.
+Earlier comments of the owner and earlier results of this harness on the same item are
+passed as well, within the limits in `src/conversation.ts`. A result is recognized by its
+author and a hidden first line. Edited comments and comments of anyone else are left out.
 The runner rechecks the owner, event action, repository, role, stack, and MCP;
 it fetches issue context from the GitHub API and does not check out or execute
 content from a pull-request branch. Logs, step summary, and JSON metadata file

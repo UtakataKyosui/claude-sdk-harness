@@ -99,6 +99,40 @@ Action は、起動した comment に GitHub のリアクションを付けま�
 - リアクションには `issues: write` が必要です。PR の comment でも同じ API を使います。
 - 完了の印は最後の step が付けます。runner の異常終了のように最後の step も動かない場合は、👀 だけが残ります。失敗した run を再実行すると、前の 😕 は残ったまま新しい印が加わります。
 
+## 過去の comment
+
+Runner は、起動した comment より前の comment を GitHub API で読み、次のものだけを古い順に prompt へ渡します。処理は `src/conversation.ts` にあります。
+
+| 渡すもの | 条件 |
+| --- | --- |
+| owner の comment | 作者の login が owner と完全一致し、`performed_via_github_app` が null |
+| ハーネスの結果 | 作者が `github-actions[bot]` か owner で、本文が印 `<!-- claude-sdk-harness:result -->` の行で始まる |
+
+どちらも、投稿後に編集されたもの（`created_at` と `updated_at` が違うもの）は渡しません。リポジトリに書き込める人は他人の comment を編集でき、この API の応答では誰が編集したか分からないためです。owner 自身が直した comment も渡らないので、必要なら書き直してください。リアクションが付いても `updated_at` は変わりません（このリポジトリの comment で確認）。
+
+### 結果の見分け方
+
+`GITHUB_TOKEN` で投稿した comment の作者は、どのワークフローでも `github-actions[bot]` です。見出し `## Claude <role>` は偶然一致し得るため、結果の先頭に、画面には表示されない印を付けます。
+
+- **保証できること:** 第三者や別の bot が印を書いても、作者が違うので渡りません。同じリポジトリの別のワークフローの comment も、先頭に印がなければ渡りません。
+- **保証できないこと:** 印は公開の文字列で、署名ではありません。別のワークフローが、第三者の書いた文章をそのまま先頭に置いて投稿すると、印ごと偽造できます。書き込める人が作ったワークフローも偽造できます。編集の判定は秒単位なので、投稿と同じ秒の編集は見分けられません。
+- **署名を使わない理由:** 署名には秘密の値が要りますが、書き込める人はワークフローから secret を読めるので、その人の偽造は防げません。偽造されても、過去の comment は issue の本文と同じ非信頼データとして扱われ、使える tool は増えません。
+
+印のない過去の結果（この機能より前の版が投稿したもの）は、別のワークフローの comment と区別できないため渡しません。
+
+`github_token` に別の token を渡すと、結果の作者が変わります。owner の personal access token なら、印のある comment を結果として渡します。GitHub App の token やほかのアカウントの token では作者を確かめられないため、結果は渡さず、owner の comment だけを渡します。
+
+### 上限と失敗
+
+- 新しいものから20件、合計30,000文字までを渡します。1件は8,000文字で切り、切ったことを示します。合計を超えたところで止め、それより古いものは渡しません。
+- GitHub API は comment を古い順にしか返しません。issue の comment 数から最後のページを求め、そこから前へ、1ページ100件で3ページまで読みます。
+- 古い comment、最新の comment、編集された comment が欠けている可能性があるときは、そのことをモデルに伝えます。
+- 取得に失敗したら、Claude を呼ばずに止まります。履歴なしで続けると、「前回の案で進めて」のような依頼に、見当違いの答えを費用をかけて返すためです。
+
+prompt では、過去の comment を非信頼データとして扱い、起動した comment の指示を優先し、過去の依頼を改めて実行しないよう指示します。モデルが必ず従う保証はありません。
+
+権限は増やしていません。comment の一覧に必要なのは `issues` の読み取りで、必須の `issues: write` に含まれる想定です。job の token で一覧を取得できることは、issue と PR のどちらでもまだ確かめていません。
+
 ## 失敗理由の表示
 
 失敗した run は、理由を1行の error annotation としてログと run のページに出します。agent の実行まで進んで失敗した場合は、step summary にも `Failure reason` が残ります。結果 comment は投稿せず、起動した comment に 😕 を付けます。
@@ -114,6 +148,7 @@ Action は、起動した comment に GitHub のリアクションを付けま�
 | `rate_limit`、`billing_error` | Claude の利用上限、または支払い |
 | `model_not_found` | 指定した model が使えない |
 | `error_max_turns` | 答えが出る前に turn の上限（8回）に達した |
+| `The earlier comments could not be read` | 過去の comment の取得に失敗。Claude は呼ばれていないので、もう一度頼むか再実行する |
 | `GitHub API request failed (<status>)` | comment や issue の取得、または結果の投稿に失敗 |
 
 SDK は API のエラーを `subtype: "success"` と `is_error: true` の組で返すことがあります。この結果は失敗として扱い、エラー文を結果 comment に投稿しません。
