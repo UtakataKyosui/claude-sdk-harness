@@ -131,6 +131,9 @@ error, because Mastra logs the errors of a step. The same record holds the estim
 cost, the turns and the duration, which are `null` when the SDK returned no result.
 
 Issue/comment text is untrusted prompt data even when authored by the owner.
+Earlier comments of the owner and earlier results of this harness on the same item are
+passed as well, within the limits in `src/conversation.ts`. A result is recognized by its
+author and a hidden first line. Edited comments and comments of anyone else are left out.
 The runner rechecks the owner, event action, repository, role, stack, and MCP;
 it fetches issue context from the GitHub API and does not check out or execute
 content from a pull-request branch. Logs, step summary, and JSON metadata file

@@ -54,6 +54,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 | `failure` | `src/failure.ts`（公開ログに出してよいエラー） |
 | `github_api` | `src/github-api.ts`、`src/reactions.ts` |
 | `job_permissions` | `src/permissions.ts` |
+| `conversation` | `src/conversation.ts` |
 | `credentials` | `src/credentials.ts` |
 | `github_tools` | `src/github-tools.ts`、`src/generate-mcp-types.ts` |
 | `config` | `src/config.ts`、`src/default-config.ts` |
@@ -88,6 +89,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract agent/src/dispatch.ts
 | `pinned_repo_owned_skills` | skill は `agent/skills/<name>/SKILL.md` からだけ読み、symlink と範囲外の path を拒否する | `config.test.ts`、`mastra-runner.test.ts` |
 | `action_uses_only_its_own_files` | Action は自身の場所のファイルだけを使い、使う側の workspace と cache を読まない。中の action は commit で固定し、Claude の認証情報は agent の step だけに渡す | `workflows.test.ts`、`config.test.ts` |
 | `tools_fit_role_and_job_permissions` | 渡す tool は、role の上限と、許可された権限の両方に収まる。応答が不明な権限は、ないものとして扱う | `permissions.test.ts`、`mastra-execution.test.ts` |
+| `earlier_comments_are_selected` | 過去の comment は、編集されていない owner の comment と、作者と印を確かめたハーネスの結果だけを渡す | `conversation.test.ts`、`mastra-execution.test.ts` |
 | `one_claude_credential` | Claude の認証情報はちょうど1つで、Claude のプロセスにはそれだけを渡す | `mastra-execution.test.ts`、`reactions.test.ts` |
 | `own_workflow_permissions` | `claude-dispatcher.yml` の job は `contents: read`、`issues: write`、`pull-requests: write` だけを持ち、Action だけを動かす | `workflows.test.ts` |
 | `trigger_marks_never_decide_the_run` | 起動した comment へのリアクションは owner の条件を通った後だけに付け、付けられなくても run の結果とエラーを変えない | `reactions.test.ts` |

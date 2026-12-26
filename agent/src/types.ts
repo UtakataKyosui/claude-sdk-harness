@@ -72,11 +72,14 @@ export interface IssueCommentEvent {
   };
 }
 
-export type GitHubIssue = Pick<Api["schemas"]["issue"], "number" | "title" | "html_url" | "pull_request"> & {
+export type GitHubIssue = Pick<Api["schemas"]["issue"], "number" | "title" | "html_url" | "pull_request" | "comments"> & {
   body: NonNullable<Api["schemas"]["issue"]["body"]> | null;
 };
 
 type ApiComment = Api["schemas"]["issue-comment"];
+export type ListedComment = Pick<
+  ApiComment, "id" | "body" | "user" | "performed_via_github_app" | "created_at" | "updated_at"
+>;
 export type GitHubComment = Pick<ApiComment, "id" | "performed_via_github_app"> & {
   body: NonNullable<ApiComment["body"]>;
   user: Pick<NonNullable<ApiComment["user"]>, "login"> | null;

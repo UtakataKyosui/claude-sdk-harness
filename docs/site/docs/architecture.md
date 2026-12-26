@@ -15,6 +15,7 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 | Runner | `agent/src/mastra-runner.ts` | event・設定・skill を検証し、Mastra workflow 内で Claude Agent SDK を実行 |
 | GitHub API | `agent/src/github-api.ts`、`reactions.ts`、`finish.ts` | API の呼び出しと、起動 comment のリアクション |
 | GitHub tools | `agent/src/github-tools.ts` | repo read/search、issue/PR 作成、結果 comment |
+| 会話 | `agent/src/conversation.ts` | 起動した comment より前の、owner の comment とハーネスの結果を選ぶ |
 | 権限 | `agent/src/permissions.ts` | 呼ぶ側の job が許可した権限を調べ、使える tool を絞る |
 | 認証情報 | `agent/src/credentials.ts` | Claude の認証情報を1つに決め、Claude のプロセスに渡す環境変数を作る |
 | 失敗理由 | `agent/src/failure.ts` | 公開ログに出してよいエラー文だけを作り、想定外のエラーの詳細を隠す |
@@ -48,7 +49,7 @@ description: ハーネスの責任分界、イベント経路、実装範囲
 2. Action の最初の step（gate）が、comment の作者が repository owner と一致すること、GitHub App 経由の投稿でないこと、その実行を始めた人（再実行した人）も owner であることを確認します。この完全一致条件では organization-owned repository を通常の個人アカウントの comment から起動できません（[詳細と認証の設計案](dispatcher.md)）。
 3. gate は command を解析し、設定済みの role に解決できたときだけ、comment に 👀 を付けて `role=<name>` を step の output に書きます。指示本文は output や shell に渡しません。ここまでは Node.js だけで動き、依存パッケージを入れません。
 4. role が決まったときだけ、Action 自身の lockfile から依存パッケージを入れ、runner を起動します。
-5. Runner は、結果を投稿できる権限があることと、使える tool を調べます（[権限に応じた tool](roles.md#権限に応じた-tool)）。GitHub API で元の comment と issue/PR を取り直して確かめ、issue/comment text は非信頼データとして prompt に渡します。
+5. Runner は、結果を投稿できる権限があることと、使える tool を調べます（[権限に応じた tool](roles.md#権限に応じた-tool)）。GitHub API で元の comment と issue/PR を取り直して確かめ、[過去の comment](dispatcher.md#過去の-comment) を読みます。issue/comment text は非信頼データとして prompt に渡します。
 6. Action に同梱した `agent/skills/` の pstack の Markdown スキルを毎 run で読み込み、Mastra workflow 内で Claude Agent SDK を実行します。SDK built-in tools は空にし、shell/file access は許可せず、設定済み GitHub MCP tools だけを公開します（[実行経路と検証](runtime.md)）。
 7. 最終結果は元 issue/PR に通常の conversation comment として投稿します。
 8. 最後に、起動した comment へ 👍（失敗時は 😕）を付け、非機密の metadata を Actions artifact に保存します（[リアクション](dispatcher.md#起動-comment-のリアクション)、[artifact](dispatcher.md#artifact)）。

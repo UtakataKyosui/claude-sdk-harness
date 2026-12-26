@@ -67,6 +67,21 @@ ael.Component("job_permissions") {
     preserves = [ref.invariant("tools_fit_role_and_job_permissions")]
 }
 
+ael.Component("conversation") {
+    title = "Earlier comments"
+    statement = "Selects the earlier comments of the owner and the earlier results of the harness that go into the prompt, and marks a result so that a later run recognizes it."
+    uses = [
+        ael.Use(ref.component("types")) { purpose = "Uses the type of a listed comment." }
+        ael.Use(ref.component("github_api")) { purpose = "Lists the comments." }
+        ael.Use(ref.component("failure")) { purpose = "Raises HarnessError, whose message is safe to publish." }
+    ]
+    forbids = [
+        ael.Forbid(ref.component("github_tools")) { reason = "The selection handles untrusted comment text and must not reach the GitHub write tools." }
+        ael.Forbid(ref.component("runner")) { reason = "runner imports conversation; the reverse import would be a cycle." }
+    ]
+    preserves = [ref.invariant("earlier_comments_are_selected")]
+}
+
 ael.Component("credentials") {
     title = "Claude credential"
     statement = "Accepts exactly one Claude credential and builds the environment of the Claude process."
@@ -173,6 +188,7 @@ ael.Component("runner") {
         ael.Use(ref.component("github_tools")) { purpose = "Builds the MCP tools, posts the result comment." }
         ael.Use(ref.component("github_api")) { purpose = "Fetches the comment and the issue again." }
         ael.Use(ref.component("job_permissions")) { purpose = "Narrows the tools to what the job grants and requires the permission to post the result." }
+        ael.Use(ref.component("conversation")) { purpose = "Loads the earlier comments and marks the result comment." }
         ael.Use(ref.component("credentials")) { purpose = "Selects the Claude credential and the environment of the Claude process." }
         ael.Use(ref.component("types")) { purpose = "Uses the config, event and GitHub response types." }
         ael.Use(ref.component("failure")) { purpose = "Replaces SDK and dependency errors with publishable ones and reports the reason." }
@@ -184,6 +200,7 @@ ael.Component("runner") {
         ref.invariant("mcp_allowlist_matches_defined_tools")
         ref.invariant("run_metadata_excludes_sensitive_text")
         ref.invariant("tools_fit_role_and_job_permissions")
+        ref.invariant("earlier_comments_are_selected")
         ref.invariant("one_claude_credential")
     ]
 }
@@ -319,6 +336,14 @@ ael.Invariant("tools_fit_role_and_job_permissions") {
     statement = "Claude gets only tools that lie within both the role's list and the permissions the calling job grants. A permission counts as granted only on the exact expected answer (200 for a read, 422 for a write with an empty body); every other answer removes the tools that need it. A run that may not post its result comment stops before Claude is called."
     scope = [ref.component("job_permissions"), ref.component("runner")]
     assumes = [ref.assumption("github_checks_permission_before_content")]
+}
+
+ael.Invariant("earlier_comments_are_selected") {
+    category = "security"
+    title = "Earlier comments are selected"
+    statement = "Only comments from before the triggering one, unedited since posting, reach the prompt: those of the owner that no GitHub App posted, and those that start with the result marker and whose author is github-actions[bot] or the owner. They are bounded in number and length and passed as untrusted data. The marker is public, so another workflow of the repository can forge it. A failed read stops the run before Claude is called."
+    scope = [ref.component("conversation"), ref.component("runner")]
+    assumes = [ref.assumption("github_marks_app_comments")]
 }
 
 ael.Invariant("one_claude_credential") {
@@ -500,6 +525,14 @@ impl.Bind(ref.component("job_permissions")) {
     ]
 }
 
+impl.Bind(ref.component("conversation")) {
+    owns = [impl.glob("agent/src/conversation.ts")]
+    code = [
+        impl.symbol("loadConversation")
+        impl.symbol("markResult")
+    ]
+}
+
 impl.Bind(ref.component("credentials")) {
     owns = [impl.glob("agent/src/credentials.ts")]
     code = [
@@ -658,6 +691,18 @@ impl.Bind(ref.invariant("tools_fit_role_and_job_permissions")) {
         impl.symbol("for_every_combination_of_permissions_a_tool_is_usable_only_when_all_it_needs_is_granted")
         impl.symbol("permissions_that_the_job_does_not_grant_remove_tools_and_are_named_in_the_result_comment")
         impl.symbol("a_job_that_may_not_post_the_result_stops_before_the_sdk_and_says_why")
+    ]
+}
+
+impl.Bind(ref.invariant("earlier_comments_are_selected")) {
+    verified_by = [
+        impl.symbol("only_comments_of_the_owner_and_marked_results_of_the_harness_are_passed_on")
+        impl.symbol("the_triggering_comment_and_later_comments_are_not_passed_on")
+        impl.symbol("an_edited_comment_is_left_out_and_the_model_is_told")
+        impl.symbol("the_limits_keep_the_newest_comments_in_order_and_the_model_is_told")
+        impl.symbol("a_long_issue_is_read_from_its_last_page_within_the_page_limit")
+        impl.symbol("earlier_comments_reach_the_prompt_as_untrusted_data_and_a_posted_result_is_recognized_in_the_next_run")
+        impl.symbol("a_run_whose_earlier_comments_cannot_be_read_stops_before_the_sdk_and_says_why")
     ]
 }
 

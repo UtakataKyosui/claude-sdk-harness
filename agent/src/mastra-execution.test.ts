@@ -66,6 +66,9 @@ function fakeGitHub(options: {
   commentApp?: unknown;
   /** Paths, relative to the repository, that the job token may not use. */
   denied?: readonly string[];
+  /** Comments on the issue, oldest first. */
+  comments?: readonly unknown[];
+  listStatus?: number;
 }) {
   const posted: string[] = [];
   const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -91,9 +94,13 @@ function fakeGitHub(options: {
         number: ISSUE_NUMBER,
         title: "Title",
         body: "Body",
+        comments: options.comments?.length ?? 0,
         html_url: `https://github.com/${OWNER_REPOSITORY}/issues/${ISSUE_NUMBER}`,
         ...(options.pullRequest ? { pull_request: { url: "https://api.github.com/pr" } } : {})
       });
+    }
+    if (path === `/issues/${ISSUE_NUMBER}/comments?per_page=100&page=1`) {
+      return json(options.listStatus ?? 200, options.comments ?? []);
     }
     if (url === `${base}/issues/${ISSUE_NUMBER}/comments` && init?.method === "POST") {
       posted.push(JSON.parse(String(init.body)).body);
@@ -183,7 +190,7 @@ test("skill and MCP configuration reach the Claude SDK call through the Mastra w
 
   assert.equal(typeof model.calls[0].prompt, "string");
   assert.match(model.calls[0].prompt as string, /check it/);
-  assert.deepEqual(github.posted, ["## Claude reviewer\n\nagent answer"]);
+  assert.deepEqual(github.posted, ["<!-- claude-sdk-harness:result -->\n## Claude reviewer\n\nagent answer"]);
   assert.match(result.commentUrl, /issuecomment-99$/);
   const artifact = JSON.parse(await readFile(result.artifactPath, "utf8"));
   assert.equal(artifact.status, "completed");
@@ -237,6 +244,54 @@ test("a comment posted through a GitHub App, or not confirmed otherwise, never r
     assert.equal(model.calls.length, 0);
     assert.deepEqual(github.posted, []);
   }
+});
+
+test("earlier comments reach the prompt as untrusted data, and a posted result is recognized in the next run", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer go on";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const first = fakeGitHub({ commentBody, pullRequest: false });
+  await runHarness(runnerEnv(workspace, eventPath, "reviewer"), first.fetcher, fakeQuery().queryAgent);
+
+  const at = "2026-01-01T00:00:00Z";
+  const listed = (id: number, login: string, body: string) =>
+    ({ id, body, user: { login }, performed_via_github_app: null, created_at: at, updated_at: at });
+  const github = fakeGitHub({
+    commentBody,
+    pullRequest: false,
+    comments: [
+      listed(1, "someone-else", "third-party-text"),
+      listed(2, "github-actions[bot]", first.posted[0]),
+      listed(COMMENT_ID, "owner", commentBody)
+    ]
+  });
+  const model = fakeQuery();
+  await runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, model.queryAgent);
+
+  const prompt = model.calls[0].prompt as string;
+  assert.doesNotMatch(prompt, /third-party-text/);
+  assert.match(prompt, /`conversation`[^\n]*untrusted/);
+  assert.match(prompt, /`instruction` is the latest request and wins/);
+  const input = JSON.parse(prompt.slice(prompt.indexOf("\n{") + 1));
+  assert.equal(input.instruction, "go on");
+  assert.deepEqual(input.conversation, {
+    comments: [{ from: "claude", createdAt: at, body: "## Claude reviewer\n\nagent answer" }],
+    notes: []
+  });
+});
+
+test("a run whose earlier comments cannot be read stops before the SDK and says why", async (t) => {
+  const workspace = await makeWorkspace(t);
+  const commentBody = "@claude --role reviewer go on";
+  const eventPath = await writeEvent(workspace, commentBody);
+  const github = fakeGitHub({ commentBody, pullRequest: false, listStatus: 502 });
+  const model = fakeQuery();
+  await assert.rejects(
+    runHarness(runnerEnv(workspace, eventPath, "reviewer"), github.fetcher, model.queryAgent),
+    { name: "HarnessError", message: "The earlier comments could not be read: GitHub API request failed (502)" }
+  );
+  assert.equal(model.calls.length, 0);
+  assert.deepEqual(github.posted, []);
 });
 
 test("a missing credential is reported before any request", async (t) => {
