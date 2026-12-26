@@ -3,8 +3,6 @@ title: CI
 description: PR と main への push で自動実行する検査、Lean を省く条件、fork からの PR を動かすための制限、cache の扱い
 ---
 
-# CI
-
 `.github/workflows/ci.yml` は、すべての pull request と `main` への push で次の5つの job を並列に実行します。Claude は呼びません。
 
 | job（check の名前） | 内容 | 実行する条件 |

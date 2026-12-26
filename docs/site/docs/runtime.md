@@ -3,8 +3,6 @@ title: Skill・MCP・Mod の実行契約
 description: Mastra runner が Skill と MCP を実行へ渡す経路、allowlist の一致条件、Mod の契約（未合意・未実装）
 ---
 
-# Skill・MCP・Mod の実行契約
-
 このページは `.github/agent/src/mastra-runner.ts` の実際の動作と、まだ合意されていない Mod の契約を分けて記述します。Mod は実装されておらず、統合済みの機能としては扱いません。
 
 ## 実行経路

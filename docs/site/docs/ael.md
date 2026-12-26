@@ -3,8 +3,6 @@ title: AEL による機械検査
 description: AEL（Agentic Engineering Language）で .ael/ の仕様を検査する方法、検査できる範囲と、検査しない範囲
 ---
 
-# AEL による機械検査
-
 ## 状態
 
 このリポジトリは [AEL](https://github.com/0xff-ai/ael)（Agentic Engineering Language、サイトは ael.sh）の仕様を `.ael/` に持ち、`ael check` で検査できます。`ael.sh` は AEL のサイトのドメイン名です。

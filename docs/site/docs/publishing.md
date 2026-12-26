@@ -3,8 +3,6 @@ title: ドキュメントの公開
 description: このサイトを Cloudflare Workers で公開する仕組み、Workers Builds の設定、手元での確認、preview と fork の扱い
 ---
 
-# ドキュメントの公開
-
 このサイトは、`docs/site` の build 結果を Cloudflare Workers の静的ファイルとして公開します。Worker の名前は `claude-sdk-harness`、アドレスは `https://claude-sdk-harness.utakata.workers.dev` です。サーバーで動くコードはありません。
 
 build と公開は、Cloudflare の [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/) が行います。Cloudflare がこのリポジトリへの push を受け取って build するため、GitHub に Cloudflare の token を置きません。GitHub Actions から公開しないのは、[CI](ci.md) を secret と書き込み権限のない状態に保つためです。

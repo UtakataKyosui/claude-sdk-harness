@@ -3,8 +3,6 @@ title: Lean による形式検証
 description: dispatcher の command parser と認可 gate を Lean 4 でモデル化して証明した範囲、モデルと実装の差、実行方法、axiom 検査。agent が Lean を操作する runner 連携は未実装
 ---
 
-# Lean による形式検証
-
 ## 状態
 
 `proofs/` に Lean 4 の project があり、`.github/agent/src/protocol.ts` と `dispatch.ts` の安全性に関わる論理を **モデル化して証明** しています。Lean は開発時の検証で、[CI](ci.md) では関係するファイルを変えた PR と `main` への push で実行します。AEL と同じく、Action からは呼ばれません（[AEL による機械検査](ael.md)）。

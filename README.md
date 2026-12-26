@@ -180,9 +180,9 @@ Claude が使える道具は、ワークフローの `permissions:` で減らせ
 
 ## ドキュメント
 
-このリポジトリは、Claude Agent SDK を使ったハーネスの設計と運用のドキュメントも含みます。実装済みの機能と今後の設計案は区別して書いています。
+[ドキュメントサイト](https://claude-sdk-harness.utakata.workers.dev)で、設計と運用の詳しい説明を読めます。実装済みの機能と今後の設計案は区別して書いています。
 
-ドキュメントサイトは [Blume](https://useblume.dev/) で構築しています。Node.js 22.19 以上が必要です。
+サイトは `docs/site` を [Blume](https://useblume.dev/) で構築したもので、`main` に入ると更新されます。手元で動かすには Node.js 22.19 以上が必要です。
 
 ```sh
 corepack prepare pnpm@9.15.4 --activate
