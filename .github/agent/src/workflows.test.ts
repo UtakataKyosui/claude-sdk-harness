@@ -11,7 +11,8 @@ const ownerGate = [
   "github.event_name == 'issue_comment'",
   "github.event.action == 'created'",
   "github.event.comment.user.login == github.repository_owner"
-];
+].join(" && ");
+const ciTriggers = ["pull_request", "push"];
 const rank = { none: 0, read: 1, write: 2 } as const;
 type Level = keyof typeof rank;
 type Permissions = Record<string, Level>;
@@ -47,8 +48,8 @@ function permissionsAt(text: string, indent: number): Permissions {
 function jobs(text: string): Map<string, string> {
   const section = text.split(/^jobs:\n/m)[1] ?? "";
   const result = new Map<string, string>();
-  for (const block of section.split(/^(?=  [a-z-]+:\n)/m)) {
-    const name = /^  ([a-z-]+):\n/.exec(block)?.[1];
+  for (const block of section.split(/^(?=  [\w-]+:\n)/m)) {
+    const name = /^  ([\w-]+):\n/.exec(block)?.[1];
     if (name) result.set(name, block);
   }
   return result;
@@ -58,6 +59,11 @@ function condition(block: string): string {
   const match = /^    if: >-\n((?:      .*\n)+)/m.exec(block);
   assert.ok(match, "job condition is missing");
   return match[1].trim().replace(/\s+/g, " ");
+}
+
+function triggers(text: string): string[] {
+  const section = /^on:\n((?:  .*\n)+)/m.exec(text)?.[1] ?? "";
+  return [...section.matchAll(/^  (\w+):/gm)].map((match) => match[1]);
 }
 
 function runScripts(text: string): string[] {
@@ -99,7 +105,7 @@ test("configured roles, role workflows and dispatcher jobs are the same five rol
     const job = dispatcherJobs.get(role);
     assert.ok(job, `dispatcher job for ${role}`);
     assert.match(job, new RegExp(`^    uses: \\./\\.github/workflows/claude-role-${role}\\.yml$`, "m"));
-    assert.ok(condition(job).includes(`needs.dispatch.outputs.role == '${role}'`), role);
+    assert.equal(condition(job), `${ownerGate} && needs.dispatch.outputs.role == '${role}'`, role);
     assert.deepEqual(permissionsAt(job, 4), permissionsAt(text, 0), `${role} caller and callee permissions`);
   }
   assert.deepEqual([...dispatcherJobs.keys()].sort(), ["dispatch", ...roles].sort());
@@ -125,13 +131,13 @@ test("role workflow permissions cover the configured tools and pin contents acce
 
 test("every job that can run the agent is gated on an owner-authored created issue comment", async () => {
   const dispatcherJobs = jobs(await workflow("claude-dispatcher.yml"));
-  const gated = [...dispatcherJobs.values()].map(condition);
+  // Compare whole expressions: an added `|| ...` would otherwise open the gate unnoticed.
+  // The role jobs in the dispatcher are compared in the role consistency test above.
+  assert.equal(condition(dispatcherJobs.get("dispatch") ?? ""), ownerGate);
   for (const role of supportedRoles) {
-    gated.push(condition(jobs(await workflow(`claude-role-${role}.yml`)).get("run") ?? ""));
-  }
-  assert.equal(gated.length, 1 + supportedRoles.length * 2);
-  for (const expression of gated) {
-    for (const part of ownerGate) assert.ok(expression.includes(part), `${part} in ${expression}`);
+    const roleJobs = jobs(await workflow(`claude-role-${role}.yml`));
+    assert.deepEqual([...roleJobs.keys()], ["run"], role);
+    assert.equal(condition(roleJobs.get("run") ?? ""), ownerGate, role);
   }
   assert.deepEqual(permissionsAt(dispatcherJobs.get("dispatch") ?? "", 4), {
     contents: "read",
@@ -141,14 +147,22 @@ test("every job that can run the agent is gated on an owner-authored created iss
 });
 
 test("workflow shell steps never interpolate expressions or untrusted event text", async () => {
-  const files = (await readdir(workflowDirectory)).filter((file) => file.endsWith(".yml"));
+  const files = (await readdir(workflowDirectory)).filter((file) => /\.ya?ml$/.test(file));
   assert.ok(files.length >= 6);
+  const agentFiles = ["claude-dispatcher.yml", ...supportedRoles.map((role) => `claude-role-${role}.yml`)];
   for (const file of files) {
     const text = await workflow(file);
     for (const script of runScripts(text)) assert.doesNotMatch(script, /\$\{\{/, file);
     assert.doesNotMatch(text, /github\.event\.(?:comment\.body|issue\.(?:title|body)|pull_request\.(?:title|body))/, file);
-    const triggers = [...(/^on:\n((?:  .*\n)+)/m.exec(text)?.[1] ?? "").matchAll(/^  (\w+):/gm)].map((match) => match[1]);
-    assert.deepEqual(triggers, [file === "claude-dispatcher.yml" ? "issue_comment" : "workflow_call"], file);
+    if (agentFiles.includes(file)) {
+      assert.deepEqual(triggers(text), [file === "claude-dispatcher.yml" ? "issue_comment" : "workflow_call"], file);
+      continue;
+    }
+    // Any other workflow may only be read-only CI: no secrets, no write permission, no privileged trigger.
+    assert.ok(triggers(text).length > 0, `${file} must list its triggers as a block`);
+    for (const trigger of triggers(text)) assert.ok(ciTriggers.includes(trigger), `${file}: ${trigger}`);
+    assert.deepEqual(permissionsAt(text, 0), { contents: "read" }, file);
+    assert.doesNotMatch(text, /\bsecrets\b|:\s*write(?:-all)?\b/, file);
   }
   const dispatcher = await workflow("claude-dispatcher.yml");
   assert.match(dispatcher, /^    outputs:\n      role: \$\{\{ steps\.dispatch\.outputs\.role \}\}\n/m);

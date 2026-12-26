@@ -99,7 +99,7 @@ test("rejects an issue whose response does not confirm the label", async () => {
   };
   await assert.rejects(
     createIssue("unit-test-value", "owner/repo", { title: "title", body: "body" }, fetcher),
-    /label was not confirmed/
+    /Issue #14 created, but .*label was not confirmed/
   );
 });
 
@@ -122,7 +122,7 @@ test("reports the label failure even when closing the unlabeled PR also fails", 
       head: "agent/issue-1",
       base: "main"
     }, fetcher),
-    /closure was attempted and may also have failed/
+    /Pull request #15 created, .*closure was attempted and may also have failed/
   );
 });
 

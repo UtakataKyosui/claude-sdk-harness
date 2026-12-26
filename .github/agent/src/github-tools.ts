@@ -143,7 +143,7 @@ export async function createIssue(
   }, fetcher);
   // GitHub silently drops labels the actor may not set, so confirm the response.
   if (!issue.labels?.some((label) => (typeof label === "string" ? label : label.name) === LABEL)) {
-    throw new Error("Issue created, but the Agent Generated label was not confirmed");
+    throw new Error(`Issue #${issue.number} created, but the Agent Generated label was not confirmed`);
   }
   return issue;
 }
@@ -177,7 +177,7 @@ export async function createPullRequest(
     } catch {
       // Closure is best-effort; do not hide the labeling failure.
     }
-    throw new Error("Pull request created, but label assignment failed; closure was attempted and may also have failed");
+    throw new Error(`Pull request #${pull.number} created, but label assignment failed; closure was attempted and may also have failed`);
   }
 }
 

@@ -43,9 +43,10 @@ with its fixed `AGENT_ROLE`, `GITHUB_EVENT_PATH`, `GITHUB_REPOSITORY`,
 `GITHUB_REPOSITORY_OWNER`, `GITHUB_TOKEN`, and `CLAUDE_CODE_OAUTH_TOKEN`.
 Because `pnpm --dir` sets the working directory to `.github/agent`, runtime
 paths are derived from `GITHUB_WORKSPACE` or the source module location, never
-the current working directory. Workflows grant only the permissions
-needed for their operations (`contents: read`, `issues: write`, and
-`pull-requests: write`) and upload
+the current working directory. Workflows grant the permissions
+declared per role (`issues: write` and `pull-requests: write` for all roles;
+`contents: read` for `reviewer` and `contents: write` for the other four, although
+no configured tool writes repository contents yet) and upload
 `.github/agent/artifacts/` as an Actions artifact. `src/workflows.test.ts`
 checks that configured roles, role workflows, dispatcher jobs, and their
 permissions stay consistent.
