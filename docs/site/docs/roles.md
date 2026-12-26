@@ -15,7 +15,7 @@ role 名・workflow・model・tools はルートの `agent.config.ts` と `.gith
 | `architect` | アーキテクチャを評価 | `read_file`, `search_code`, `create_issue` | `contents`, `issues`, `pull-requests`: write |
 | `maintainer` | 依頼に沿った保守 | `read_file`, `search_code`, `create_issue`, `create_pull_request` | `contents`, `issues`, `pull-requests`: write |
 
-すべての role は 既定で `claude-sonnet-4-6` と `effort: "medium"` を指定します。Role は SDK 組み込みではなく、config の role key です。全 role に shell、ローカル file access、file write、branch push、commit tool はありません。PR 作成 tool は既存 branch を使うため、`implementation` が新しい実装 branch を作ってコード変更を提出する機能はありません。`reviewer` は inline review comment を付けず、実行結果を triggering issue/PR の通常の conversation comment に投稿します。
+すべての role は 既定で `claude-sonnet-5-6` と `effort: "medium"` を指定します。Role は SDK 組み込みではなく、config の role key です。全 role に shell、ローカル file access、file write、branch push、commit tool はありません。PR 作成 tool は既存 branch を使うため、`implementation` が新しい実装 branch を作ってコード変更を提出する機能はありません。`reviewer` は inline review comment を付けず、実行結果を triggering issue/PR の通常の conversation comment に投稿します。
 
 ## 起動と信頼境界
 
