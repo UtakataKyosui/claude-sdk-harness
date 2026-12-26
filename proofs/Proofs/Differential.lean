@@ -70,7 +70,7 @@ def runGate (c : Json) : Option String := do
   let event := (c.getObjVal? "event").toOption.getD Json.null
   let expected := (c.getObjVal? "expected").toOption.bind (fun v => v.getBool?.toOption)
   let actual := gate (lit "issue_comment") (eventOfJson event)
-    (reqStr c "repository").toList (reqStr c "owner").toList
+    (reqStr c "repository").toList (reqStr c "owner").toList (reqStr c "triggeringActor").toList
   if some actual == expected then none
   else some s!"expected {expected}, model gate gave {actual}"
 
@@ -82,7 +82,8 @@ def runDispatch (c : Json) : Option String := do
       outputPath := (match envJ.getObjVal? "GITHUB_OUTPUT" with
         | .ok (.str s) => s | _ => "output.txt").toList
       repository := (reqStr envJ "GITHUB_REPOSITORY").toList
-      owner := (reqStr envJ "GITHUB_REPOSITORY_OWNER").toList }
+      owner := (reqStr envJ "GITHUB_REPOSITORY_OWNER").toList
+      triggeringActor := (reqStr envJ "GITHUB_TRIGGERING_ACTOR").toList }
   let payload : Option Event :=
     match c.getObjVal? "event" with
     | .ok j => some (eventOfJson j)

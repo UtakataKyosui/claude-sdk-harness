@@ -45,9 +45,10 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 | `parse_only_known_options` | 成功した parse が読んだ option は `--stack` と `--mcp` だけ（未知の option、2 つ目の `--role` は拒否） |
 | `opts_duplicate_stack_rejected`, `opts_duplicate_mcp_rejected` | すでに指定した `--stack` / `--mcp` が再び現れると、後続が何であっても拒否 |
 | `opts_unknown_rejected`, `opts_missing_value_rejected`, `opts_malformed_mcp_rejected` | 未知の option、値のない option、識別子でない MCP 要素（`github,` など）を拒否 |
-| `gate_sound` | gate が通るなら、event 名は `issue_comment`、action は `created`、comment の author login は owner と完全一致し、GitHub App 経由の投稿ではない |
+| `gate_sound` | gate が通るなら、event 名は `issue_comment`、action は `created`、comment の author login は owner と完全一致し、GitHub App 経由の投稿ではなく、その実行を始めた人も owner |
 | `gate_rejects_other_action`, `gate_rejects_other_event`, `gate_rejects_other_author` | action、event 名、author のいずれかが違えば拒否（大文字小文字違いも拒否） |
 | `gate_rejects_app_comment` | GitHub App 経由の comment は、author が owner でも拒否 |
+| `gate_rejects_other_actor` | 実行を始めた人（再実行した人）が owner でなければ、owner の comment でも拒否 |
 | `gate_ignores_body` | gate の判定は comment 本文に依存しない |
 | `gate_org_never_accepts` | owner が organization の login で、ユーザーと organization の login が重ならないなら、ユーザーの comment は gate を通らない |
 | `dispatch_emitted_sound` | `dispatch` が role を出力するなら、gate と parser を通った command の role で、5 つの role のどれか |
@@ -55,6 +56,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 | `dispatch_outputs_single_line` | その 5 通りは、末尾に改行が 1 つだけの 1 行 |
 | `dispatch_org_never_emits` | organization 所有の repository では、ユーザーの comment から出力は生じない |
 | `dispatch_app_comment_never_emits` | GitHub App 経由の comment から出力は生じない |
+| `dispatch_other_actor_never_emits` | owner 以外が始めた実行から出力は生じない |
 | `dispatch_wrong_event_never_emits` | event 名が `issue_comment` でなければ出力は生じない |
 
 `dispatch_output_fixed` により、出力は固定の 5 通りの集合に含まれます。comment の instruction は任意の文字列ですが、その内容が出力に現れる経路はモデル上ありません。
@@ -80,7 +82,7 @@ description: dispatcher の command parser と認可 gate を Lean 4 でモデ�
 - TypeScript: `.github/agent/src/differential.test.ts` が、実際の `parseCommand`、`isAuthorizedIssueComment`、`dispatch` に表を適用します。`pnpm test` に含まれ、Lean は不要です（JSON を読むだけです）。
 - Lean: `proofs/Proofs/Differential.lean` が同じ表をモデルに適用します。`lake build` の中で実行され、不一致があれば build が失敗します。
 
-表は parse、gate、dispatch の 3 種類で、空白の種類（NBSP、全角空白、BOM、` `）、識別子の長さの境界、重複・未知・不正な option、数値の安全整数の境界、GitHub App 経由の投稿、organization の repository、instruction への注入文字列を含みます。両側の期待値は同じファイルから読むため、どちらかが食い違うと、その側のテストが失敗します。
+表は parse、gate、dispatch の 3 種類で、空白の種類（NBSP、全角空白、BOM、` `）、識別子の長さの境界、重複・未知・不正な option、数値の安全整数の境界、GitHub App 経由の投稿、owner 以外による再実行、organization の repository、instruction への注入文字列を含みます。両側の期待値は同じファイルから読むため、どちらかが食い違うと、その側のテストが失敗します。
 
 これは有限個の入力の照合であり、モデルが実装を精密化している（実装の全入力で一致する）ことの証明ではありません。表にない入力でのずれは検出できません。
 
@@ -122,13 +124,13 @@ pnpm typecheck
 `proofs/Proofs/AxiomCheck.lean` は、`#check_axioms` と `#check_all_axioms Proofs` を定義して実行します。
 
 - 主な定理それぞれが依存する axiom を表示し、`propext`、`Classical.choice`、`Quot.sound` 以外に依存すると build を失敗させます。
-- `Proofs` namespace の全 theorem と definition（`lake build` の出力では 177 件）を同じ規則で検査します。
+- `Proofs` namespace の全 theorem と definition（`lake build` の出力では 180 件）を同じ規則で検査します。
 - `sorry`（`sorryAx`）、`axiom` 宣言、`native_decide`（`Lean.ofReduceBool`）はこの規則で拒否されます。拒否されることは、検査の外で一時的に `sorry`、`axiom`、`native_decide` を含む宣言を作って確認しました。
 
 `lake build` の出力には、次の行が出ます。
 
 ```text
-checked 177 declarations under 'Proofs'; axioms used: [propext, Quot.sound, Classical.choice]
+checked 180 declarations under 'Proofs'; axioms used: [propext, Quot.sound, Classical.choice]
 ```
 
 新しい定理を別の module に置く場合は、`AxiomCheck.lean` からその module を import してください。import されていない module の宣言は、`#check_all_axioms` から見えません。

@@ -20,7 +20,8 @@ supplied, every entry must resolve to `agent.config.ts`. The dispatcher reads th
 GitHub event payload and writes only the validated role to `GITHUB_OUTPUT`.
 Before doing so it requires an `issue_comment` `created` event, checks that
 `comment.user.login` exactly equals `GITHUB_REPOSITORY_OWNER`, rejects a comment
-that a GitHub App posted on the owner's behalf (`performed_via_github_app`), validates the
+that a GitHub App posted on the owner's behalf (`performed_via_github_app`), rejects a
+re-run by anyone but the owner (`GITHUB_TRIGGERING_ACTOR`), validates the
 repository identity, and rejects malformed, unknown, and duplicate options. The
 instruction is never placed in a workflow output, shell command, or workflow
 expression; the only output is `role=<one of the five fixed roles>`.

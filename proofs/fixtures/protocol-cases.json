@@ -598,6 +598,7 @@
    "name": "owner comment is authorized",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -625,6 +626,7 @@
    "name": "edited action",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "edited",
     "repository": {
@@ -652,6 +654,7 @@
    "name": "deleted action",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "deleted",
     "repository": {
@@ -679,6 +682,7 @@
    "name": "empty action",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "",
     "repository": {
@@ -706,6 +710,7 @@
    "name": "capitalized action",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "Created",
     "repository": {
@@ -733,6 +738,7 @@
    "name": "missing action",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "repository": {
      "full_name": "owner/project",
@@ -759,6 +765,7 @@
    "name": "other commenter",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -786,6 +793,7 @@
    "name": "login differs in case",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -813,6 +821,7 @@
    "name": "login is upper case",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -840,6 +849,7 @@
    "name": "login has trailing space",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -867,6 +877,7 @@
    "name": "login is a lookalike",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -894,6 +905,7 @@
    "name": "login prefix",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -921,6 +933,7 @@
    "name": "missing comment user",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -945,6 +958,7 @@
    "name": "null comment user",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -970,6 +984,7 @@
    "name": "missing login",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -995,6 +1010,7 @@
    "name": "non-string login",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1022,6 +1038,7 @@
    "name": "missing comment",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1042,6 +1059,7 @@
    "name": "null GitHub App field is authorized",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1070,6 +1088,7 @@
    "name": "comment posted through a GitHub App",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1101,6 +1120,7 @@
    "name": "empty GitHub App object",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1129,6 +1149,7 @@
    "name": "false GitHub App field",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1157,6 +1178,7 @@
    "name": "zero GitHub App field",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1185,6 +1207,7 @@
    "name": "empty string GitHub App field",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1213,6 +1236,7 @@
    "name": "other commenter through a GitHub App",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1244,6 +1268,7 @@
    "name": "repository owner mismatch",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1271,6 +1296,7 @@
    "name": "repository full_name mismatch",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1298,6 +1324,7 @@
    "name": "repository full_name differs in case",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1325,6 +1352,7 @@
    "name": "missing repository",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "issue": {
@@ -1344,6 +1372,7 @@
    "name": "missing repository owner",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1368,6 +1397,7 @@
    "name": "env repository differs from payload",
    "repository": "owner/project-fork",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1395,6 +1425,7 @@
    "name": "env owner differs from payload",
    "repository": "owner/project",
    "owner": "other",
+   "triggeringActor": "other",
    "event": {
     "action": "created",
     "repository": {
@@ -1422,6 +1453,7 @@
    "name": "repository with extra path segment",
    "repository": "owner/project/other",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1449,6 +1481,7 @@
    "name": "repository without name",
    "repository": "owner/",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1476,6 +1509,7 @@
    "name": "repository without owner part",
    "repository": "/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1503,6 +1537,7 @@
    "name": "repository with space",
    "repository": "owner/pro ject",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1530,6 +1565,7 @@
    "name": "repository with shell char",
    "repository": "owner/pro;ject",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1557,6 +1593,7 @@
    "name": "repository with allowed punctuation",
    "repository": "owner/my_proj.name-1",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1584,6 +1621,7 @@
    "name": "repository part with non-ascii",
    "repository": "owner/projéct",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1611,6 +1649,7 @@
    "name": "owner with allowed punctuation",
    "repository": "my-owner_1.x/p",
    "owner": "my-owner_1.x",
+   "triggeringActor": "my-owner_1.x",
    "event": {
     "action": "created",
     "repository": {
@@ -1638,6 +1677,7 @@
    "name": "comment id zero",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1665,6 +1705,7 @@
    "name": "comment id negative",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1692,6 +1733,7 @@
    "name": "comment id one",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1719,6 +1761,7 @@
    "name": "comment id max safe integer",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1746,6 +1789,7 @@
    "name": "comment id beyond safe integer",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1773,6 +1817,7 @@
    "name": "comment id fractional",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1800,6 +1845,7 @@
    "name": "comment id string",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1827,6 +1873,7 @@
    "name": "comment id null",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1854,6 +1901,7 @@
    "name": "comment id missing",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1880,6 +1928,7 @@
    "name": "issue number zero",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1907,6 +1956,7 @@
    "name": "issue number negative",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1934,6 +1984,7 @@
    "name": "issue number max safe integer",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1961,6 +2012,7 @@
    "name": "issue number beyond safe integer",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -1988,6 +2040,7 @@
    "name": "issue number string",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -2015,6 +2068,7 @@
    "name": "issue missing",
    "repository": "owner/project",
    "owner": "owner",
+   "triggeringActor": "owner",
    "event": {
     "action": "created",
     "repository": {
@@ -2039,6 +2093,7 @@
    "name": "org repository, ordinary user comment",
    "repository": "acme/project",
    "owner": "acme",
+   "triggeringActor": "acme",
    "event": {
     "action": "created",
     "repository": {
@@ -2066,6 +2121,7 @@
    "name": "org repository, member comment",
    "repository": "acme/project",
    "owner": "acme",
+   "triggeringActor": "acme",
    "event": {
     "action": "created",
     "repository": {
@@ -2093,6 +2149,7 @@
    "name": "org repository, case-variant org login",
    "repository": "acme/project",
    "owner": "acme",
+   "triggeringActor": "acme",
    "event": {
     "action": "created",
     "repository": {
@@ -2115,6 +2172,118 @@
     }
    },
    "expected": false
+  },
+  {
+   "name": "re-run by another user",
+   "repository": "owner/project",
+   "owner": "owner",
+   "triggeringActor": "collaborator",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "re-run actor differs in case",
+   "repository": "owner/project",
+   "owner": "owner",
+   "triggeringActor": "Owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "unknown triggering actor",
+   "repository": "owner/project",
+   "owner": "owner",
+   "triggeringActor": "",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
+  },
+  {
+   "name": "comment by another user, re-run by the owner",
+   "repository": "owner/project",
+   "owner": "owner",
+   "triggeringActor": "owner",
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "collaborator"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   },
+   "expected": false
   }
  ],
  "dispatch": [
@@ -2123,7 +2292,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2156,7 +2326,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2189,7 +2360,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2222,7 +2394,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2255,7 +2428,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2288,7 +2462,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2321,7 +2496,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2354,7 +2530,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2387,7 +2564,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2420,7 +2598,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2453,7 +2632,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2486,7 +2666,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2519,7 +2700,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2552,7 +2734,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2585,7 +2768,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2618,7 +2802,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "pull_request",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2651,7 +2836,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issues",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2684,7 +2870,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "workflow_dispatch",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2717,7 +2904,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "pull_request_review_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2750,7 +2938,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2783,7 +2972,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "Issue_Comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2816,7 +3006,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment ",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2849,7 +3040,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2882,7 +3074,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2915,7 +3108,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -2948,7 +3142,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "emitted",
@@ -2982,7 +3177,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3019,7 +3215,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3052,7 +3249,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3085,7 +3283,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3118,7 +3317,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3148,7 +3348,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3180,7 +3381,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3213,7 +3415,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3246,7 +3449,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3279,7 +3483,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3312,7 +3517,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "acme/project",
-    "GITHUB_REPOSITORY_OWNER": "acme"
+    "GITHUB_REPOSITORY_OWNER": "acme",
+    "GITHUB_TRIGGERING_ACTOR": "acme"
    },
    "expected": {
     "outcome": "skipped",
@@ -3345,7 +3551,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "acme/project",
-    "GITHUB_REPOSITORY_OWNER": "acme"
+    "GITHUB_REPOSITORY_OWNER": "acme",
+    "GITHUB_TRIGGERING_ACTOR": "acme"
    },
    "expected": {
     "outcome": "skipped",
@@ -3378,7 +3585,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "failed",
@@ -3411,7 +3619,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "failed",
@@ -3444,7 +3653,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "failed",
@@ -3477,7 +3687,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "failed",
@@ -3510,7 +3721,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "failed",
@@ -3543,7 +3755,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "failed",
@@ -3556,7 +3769,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "pull_request",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "skipped",
@@ -3570,6 +3784,7 @@
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
     "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner",
     "GITHUB_OUTPUT": ""
    },
    "expected": {
@@ -3603,7 +3818,8 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "",
-    "GITHUB_REPOSITORY_OWNER": "owner"
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
    },
    "expected": {
     "outcome": "failed",
@@ -3636,7 +3852,76 @@
    "env": {
     "GITHUB_EVENT_NAME": "issue_comment",
     "GITHUB_REPOSITORY": "owner/project",
-    "GITHUB_REPOSITORY_OWNER": ""
+    "GITHUB_REPOSITORY_OWNER": "",
+    "GITHUB_TRIGGERING_ACTOR": "owner"
+   },
+   "expected": {
+    "outcome": "failed",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "re-run by another user is ignored",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": "collaborator"
+   },
+   "expected": {
+    "outcome": "skipped",
+    "output": null
+   },
+   "event": {
+    "action": "created",
+    "repository": {
+     "full_name": "owner/project",
+     "name": "project",
+     "owner": {
+      "login": "owner"
+     },
+     "default_branch": "main"
+    },
+    "issue": {
+     "number": 7
+    },
+    "comment": {
+     "id": 8,
+     "user": {
+      "login": "owner"
+     },
+     "body": "@claude --role reviewer Review"
+    }
+   }
+  },
+  {
+   "name": "empty triggering actor fails",
+   "env": {
+    "GITHUB_EVENT_NAME": "issue_comment",
+    "GITHUB_REPOSITORY": "owner/project",
+    "GITHUB_REPOSITORY_OWNER": "owner",
+    "GITHUB_TRIGGERING_ACTOR": ""
    },
    "expected": {
     "outcome": "failed",

@@ -168,9 +168,9 @@ ael.Operation(ref.component("protocol"), "parse_command") {
 
 ael.Operation(ref.component("dispatcher"), "authorize_comment") {
     title = "Authorize comment"
-    statement = "Accepts only a created issue comment whose author login equals the repository owner login, that no GitHub App posted, and whose repository identity matches the running repository."
+    statement = "Accepts only a created issue comment whose author login equals the repository owner login, that no GitHub App posted, in a run attempt that the owner started, and whose repository identity matches the running repository."
     pre = ["The event payload comes from GITHUB_EVENT_PATH and is treated as untrusted."]
-    post = ["Returns true only when action, comment id, issue number, owner login, full name and owner identity all match exactly and performed_via_github_app is null or absent."]
+    post = ["Returns true only when the triggering actor, action, comment id, issue number, owner login, full name and owner identity all match exactly and performed_via_github_app is null or absent."]
     errors = {
         not_authorized = "Returns false; the dispatcher then writes no output."
     }
@@ -204,7 +204,7 @@ ael.Operation(ref.component("github_tools"), "create_pull_request") {
 ael.Invariant("owner_gate") {
     category = "security"
     title = "Owner gate"
-    statement = "Only a created issue_comment event whose author login exactly equals the repository owner login, that was not posted through a GitHub App (performed_via_github_app is null), in the running repository, can select a role. The workflow job conditions and the dispatcher code both enforce it. The runner fetches the comment again before the model call and rejects a changed author or body, and any response that does not state performed_via_github_app as null. A comment posted with the owner's own token, an OAuth app or the gh CLI is indistinguishable from the owner's and passes. An organization-owned repository therefore cannot be started by an ordinary user comment."
+    statement = "Only a created issue_comment event whose author login exactly equals the repository owner login, that was not posted through a GitHub App (performed_via_github_app is null), in the running repository, and only in a run attempt that the owner started (github.triggering_actor equals the owner), can select a role. The workflow job conditions and the dispatcher code both enforce it. The runner fetches the comment again before the model call and rejects a changed author or body, and any response that does not state performed_via_github_app as null. A comment posted with the owner's own token, an OAuth app or the gh CLI is indistinguishable from the owner's and passes. An organization-owned repository therefore cannot be started by an ordinary user comment."
     scope = [ref.component("dispatcher"), ref.component("workflows"), ref.component("runner")]
     assumes = [ref.assumption("github_marks_app_comments")]
 }
@@ -323,8 +323,8 @@ ael.Assumption("no_atomic_pr_create_and_label") {
 
 ael.Decision("owner_exact_match_gate") {
     title = "Owner exact-match gate"
-    statement = "Authorize by exact equality between the comment author login and the repository owner login, and reject comments posted through a GitHub App. Both are checked in every workflow job condition and again in code. Team membership, collaborator permission and author_association are not consulted."
-    rationale = "A single exact comparison is the safe-side default recorded in docs/site/docs/dispatcher.md. It deliberately excludes organization-owned repositories for ordinary users. A login match alone also accepts comments that an AI assistant or another GitHub App posts as the owner, so performed_via_github_app must be null."
+    statement = "Authorize by exact equality between the comment author login and the repository owner login, and reject comments posted through a GitHub App and run attempts started by anyone else. All are checked in every workflow job condition and again in code. Team membership, collaborator permission and author_association are not consulted."
+    rationale = "A single exact comparison is the safe-side default recorded in docs/site/docs/dispatcher.md. It deliberately excludes organization-owned repositories for ordinary users. A login match alone also accepts comments that an AI assistant or another GitHub App posts as the owner, so performed_via_github_app must be null. Anyone with write access can re-run an old run, which keeps the original event, so the triggering actor is compared as well."
     rejected_alternatives = {
         author_association_alone = "MEMBER covers any organization member and COLLABORATOR includes read-only collaborators, so it is not a sufficient authorization signal on its own (docs/site/docs/dispatcher.md)."
         team_membership = "Needs an organization members permission that GITHUB_TOKEN is expected to lack, so it would require a dedicated GitHub App token; recorded as an unimplemented design proposal in docs/site/docs/dispatcher.md, not verified."
@@ -458,6 +458,8 @@ impl.Bind(ref.invariant("owner_gate")) {
         impl.symbol("every_job_that_can_run_the_agent_is_gated_on_an_owner_authored_created_issue_comment")
         impl.symbol("configured_roles_role_workflows_and_dispatcher_jobs_are_the_same_five_roles")
         impl.symbol("a_comment_that_a_github_app_posted_as_the_owner_does_not_reach_the_output")
+        impl.symbol("a_run_that_someone_other_than_the_owner_re_ran_does_not_reach_the_output")
+        impl.symbol("a_run_that_someone_other_than_the_owner_re_ran_stops_before_any_request")
         impl.symbol("a_comment_whose_author_or_body_differs_on_github_never_reaches_the_sdk")
         impl.symbol("a_comment_posted_through_a_github_app_or_not_confirmed_otherwise_never_reaches_the_sdk")
     ]

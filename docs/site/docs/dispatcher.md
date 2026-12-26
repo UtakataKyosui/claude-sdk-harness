@@ -17,9 +17,10 @@ description: コマンド解析、owner 認証の範囲と設計案、label の�
 | action が `created` | 各 job の `if` | `isAuthorizedIssueComment()` | 同上 |
 | comment 作者の login が repository owner と完全一致 | 各 job の `if`（`github.repository_owner`） | 同関数が `GITHUB_REPOSITORY_OWNER` と `===` で比較 | 同上 |
 | comment が GitHub App 経由で投稿されていない（`performed_via_github_app` が null） | 各 job の `if` | 同関数。runner は GitHub API の応答でも確認 | `protocol.test.ts`、`mastra-execution.test.ts`、`workflows.test.ts` |
+| その実行（再実行を含む）を始めた人が repository owner と完全一致 | 各 job の `if`（`github.triggering_actor`） | 同関数が `GITHUB_TRIGGERING_ACTOR` と `===` で比較 | `protocol.test.ts`、`mastra-execution.test.ts`、`workflows.test.ts` |
 | repository の owner と `owner/name` が実行中の repository と一致 | なし | 同関数と `repositoryIdentity()` | `protocol.test.ts` |
 
-Dispatcher と5つの role workflow の `if` は同じ4条件を持ちます。runner はさらに GitHub API で元 comment を取得し、作者と本文が event と一致することと、`performed_via_github_app` が null であることを再確認します。応答にこの項目がない場合も拒否します。条件を満たさない event では dispatcher は何も出力せず、後続の role job は実行されません。`workflow_dispatch` や `pull_request_target` など他の trigger はありません。
+Dispatcher と5つの role workflow の `if` は同じ5条件を持ちます。runner はさらに GitHub API で元 comment を取得し、作者と本文が event と一致することと、`performed_via_github_app` が null であることを再確認します。応答にこの項目がない場合も拒否します。条件を満たさない event では dispatcher は何も出力せず、後続の role job は実行されません。`workflow_dispatch` や `pull_request_target` など他の trigger はありません。
 
 workflow の `==` は大文字小文字を区別しませんが、GitHub の login は大文字小文字を区別せず一意なので、別アカウントが通ることはありません。コードは完全一致で比較するため、大文字小文字の異なる login は拒否されます。
 
@@ -28,6 +29,10 @@ workflow の `==` は大文字小文字を区別しませんが、GitHub の log
 AI アシスタントなどの GitHub App は、連携した owner の名前で comment を投稿できます。この場合も作者の login は owner になるため、login の一致だけでは本人の投稿と区別できません。GitHub はこの経路の comment に `performed_via_github_app` を設定するので、null でない comment を拒否します。
 
 この条件で区別できるのは GitHub App だけです。owner の personal access token、OAuth App、`gh` コマンドを使って投稿された comment は、本人の投稿と同じ扱いになります。
+
+### 他人による再実行
+
+repository に書き込める人は、過去の run を30日以内なら再実行できます。再実行は元の event をそのまま使うため、comment の作者は owner のままで、これまでの条件だけでは止まりません。GitHub は再実行した人を `github.triggering_actor` に設定するので、owner と違えば拒否します。このとき job は skip され、リアクションも付きません。owner 自身の再実行は、これまでどおり動きます。
 
 ### Organization repository の制限
 

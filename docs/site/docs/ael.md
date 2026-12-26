@@ -77,7 +77,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 
 | 不変条件 | 内容 | 束縛したテスト |
 | --- | --- | --- |
-| `owner_gate` | `created` の issue comment で、作者 login が repository owner と完全一致し、GitHub App 経由の投稿でないときだけ role を選べる。runner は model を呼ぶ前に API で再確認する | `protocol.test.ts`、`workflows.test.ts`、`mastra-execution.test.ts` |
+| `owner_gate` | `created` の issue comment で、作者 login が repository owner と完全一致し、GitHub App 経由の投稿でなく、その実行を始めた人も owner であるときだけ role を選べる。runner は model を呼ぶ前に API で再確認する | `protocol.test.ts`、`workflows.test.ts`、`mastra-execution.test.ts` |
 | `strict_command_grammar` | 未知・重複・値なしの option、空や重複の MCP、識別子でない値を parser が拒否する | `protocol.test.ts` |
 | `dispatch_output_is_role_only` | `GITHUB_OUTPUT` には固定 role の1行だけを書く。workflow の `run:` で式や非信頼テキストを展開しない | `protocol.test.ts`、`workflows.test.ts` |
 | `configured_selections_only` | 設定にない stack や MCP は出力なしで失敗する | `protocol.test.ts` |
@@ -103,7 +103,7 @@ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 contract .github/agent/src/dispatch.ts
 $ AEL_NO_DAEMON=1 npx -y @0xff-ai/ael@0.2.0 check --strict --depth
 ael check: 31 entities | 0 active changes | 0 errors, 0 warnings
 coverage:  42/42 public TypeScript symbols covered by component ownership or explicit anchors (100%)
-verified by: 45/45 anchors resolved (not executed; run your test suite)
+verified by: 47/47 anchors resolved (not executed; run your test suite)
 ```
 
 ## 検査しないこと

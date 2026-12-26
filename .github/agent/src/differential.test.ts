@@ -18,7 +18,14 @@ interface Table {
   supportedRoles: string[];
   defaultConfig: { roles: string[]; skills: string[]; mcps: string[] };
   parse: { name: string; body: string; expected: unknown }[];
-  gate: { name: string; repository: string; owner: string; event: unknown; expected: boolean }[];
+  gate: {
+    name: string;
+    repository: string;
+    owner: string;
+    triggeringActor: string;
+    event: unknown;
+    expected: boolean;
+  }[];
   dispatch: {
     name: string;
     env: Record<string, string>;
@@ -56,8 +63,9 @@ test("parseCommand agrees with the table", options, () => {
 });
 
 test("isAuthorizedIssueComment agrees with the table", options, () => {
-  for (const { name, repository, owner, event, expected } of table.gate) {
-    assert.equal(isAuthorizedIssueComment(event as IssueCommentEvent, repository, owner), expected, name);
+  for (const { name, repository, owner, triggeringActor, event, expected } of table.gate) {
+    const actual = isAuthorizedIssueComment(event as IssueCommentEvent, repository, owner, triggeringActor);
+    assert.equal(actual, expected, name);
   }
 });
 

@@ -221,8 +221,10 @@ def repositoryIdentity (repository owner : Str) : Bool :=
   let parts := splitOn '/' repository
   parts.length == 2 && parts.head? == some owner && parts.all isRepoPart
 
-/-- `isAuthorizedIssueComment` in dispatch.ts. -/
-def isAuthorizedIssueComment (e : Event) (repository owner : Str) : Bool :=
+/-- `isAuthorizedIssueComment` in dispatch.ts. `actor` is `GITHUB_TRIGGERING_ACTOR`: the user who
+started this attempt, which on a re-run can differ from the comment author. -/
+def isAuthorizedIssueComment (e : Event) (repository owner actor : Str) : Bool :=
+  actor == owner &&
   e.action == lit "created" &&
   e.commentLogin == some owner &&
   !e.commentViaApp &&
@@ -234,8 +236,8 @@ def isAuthorizedIssueComment (e : Event) (repository owner : Str) : Bool :=
 
 /-- The complete gate: `GITHUB_EVENT_NAME === "issue_comment"` (dispatch) followed by
 `isAuthorizedIssueComment`. -/
-def gate (eventName : Str) (e : Event) (repository owner : Str) : Bool :=
-  eventName == lit "issue_comment" && isAuthorizedIssueComment e repository owner
+def gate (eventName : Str) (e : Event) (repository owner actor : Str) : Bool :=
+  eventName == lit "issue_comment" && isAuthorizedIssueComment e repository owner actor
 
 /-- The slice of `HarnessConfig` (types.ts) that `dispatch` consults: configured role,
 skill-profile (stack) and MCP keys. Tool lists etc. are abstracted away. -/
@@ -268,6 +270,7 @@ structure Env where
   outputPath : Str
   repository : Str
   owner : Str
+  triggeringActor : Str
 
 /-- Result of `dispatch`: `skipped` is `return null`, `failed` is a thrown error,
 `emitted r` is a write of `role=<r>\n` to `GITHUB_OUTPUT`. -/
@@ -284,13 +287,13 @@ def Outcome.output : Outcome → Option Str
 /-- `dispatch` in dispatch.ts. `payload = none` is an unparsable event file. -/
 def dispatch (cfg : Config) (env : Env) (payload : Option Event) : Outcome :=
   if env.eventPath.isEmpty || env.outputPath.isEmpty || env.repository.isEmpty ||
-      env.owner.isEmpty then .failed
+      env.owner.isEmpty || env.triggeringActor.isEmpty then .failed
   else if env.eventName ≠ lit "issue_comment" then .skipped
   else
     match payload with
     | none => .failed
     | some e =>
-      if !isAuthorizedIssueComment e env.repository env.owner then .skipped
+      if !isAuthorizedIssueComment e env.repository env.owner env.triggeringActor then .skipped
       else
         match e.commentBody with
         | none => .skipped

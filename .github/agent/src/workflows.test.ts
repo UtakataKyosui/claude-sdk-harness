@@ -11,7 +11,8 @@ const ownerGate = [
   "github.event_name == 'issue_comment'",
   "github.event.action == 'created'",
   "github.event.comment.user.login == github.repository_owner",
-  "github.event.comment.performed_via_github_app == null"
+  "github.event.comment.performed_via_github_app == null",
+  "github.triggering_actor == github.repository_owner"
 ].join(" && ");
 const agentFiles = ["claude-dispatcher.yml", ...supportedRoles.map((role) => `claude-role-${role}.yml`)];
 const ciTriggers = ["pull_request", "push"];
