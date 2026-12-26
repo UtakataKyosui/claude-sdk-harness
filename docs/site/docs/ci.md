@@ -1,6 +1,6 @@
 ---
 title: CI
-description: PR と main への push で自動実行する検査、Lean を省く条件、fork からの PR を動かすための制限、cache の扱い
+description: PR と main への push で自動実行する検査、Lean を省く条件、fork からの PR を動かすための制限、cache の扱い、Dependabot と自動マージ
 ---
 
 `.github/workflows/ci.yml` は、すべての pull request と `main` への push で次の5つの job を並列に実行します。Claude は呼びません。
@@ -38,3 +38,33 @@ public repository の PR は、fork から任意のコードを持ち込めま�
 ## Action の固定
 
 `action.yml` が中で使う action は commit SHA で固定し、版をコメントで示します。このリポジトリのワークフローは `$/` で Action を呼ぶため、中の action も `actions.lock` に載せる必要があります。`gh actions-lock` が両方をまとめて扱います。`workflows.test.ts` は、`action.yml` の SHA、版のコメント、`actions.lock` の3つが一致することを確かめます。
+
+## Dependabot と自動マージ
+
+`.github/dependabot.yml` により、Dependabot が週に1回、公開から7日以上たった版への更新を PR にします。
+
+| 対象 | PR の単位 | マージ |
+| --- | --- | --- |
+| npm（`.github/agent`、`docs/site`）の minor と patch | ディレクトリごとに1つ | 必須 check が通れば自動 |
+| npm の major | パッケージごと | owner がレビューして手動 |
+| npm の脆弱性の修正（リポジトリの設定で有効にした場合） | パッケージごと | owner がレビューして手動 |
+| GitHub Actions（ワークフロー、`action.yml`、`actions.lock`） | action ごと | owner がレビューして手動 |
+
+Dependabot は、`action.yml` の中の action も含めて `actions.lock` を更新します。GitHub Actions を自動マージしないのは、`.github/` の変更は check の成否とは別にレビューする方針だからです。また、`GITHUB_TOKEN` にはワークフローのファイルを変える権限がありません。Nix（`flake.lock`）、Lean、CI で直接指定している Node.js、pnpm、Nix、AEL の版は、Dependabot の対象にしていません。
+
+### 必要な設定
+
+自動マージには、リポジトリの Settings で次の2つが必要です。
+
+1. General の「Allow auto-merge」を有効にする。
+2. Rules の Rulesets で `main` を対象にした branch ruleset を作り、「Require status checks to pass」に、このページの最初の表にある5つの check を追加する。
+
+どちらかがないと `Enable auto-merge` の job が失敗し、PR はマージされずに残ります。必須にしていない check は、失敗していてもマージを止めません。
+
+### 仕組み
+
+`dependabot-auto-merge.yml` は、作者が `dependabot[bot]` で、ブランチ名が npm の `auto-merge` グループを示す PR だけを対象にします。書き込み権限を持つため、checkout も action の利用もせず、PR のコードを実行しません。
+
+`gh pr merge --auto` は使いません。必須 check がないときは、CI の完了を待たずにその場でマージするためです。代わりに `enablePullRequestAutoMerge` を直接呼びます。これは予約だけを行い、待つ条件がなければ失敗します。
+
+`GITHUB_TOKEN` によるマージは、`main` への push の CI を起動しません。検査は PR の時点のものだけです。自動マージで変わるのは `main` だけで、`v1` などのタグは動かないため、Action を使う側には次のリリースまで届きません。このリポジトリ自身の comment による実行は `main` を使うため、すぐに新しい版で動きます。

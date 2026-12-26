@@ -11,6 +11,7 @@ workflows:
     '.github/workflows/claude-dispatcher.yml':
         - 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce'
         - 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9'
+    '.github/workflows/dependabot-auto-merge.yml': []
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'

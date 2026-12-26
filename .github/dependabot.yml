@@ -1,0 +1,36 @@
+# Dependabot opens the pull requests; dependabot-auto-merge.yml merges the `auto-merge` groups once CI passes.
+# See docs/site/docs/ci.md for what is merged without a review and why.
+version: 2
+updates:
+  # Covers the workflows, action.yml and actions.lock. The owner reviews and merges these.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+
+  # Major updates stay outside the group, so each gets its own pull request for the owner to review.
+  - package-ecosystem: npm
+    directory: /.github/agent
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      auto-merge:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /docs/site
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      auto-merge:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
