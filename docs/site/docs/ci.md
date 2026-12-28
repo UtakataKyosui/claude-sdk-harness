@@ -3,11 +3,12 @@ title: CI
 description: PR と main への push で自動実行する検査、Lean を省く条件、fork からの PR を動かすための制限、cache の扱い、Dependabot と自動マージ
 ---
 
-`.github/workflows/ci.yml` は、すべての pull request と `main` への push で次の5つの job を並列に実行します。Claude は呼びません。
+`.github/workflows/ci.yml` は、すべての pull request と `main` への push で次の6つの job を並列に実行します。Claude は呼びません。
 
 | job（check の名前） | 内容 | 実行する条件 |
 | --- | --- | --- |
 | `Agent tests and types` | `agent` の `pnpm test` と `pnpm typecheck`。[reviewer の評価](evaluation.md)は、採点などのテストだけを動かす | 毎回 |
+| `Production runner smoke test` | 配布と同じ production 依存・Node.js 直接実行で、GitHub と SDK を模擬して起動から結果投稿まで検査 | 毎回 |
 | `Action gate` | `action.yml` を実際の runner で読み込む。comment の event ではないので、最初の確認で終わる | 毎回 |
 | `AEL specification` | `ael check --strict`。仕様の変更点を step summary に表示 | 毎回 |
 | `Documentation build` | `docs/site` の build と `blume doctor` | 毎回 |
@@ -86,6 +87,8 @@ public repository の PR は、fork から任意のコードを持ち込めま�
 4. `git diff` で、目的の package 以外が lock で変わっていないことを確かめます。pnpm 9 は `agent` の lock から `libc:` の行を消すことがあるので、消えていたら戻します。
 5. `corepack pnpm audit` が脆弱性なしと答えることと、CI と同じ検査が通ることを確かめます。`docs/site` では、変更前後の `dist` も `diff -r` で比べます。
 
+2026年12月27日の `main`（`14398cc`）では、#33 の修正対象について `docs/site` の lock が `domutils@4.1.2` と `path-to-regexp@6.3.0` / `8.4.2`、`agent` の lock が `hono@4.13.28` を参照しています。修正 PR #39 の CI は全ジョブ成功しています。Dependabot alerts の8件が closed になったかは Security タブで別途確認します。
+
 CI では `pnpm audit` を実行しません。新しい警告が公開されただけで、無関係な PR まで失敗するためです。
 
 `docs/site` の次の `overrides` は、親が修正版に対応したら消してください。
@@ -107,7 +110,7 @@ Dependabot は、`action.yml` の中の action も含めて `actions.lock` を�
 リポジトリの Settings で次の3つが必要です。
 
 1. General の「Allow auto-merge」を有効にする。
-2. Rules の Rulesets で `main` を対象にした branch ruleset を作り、「Require status checks to pass」に、このページの最初の表にある5つの check を追加する。
+2. Rules の Rulesets で `main` を対象にした branch ruleset を作り、「Require status checks to pass」に、このページの最初の表にある6つの check を追加する。
 3. Advanced Security の「Dependabot alerts」と「Dependabot security updates」を有効にする。ないと、脆弱性の修正の PR が作られません。
 
 1 か 2 がないと `Enable auto-merge` の job が失敗し、PR はマージされずに残ります。必須にしていない check は、失敗していてもマージを止めません。

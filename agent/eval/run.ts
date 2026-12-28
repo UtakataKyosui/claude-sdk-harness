@@ -184,9 +184,13 @@ function addUsage(left: Usage, right: Usage): Usage {
 }
 
 /** The report in Markdown, with every answer in full so that a person can check the score. */
+function runFailure(run: Pick<EvalRun, "failure" | "unknownRequests">): string {
+  return run.failure || (run.unknownRequests.length ? "Mock GitHub did not support one or more requests" : "");
+}
+
 export function formatReport(settings: Record<string, string>, cases: readonly EvalCase[], runs: readonly EvalRun[]): string {
   const expectedOf = new Map(cases.map((evalCase) => [evalCase.id, evalCase]));
-  const completed = runs.filter(({ failure }) => !failure);
+  const completed = runs.filter(run => !runFailure(run));
   const defects = runs.filter(({ score }) => score.clean === null);
   const defectFree = runs.filter(({ score }) => score.clean !== null);
   const findings = completed.flatMap(({ score }) => score.findings);
@@ -201,8 +205,8 @@ export function formatReport(settings: Record<string, string>, cases: readonly E
     ...Object.entries(settings).map(([name, value]) => `- ${name}: ${value}`),
     `- 実行: ${runs.length} 回（失敗 ${runs.length - completed.length} 回）`,
     `- 欠陥のある変更（${defects.length} 回）: 発見 ${count("found")} / ${allFindings}、要確認 ${count("unclear")}、見落とし ${count("missed")}、実行の失敗 ${allFindings - findings.length}`,
-    `- 欠陥のない変更（${defectFree.length} 回）: 指摘なし ${defectFree.filter(({ failure, issues, score }) => !failure && !issues.length && score.clean).length} / ${defectFree.length}`,
-    `- 期待した場所のほかに挙げた場所（誤った指摘の候補）: 欠陥のある変更 ${countOther(defects)}、欠陥のない変更 ${countOther(defectFree)}`,
+    `- 欠陥のない変更（${defectFree.length} 回）: 指摘なし ${defectFree.filter(run => !runFailure(run) && !run.issues.length && run.score.clean).length} / ${defectFree.length}`,
+    `- 期待した場所のほかに挙げた場所（誤った指摘の候補）: 欠陥のある変更 ${countOther(defects.filter(run => !runFailure(run)))}、欠陥のない変更 ${countOther(defectFree.filter(run => !runFailure(run)))}`,
     `- 費用の推定: ${total.costUsd.toFixed(4)} USD、往復 ${total.turns} 回${usages.length < runs.length ? `（${runs.length - usages.length} 回は記録なし）` : ""}`,
     "",
     "判定は語句と行番号の照合だけによる目安です。下の答えを読んで確かめてください。",
@@ -225,7 +229,7 @@ export function formatReport(settings: Record<string, string>, cases: readonly E
       `## ${run.id}（${run.attempt} 回目）`,
       "",
       `- 判定: ${verdictOf(run)}`,
-      ...(run.failure ? [`- 失敗の理由: ${run.failure}`] : []),
+      ...(runFailure(run) ? [`- 失敗の理由: ${runFailure(run)}`] : []),
       ...(expectedOf.get(run.id)?.expected ?? []).map(({ file, lines, description }) =>
         `- 期待する指摘: ${file}:${lines.join("-")} ${description}`),
       ...run.score.findings.filter(({ term }) => term).map(({ term }) => `- 一致した語句: \`${term}\``),
@@ -240,8 +244,9 @@ export function formatReport(settings: Record<string, string>, cases: readonly E
   ].join("\n") + "\n";
 }
 
-function verdictOf({ failure, issues, score }: EvalRun): string {
-  if (failure) return "実行の失敗";
+function verdictOf(run: EvalRun): string {
+  const { issues, score } = run;
+  if (runFailure(run)) return "実行の失敗";
   if (score.clean !== null) return score.clean && !issues.length ? "指摘なし" : "要確認";
   const labels = { found: "発見", unclear: "要確認", missed: "見落とし" };
   return score.findings.map(({ verdict }) => labels[verdict]).join("、");
@@ -300,7 +305,7 @@ async function main(): Promise<void> {
   }
   console.log(formatReport(settings, cases, runs));
   console.error(`Report: ${path}`);
-  if (runs.some(({ failure }) => failure)) process.exitCode = 1;
+  if (runs.some(run => runFailure(run))) process.exitCode = 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
